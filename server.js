@@ -252,7 +252,11 @@ export function createApiHandler({ botDelayMs = 450, serverless = false, store }
 
   async function handler(req, res) {
     const url = new URL(req.url || '/', 'http://localhost');
-    const pathname = url.pathname;
+    let pathname = url.pathname;
+    if (pathname === '/api/index' || pathname === '/api/index.js') {
+      const sub = url.searchParams.get('__path') || '';
+      pathname = `/api/${sub.replace(/^\/+/, '')}`;
+    }
     if (!pathname.startsWith('/api/')) return false;
 
     try {

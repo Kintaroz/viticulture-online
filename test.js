@@ -530,6 +530,17 @@ async function testVercelServerlessPollingAndUpstashStore() {
     assert.equal(stateSame.unchanged, true);
     assert.equal(stateSame.snapshot, undefined);
 
+    const rewrittenCfg = await reqJson(baseUrl, 'GET', '/api/index.js?__path=config');
+    assert.equal(rewrittenCfg.realtime, 'poll');
+    const rewrittenSame = await reqJson(
+      baseUrl,
+      'GET',
+      `/api/index.js?__path=rooms/${host.code}/state&since=${started.version}`,
+      null,
+      host.token
+    );
+    assert.equal(rewrittenSame.unchanged, true);
+
     const acted = await reqJson(
       baseUrl,
       'POST',
