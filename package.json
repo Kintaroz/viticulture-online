@@ -1,0 +1,13 @@
+{
+  "name": "viticulture-online",
+  "version": "1.0.0",
+  "description": "Online multiplayer Viticulture Essential Edition (วิถีแห่งไวน์) board game",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  }
+}

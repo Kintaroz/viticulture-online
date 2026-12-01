@@ -1,0 +1,2265 @@
+import { randomInt } from 'node:crypto';
+import {
+  BOARD_ACTIONS,
+  MAMAS,
+  PAPAS,
+  STRUCTURES,
+  WAKE_UP_CHART,
+  getAllDecks,
+} from './cards.js';
+
+const MIN_VP = -5;
+
+export function shuffle(list) {
+  const arr = [...list];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+export function getSlotCount(playerCount) {
+  if (playerCount <= 2) return 1;
+  if (playerCount <= 4) return 2;
+  return 3;
+}
+
+export function getCellarMax(player) {
+  if (player.structures.large_cellar) return 9;
+  if (player.structures.medium_cellar) return 6;
+  return 3;
+}
+
+export function hasAnyWine(player) {
+  return ['red', 'white', 'blush', 'sparkling'].some((c) => player.cellar[c].some(Boolean));
+}
+
+export function getHandCount(player) {
+  return (
+    player.hand.vine.length +
+    player.hand.order.length +
+    player.hand.summerVisitor.length +
+    player.hand.winterVisitor.length
+  );
+}
+
+export function getAvailableWorkersTotal(player) {
+  return (
+    player.workersAvailable.regular +
+    player.workersAvailable.grande +
+    player.workersAvailable.gray
+  );
+}
+
+export function placeTokenDevalued(arr, targetVal, minVal, maxVal) {
+  const start = Math.min(targetVal, maxVal);
+  for (let v = start; v >= minVal; v--) {
+    if (!arr[v - 1]) {
+      arr[v - 1] = true;
+      return v;
+    }
+  }
+  return null;
+}
+
+function createEmptyBoardSlots(playerCount) {
+  const count = getSlotCount(playerCount);
+  const slots = { gain_lira: [] };
+  for (const act of [...BOARD_ACTIONS.summer, ...BOARD_ACTIONS.winter]) {
+    slots[act.id] = { slots: Array(count).fill(null), grandeOverflow: [] };
+  }
+  return slots;
+}
+
+function createEmptyWakeUp() {
+  return { 1: null, 2: null, 3: null, 4: null, 5: null, 6: null, 7: null };
+}
+
+function addLog(state, message) {
+  state.log.unshift({ year: state.year, phase: state.phase, text: message });
+  if (state.log.length > 80) state.log.length = 80;
+}
+
+function spendVp(player, amount) {
+  if (player.vp - amount < MIN_VP) {
+    throw new Error(`คะแนน VP ไม่สามารถต่ำกว่า ${MIN_VP} ได้`);
+  }
+  player.vp -= amount;
+}
+
+function drawTopCard(state, deckKey) {
+  if (state.decks[deckKey].length === 0) {
+    if (state.discards[deckKey].length === 0) return null;
+    state.decks[deckKey] = shuffle(state.discards[deckKey]);
+    state.discards[deckKey] = [];
+  }
+  return state.decks[deckKey].pop() || null;
+}
+
+export function drawCards(state, player, deckKey, count) {
+  const drawn = [];
+  for (let i = 0; i < count; i++) {
+    const card = drawTopCard(state, deckKey);
+    if (!card) break;
+    player.hand[deckKey].push(card);
+    drawn.push(card);
+  }
+  if (drawn.length > 0) {
+    state.drawSeq = (state.drawSeq || 0) + 1;
+    state.recentDraws.push({ seq: state.drawSeq, playerId: player.id, deck: deckKey, count: drawn.length });
+    if (state.recentDraws.length > 10) state.recentDraws.shift();
+  }
+  return drawn;
+}
+
+function discardFromHand(state, player, deckKey, cardId) {
+  const idx = player.hand[deckKey].findIndex((c) => c.id === cardId);
+  if (idx === -1) return null;
+  const [card] = player.hand[deckKey].splice(idx, 1);
+  state.discards[deckKey].push(card);
+  return card;
+}
+
+function discardAnyFromHand(state, player, cardIds) {
+  const unique = new Set(cardIds);
+  if (unique.size !== cardIds.length) throw new Error('เลือกการ์ดซ้ำกัน');
+  const found = [];
+  for (const cid of cardIds) {
+    let match = null;
+    for (const dk of ['vine', 'order', 'summerVisitor', 'winterVisitor']) {
+      const idx = player.hand[dk].findIndex((c) => c.id === cid);
+      if (idx !== -1) {
+        match = { dk, cid };
+        break;
+      }
+    }
+    if (!match) throw new Error('ไม่พบการ์ดที่ต้องการทิ้งในมือ');
+    found.push(match);
+  }
+  for (const m of found) discardFromHand(state, player, m.dk, m.cid);
+}
+
+export function createGame(lobbyPlayers) {
+  if (!Array.isArray(lobbyPlayers) || lobbyPlayers.length < 1 || lobbyPlayers.length > 6) {
+    throw new Error('จำนวนผู้เล่นต้องอยู่ระหว่าง 1–6 คน');
+  }
+  const mamas = shuffle(MAMAS);
+  const papas = shuffle(PAPAS);
+  const rawDecks = getAllDecks();
+
+  const state = {
+    year: 1,
+    maxSoloYears: 7,
+    solo: lobbyPlayers.length === 1,
+    phase: 'setup',
+    firstPlayerIndex: 0,
+    turnOrder: lobbyPlayers.map((p) => p.id),
+    currentTurnIndex: 0,
+    wakeUp: createEmptyWakeUp(),
+    boardSlots: createEmptyBoardSlots(lobbyPlayers.length),
+    decks: {
+      vine: shuffle(rawDecks.vine),
+      order: shuffle(rawDecks.order),
+      summerVisitor: shuffle(rawDecks.summerVisitor),
+      winterVisitor: shuffle(rawDecks.winterVisitor),
+    },
+    discards: { vine: [], order: [], summerVisitor: [], winterVisitor: [] },
+    players: [],
+    log: [],
+    standings: null,
+    pendingBonusVisitor: null,
+    pendingCaravan: null,
+    drawSeq: 0,
+    recentDraws: [],
+  };
+
+  for (let i = 0; i < lobbyPlayers.length; i++) {
+    const lp = lobbyPlayers[i];
+    const mama = mamas[i];
+    const papa = papas[i];
+    const player = {
+      id: lp.id,
+      name: lp.name,
+      color: lp.color,
+      isBot: Boolean(lp.isBot),
+      vp: 0,
+      lira: papa.baseLira + (mama.lira || 0),
+      residual: 0,
+      totalWorkers: mama.workers,
+      hasGrande: true,
+      hasGrayWorker: false,
+      workersAvailable: { regular: mama.workers, grande: 1, gray: 0 },
+      workersTrainedThisYear: 0,
+      fields: [
+        { id: 0, maxVal: 5, price: 5, sold: false, vines: [], harvestedThisYear: false },
+        { id: 1, maxVal: 6, price: 6, sold: false, vines: [], harvestedThisYear: false },
+        { id: 2, maxVal: 7, price: 7, sold: false, vines: [], harvestedThisYear: false },
+      ],
+      structures: {
+        trellis: false,
+        irrigation: false,
+        yoke: false,
+        medium_cellar: false,
+        large_cellar: false,
+        cottage: false,
+        windmill: false,
+        tasting_room: false,
+      },
+      crushPad: { red: Array(9).fill(false), white: Array(9).fill(false) },
+      cellar: {
+        red: Array(9).fill(false),
+        white: Array(9).fill(false),
+        blush: Array(9).fill(false),
+        sparkling: Array(9).fill(false),
+      },
+      hand: { vine: [], order: [], summerVisitor: [], winterVisitor: [] },
+      mama,
+      papa,
+      papaChosen: false,
+      autumnDrawsRemaining: 0,
+      passed: false,
+      usedWindmillThisYear: false,
+      usedTastingRoomThisYear: false,
+      usedYokeThisYear: false,
+    };
+    for (const [deckKey, count] of Object.entries(mama.cards || {})) {
+      drawCards(state, player, deckKey, count);
+    }
+    for (const [deckKey, count] of Object.entries(papa.cards || {})) {
+      drawCards(state, player, deckKey, count);
+    }
+    state.players.push(player);
+  }
+
+  state.recentDraws = [];
+  state.drawSeq = 0;
+  addLog(state, 'เริ่มเกมวิถีแห่งไวน์! ผู้เล่นทุกคนเลือกทรัพยากรตั้งต้นจากการ์ด Papa');
+  return state;
+}
+
+export function getPlayer(state, playerId) {
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player) throw new Error('ไม่พบผู้เล่นในเกม');
+  return player;
+}
+
+export function getCurrentPlayer(state) {
+  const id = state.turnOrder[state.currentTurnIndex];
+  return state.players.find((p) => p.id === id) || null;
+}
+
+function assertCurrentTurn(state, playerId) {
+  const active = getCurrentPlayer(state);
+  if (!active || active.id !== playerId) {
+    throw new Error('ยังไม่ถึงเทิร์นของคุณ');
+  }
+}
+
+function buildWakeUpOrder(state) {
+  const count = state.players.length;
+  const order = [];
+  for (let i = 0; i < count; i++) {
+    const idx = (state.firstPlayerIndex + i) % count;
+    order.push(state.players[idx].id);
+  }
+  return order;
+}
+
+function advanceTurnToNextUnpassed(state) {
+  const n = state.turnOrder.length;
+  for (let step = 1; step <= n; step++) {
+    const idx = (state.currentTurnIndex + step) % n;
+    const candidate = getPlayer(state, state.turnOrder[idx]);
+    if (!candidate.passed) {
+      state.currentTurnIndex = idx;
+      return true;
+    }
+  }
+  return false;
+}
+
+function autoPassZeroWorkerPlayers(state) {
+  for (const pid of state.turnOrder) {
+    const p = getPlayer(state, pid);
+    if (getAvailableWorkersTotal(p) === 0 && !p.passed) {
+      p.passed = true;
+      addLog(state, `${p.name} หมดคนงานแล้ว (ผ่านอัตโนมัติ)`);
+    }
+  }
+}
+
+function enterSpring(state) {
+  state.phase = 'spring';
+  state.wakeUp = createEmptyWakeUp();
+  state.turnOrder = buildWakeUpOrder(state);
+  state.currentTurnIndex = 0;
+  for (const p of state.players) p.passed = false;
+  addLog(state, `--- ปีที่ ${state.year}: ฤดูใบไม้ผลิ (เลือกตารางตื่นนอน) ---`);
+}
+
+function enterSummer(state) {
+  state.phase = 'summer';
+  const rows = Object.entries(state.wakeUp)
+    .filter(([, pid]) => pid !== null)
+    .sort((a, b) => Number(a[0]) - Number(b[0]));
+  state.turnOrder = rows.map(([, pid]) => pid);
+  for (const p of state.players) p.passed = false;
+  state.currentTurnIndex = 0;
+  addLog(state, `--- ปีที่ ${state.year}: ฤดูร้อน ---`);
+}
+
+function enterAutumn(state) {
+  state.phase = 'autumn';
+  for (const p of state.players) {
+    p.passed = false;
+    p.autumnDrawsRemaining = p.structures.cottage ? 2 : 1;
+  }
+  addLog(state, `--- ปีที่ ${state.year}: ฤดูใบไม้ร่วง (รับการ์ดผู้มาเยือน) ---`);
+}
+
+function enterWinter(state) {
+  state.phase = 'winter';
+  const rows = Object.entries(state.wakeUp)
+    .filter(([, pid]) => pid !== null)
+    .sort((a, b) => Number(a[0]) - Number(b[0]));
+  if (rows.length > 0) state.turnOrder = rows.map(([, pid]) => pid);
+  for (const p of state.players) p.passed = false;
+  autoPassZeroWorkerPlayers(state);
+  const firstActive = state.turnOrder.findIndex((pid) => !getPlayer(state, pid).passed);
+  if (firstActive === -1) {
+    addLog(state, 'ผู้เล่นทุกคนไม่มีคนงานเหลือสำหรับฤดูหนาว ข้ามไปจบปี');
+    endOfYear(state);
+    return;
+  }
+  state.currentTurnIndex = firstActive;
+  addLog(state, `--- ปีที่ ${state.year}: ฤดูหนาว ---`);
+}
+
+function finishTurnOrSeason(state) {
+  autoPassZeroWorkerPlayers(state);
+  if (!advanceTurnToNextUnpassed(state)) {
+    if (state.phase === 'summer') enterAutumn(state);
+    else if (state.phase === 'winter') endOfYear(state);
+  }
+}
+
+function ageTokensArray(arr, minVal, maxVal, steps = 1) {
+  for (let s = 0; s < steps; s++) {
+    for (let v = maxVal - 1; v >= minVal; v--) {
+      if (arr[v - 1] && !arr[v]) {
+        arr[v - 1] = false;
+        arr[v] = true;
+      }
+    }
+  }
+}
+
+export function agePlayerGrapes(player, steps = 1) {
+  ageTokensArray(player.crushPad.red, 1, 9, steps);
+  ageTokensArray(player.crushPad.white, 1, 9, steps);
+}
+
+export function agePlayerWines(player, steps = 1) {
+  const cap = getCellarMax(player);
+  ageTokensArray(player.cellar.red, 1, cap, steps);
+  ageTokensArray(player.cellar.white, 1, cap, steps);
+  if (player.structures.medium_cellar || player.structures.large_cellar) {
+    ageTokensArray(player.cellar.blush, 4, cap, steps);
+  }
+  if (player.structures.large_cellar) {
+    ageTokensArray(player.cellar.sparkling, 7, 9, steps);
+  }
+}
+
+function sumTokens(arr) {
+  return arr.reduce((acc, has, idx) => (has ? acc + idx + 1 : acc), 0);
+}
+
+function computeStandings(state) {
+  const rows = state.players.map((p) => {
+    const cellarSum =
+      sumTokens(p.cellar.red) +
+      sumTokens(p.cellar.white) +
+      sumTokens(p.cellar.blush) +
+      sumTokens(p.cellar.sparkling);
+    const grapeSum = sumTokens(p.crushPad.red) + sumTokens(p.crushPad.white);
+    return {
+      id: p.id,
+      name: p.name,
+      color: p.color,
+      vp: p.vp,
+      lira: p.lira,
+      cellarSum,
+      grapeSum,
+      residual: p.residual,
+    };
+  });
+  rows.sort(
+    (a, b) =>
+      b.vp - a.vp ||
+      b.lira - a.lira ||
+      b.cellarSum - a.cellarSum ||
+      b.grapeSum - a.grapeSum
+  );
+  return rows;
+}
+
+function finalizeYear(state) {
+  const someoneWon = state.players.some((p) => p.vp >= 20);
+  const soloEnded = state.solo && state.year >= state.maxSoloYears;
+  if (someoneWon || soloEnded) {
+    state.phase = 'gameover';
+    state.standings = computeStandings(state);
+    addLog(state, `จบเกม! ผู้ชนะคือ ${state.standings[0].name} (${state.standings[0].vp} คะแนน)`);
+    return;
+  }
+  state.year += 1;
+  state.firstPlayerIndex = (state.firstPlayerIndex + 1) % state.players.length;
+  enterSpring(state);
+}
+
+export function endOfYear(state) {
+  state.pendingBonusVisitor = null;
+  state.pendingCaravan = null;
+  for (const p of state.players) {
+    agePlayerGrapes(p, 1);
+    agePlayerWines(p, 1);
+    p.totalWorkers += p.workersTrainedThisYear;
+    p.workersTrainedThisYear = 0;
+    p.workersAvailable = { regular: p.totalWorkers, grande: 1, gray: 0 };
+    p.hasGrayWorker = false;
+    p.lira += p.residual;
+    p.passed = false;
+    p.usedWindmillThisYear = false;
+    p.usedTastingRoomThisYear = false;
+    p.usedYokeThisYear = false;
+    for (const f of p.fields) f.harvestedThisYear = false;
+  }
+  state.boardSlots = createEmptyBoardSlots(state.players.length);
+  state.wakeUp = createEmptyWakeUp();
+  addLog(state, `สิ้นปีที่ ${state.year}: บ่มองุ่น/ไวน์ +1, รับรายได้ต่อเนื่อง, ดึงคนงานกลับ`);
+
+  const mustDiscard = state.players.some((p) => getHandCount(p) > 7);
+  if (mustDiscard) {
+    state.phase = 'discard';
+    addLog(state, 'มีผู้เล่นถือการ์ดเกิน 7 ใบ กรุณาทิ้งการ์ดให้เหลือไม่เกิน 7 ใบ');
+    return;
+  }
+  finalizeYear(state);
+}
+
+function buildStructure(player, structureId, discount = 0, { fixedCost = null, vpCost = 0 } = {}) {
+  const def = STRUCTURES[structureId];
+  if (!def) throw new Error('ไม่พบสิ่งก่อสร้างนี้');
+  if (player.structures[structureId]) throw new Error(`คุณสร้าง${def.name}ไปแล้ว`);
+  if (def.requires && !player.structures[def.requires]) {
+    throw new Error(`ต้องสร้าง${STRUCTURES[def.requires].name}ก่อน`);
+  }
+  const price = fixedCost !== null ? fixedCost : Math.max(0, def.cost - discount);
+  if (player.lira < price) throw new Error(`เงินไม่พอ (ต้องการ ${price} ลีรา)`);
+  if (vpCost > 0) spendVp(player, vpCost);
+  player.lira -= price;
+  player.structures[structureId] = true;
+  return price;
+}
+
+function upgradeCellar(player, { discount = 0, fixedCost = null, vpCost = 0 } = {}) {
+  if (!player.structures.medium_cellar) {
+    return buildStructure(player, 'medium_cellar', discount, { fixedCost, vpCost });
+  }
+  if (!player.structures.large_cellar) {
+    return buildStructure(player, 'large_cellar', discount, { fixedCost, vpCost });
+  }
+  throw new Error('อัปเกรดห้องบ่มถึงขนาดสูงสุดแล้ว');
+}
+
+function trainWorker(player, cost, { usableThisYear = false, vpCost = 0 } = {}) {
+  if (player.totalWorkers + player.workersTrainedThisYear >= 5) {
+    throw new Error('คุณมีคนงานทั่วไปครบสูงสุด 5 ตัวแล้ว');
+  }
+  if (player.lira < cost) throw new Error(`เงินไม่พอ (ต้องการ ${cost} ลีรา)`);
+  if (vpCost > 0) spendVp(player, vpCost);
+  player.lira -= cost;
+  if (usableThisYear) {
+    player.totalWorkers += 1;
+    player.workersAvailable.regular += 1;
+  } else {
+    player.workersTrainedThisYear += 1;
+  }
+}
+
+function plantVines(state, player, placements, { ignoreRequirements = false, ignoreCapacity = false } = {}) {
+  if (!Array.isArray(placements) || placements.length === 0) {
+    throw new Error('กรุณาเลือกต้นองุ่นและแปลงที่จะปลูก');
+  }
+  const simulatedFieldTotals = player.fields.map((f) =>
+    f.vines.reduce((s, v) => s + v.red + v.white, 0)
+  );
+  const seenCardIds = new Set();
+  for (const { cardId, fieldId } of placements) {
+    if (seenCardIds.has(cardId)) throw new Error('ไม่สามารถปลูกการ์ดใบเดิมซ้ำได้');
+    seenCardIds.add(cardId);
+    const card = player.hand.vine.find((c) => c.id === cardId);
+    if (!card) throw new Error('ไม่พบการ์ดต้นองุ่นในมือ');
+    const field = player.fields[fieldId];
+    if (!field) throw new Error('ไม่พบแปลงที่ดินที่เลือก');
+    if (field.sold) throw new Error('ไม่สามารถปลูกบนที่ดินที่ขายไปแล้วได้');
+    if (!ignoreRequirements) {
+      for (const req of card.requires) {
+        if (!player.structures[req]) {
+          throw new Error(`ต้องมี${STRUCTURES[req].name}ก่อนปลูก ${card.name}`);
+        }
+      }
+    }
+    const nextTotal = simulatedFieldTotals[fieldId] + card.red + card.white;
+    if (!ignoreCapacity && nextTotal > field.maxVal) {
+      throw new Error(`ค่าองุ่นรวมเกินความจุแปลง ${field.maxVal}`);
+    }
+    simulatedFieldTotals[fieldId] = nextTotal;
+  }
+
+  const plantedCards = [];
+  for (const { cardId, fieldId } of placements) {
+    const idx = player.hand.vine.findIndex((c) => c.id === cardId);
+    const [card] = player.hand.vine.splice(idx, 1);
+    player.fields[fieldId].vines.push(card);
+    plantedCards.push({ card, fieldId });
+  }
+  if (player.structures.windmill && !player.usedWindmillThisYear) {
+    player.vp += 1;
+    player.usedWindmillThisYear = true;
+    addLog(state, `${player.name} ได้ +1 VP จากกังหันลม`);
+  }
+  return plantedCards;
+}
+
+function harvestFields(player, fieldIds) {
+  if (!Array.isArray(fieldIds) || fieldIds.length === 0) {
+    throw new Error('กรุณาเลือกแปลงองุ่นที่ต้องการเก็บเกี่ยว');
+  }
+  const unique = new Set(fieldIds);
+  if (unique.size !== fieldIds.length) throw new Error('ไม่สามารถเก็บเกี่ยวแปลงเดิมซ้ำในปีเดียวกันได้');
+  for (const fid of fieldIds) {
+    const field = player.fields[fid];
+    if (!field || field.sold) throw new Error('ไม่สามารถเก็บเกี่ยวแปลงที่ขายไปแล้วได้');
+    if (field.harvestedThisYear) throw new Error('แปลงนี้ถูกเก็บเกี่ยวไปแล้วในปีนี้');
+    if (field.vines.length === 0) throw new Error('แปลงนี้ยังไม่มีต้นองุ่น');
+  }
+  for (const fid of fieldIds) {
+    const field = player.fields[fid];
+    const redTotal = field.vines.reduce((s, v) => s + v.red, 0);
+    const whiteTotal = field.vines.reduce((s, v) => s + v.white, 0);
+    if (redTotal > 0) placeTokenDevalued(player.crushPad.red, redTotal, 1, 9);
+    if (whiteTotal > 0) placeTokenDevalued(player.crushPad.white, whiteTotal, 1, 9);
+    field.harvestedThisYear = true;
+  }
+}
+
+function makeWines(player, recipes, { minValOverride = null, ignoreCellarCap = false } = {}) {
+  if (!Array.isArray(recipes) || recipes.length === 0) {
+    throw new Error('กรุณาเลือกสูตรทำไวน์อย่างน้อย 1 ขวด');
+  }
+  const cap = ignoreCellarCap ? 9 : getCellarMax(player);
+  const pad = { red: [...player.crushPad.red], white: [...player.crushPad.white] };
+  const cellar = {
+    red: [...player.cellar.red],
+    white: [...player.cellar.white],
+    blush: [...player.cellar.blush],
+    sparkling: [...player.cellar.sparkling],
+  };
+
+  for (const r of recipes) {
+    const grapes = r.grapes || [];
+    for (const g of grapes) {
+      if ((g.color !== 'red' && g.color !== 'white') || g.value < 1 || g.value > 9) {
+        throw new Error('ข้อมูลองุ่นไม่ถูกต้อง');
+      }
+      if (!pad[g.color][g.value - 1]) {
+        throw new Error(`ไม่มีองุ่น${g.color === 'red' ? 'แดง' : 'ขาว'}ค่า ${g.value} บนแท่นบีบ`);
+      }
+      pad[g.color][g.value - 1] = false;
+    }
+
+    const total = grapes.reduce((s, g) => s + g.value, 0);
+    if (minValOverride !== null && total < minValOverride) {
+      throw new Error(`ไวน์ต้องมีค่าอย่างน้อย ${minValOverride}`);
+    }
+
+    if (r.type === 'red') {
+      if (grapes.length !== 1 || grapes[0].color !== 'red') throw new Error('ไวน์แดงต้องใช้องุ่นแดง 1 ลูก');
+      if (placeTokenDevalued(cellar.red, total, minValOverride || 1, cap) === null) throw new Error('ช่องไวน์แดงในห้องบ่มเต็ม');
+    } else if (r.type === 'white') {
+      if (grapes.length !== 1 || grapes[0].color !== 'white') throw new Error('ไวน์ขาวต้องใช้องุ่นขาว 1 ลูก');
+      if (placeTokenDevalued(cellar.white, total, minValOverride || 1, cap) === null) throw new Error('ช่องไวน์ขาวในห้องบ่มเต็ม');
+    } else if (r.type === 'blush') {
+      if (!ignoreCellarCap && !player.structures.medium_cellar && !player.structures.large_cellar) {
+        throw new Error('ต้องมีห้องบ่มขนาดกลางขึ้นไปจึงจะทำไวน์โรเซ่ได้');
+      }
+      const reds = grapes.filter((g) => g.color === 'red').length;
+      const whites = grapes.filter((g) => g.color === 'white').length;
+      if (grapes.length !== 2 || reds !== 1 || whites !== 1) {
+        throw new Error('ไวน์โรเซ่ต้องใช้องุ่นแดง 1 ลูก + องุ่นขาว 1 ลูก');
+      }
+      if (total < 4) throw new Error('ไวน์โรเซ่ต้องมีค่ารวมอย่างน้อย 4');
+      if (placeTokenDevalued(cellar.blush, total, 4, cap) === null) throw new Error('ช่องไวน์โรเซ่ในห้องบ่มเต็ม');
+    } else if (r.type === 'sparkling') {
+      if (!ignoreCellarCap && !player.structures.large_cellar) {
+        throw new Error('ต้องมีห้องบ่มขนาดใหญ่จึงจะทำสปาร์กลิงไวน์ได้');
+      }
+      const reds = grapes.filter((g) => g.color === 'red').length;
+      const whites = grapes.filter((g) => g.color === 'white').length;
+      if (grapes.length !== 3 || reds !== 2 || whites !== 1) {
+        throw new Error('สปาร์กลิงไวน์ต้องใช้องุ่นแดง 2 ลูก + องุ่นขาว 1 ลูก');
+      }
+      if (total < 7) throw new Error('สปาร์กลิงไวน์ต้องมีค่ารวมอย่างน้อย 7');
+      if (placeTokenDevalued(cellar.sparkling, total, 7, 9) === null) throw new Error('ช่องสปาร์กลิงไวน์ในห้องบ่มเต็ม');
+    } else {
+      throw new Error('ชนิดไวน์ไม่ถูกต้อง');
+    }
+  }
+
+  player.crushPad = pad;
+  player.cellar = cellar;
+}
+
+function fulfillOrder(state, player, payload, bonusVp = 0) {
+  const { cardId, bottles } = payload || {};
+  const card = player.hand.order.find((c) => c.id === cardId);
+  if (!card) throw new Error('ไม่พบใบสั่งซื้อไวน์นี้ในมือ');
+  if (!Array.isArray(bottles) || bottles.length !== card.wines.length) {
+    throw new Error('จำนวนขวดไวน์ไม่ตรงกับใบสั่งซื้อ');
+  }
+  const cellarCopy = {
+    red: [...player.cellar.red],
+    white: [...player.cellar.white],
+    blush: [...player.cellar.blush],
+    sparkling: [...player.cellar.sparkling],
+  };
+
+  for (let i = 0; i < card.wines.length; i++) {
+    const req = card.wines[i];
+    const b = bottles[i];
+    if (!b || b.color !== req.color || b.value < req.minVal || b.value > 9) {
+      throw new Error(`ไวน์ขวดที่ ${i + 1} ไม่ตรงตามเงื่อนไขใบสั่งซื้อ`);
+    }
+    if (!cellarCopy[b.color][b.value - 1]) {
+      throw new Error(`ไม่มีไวน์ ${b.color} ค่า ${b.value} ในห้องบ่ม`);
+    }
+    cellarCopy[b.color][b.value - 1] = false;
+  }
+
+  player.cellar = cellarCopy;
+  discardFromHand(state, player, 'order', cardId);
+  const gainedVp = card.vp + bonusVp;
+  player.vp += gainedVp;
+  player.residual = Math.min(5, player.residual + card.residual);
+  return { card, gainedVp };
+}
+
+function uprootAndDiscardVines(state, player, items) {
+  for (const { fieldId, vineId } of items) {
+    const field = player.fields[fieldId];
+    const vIdx = field?.vines.findIndex((v) => v.id === vineId) ?? -1;
+    if (vIdx === -1) throw new Error('ไม่พบต้นองุ่นที่จะถอน');
+  }
+  for (const { fieldId, vineId } of items) {
+    const field = player.fields[fieldId];
+    const vIdx = field.vines.findIndex((v) => v.id === vineId);
+    const [vine] = field.vines.splice(vIdx, 1);
+    state.discards.vine.push(vine);
+  }
+}
+
+function applyWakeUpBonus(state, player, row, visitorType = 'summer') {
+  const entry = WAKE_UP_CHART.find((w) => w.row === row);
+  const b = entry.bonus;
+  if (b.type === 'draw') drawCards(state, player, b.deck, b.count);
+  else if (b.type === 'lira') player.lira += b.amount;
+  else if (b.type === 'vp') player.vp += b.amount;
+  else if (b.type === 'gray_worker') {
+    player.workersAvailable.gray += 1;
+    player.hasGrayWorker = true;
+  } else if (b.type === 'visitor_choice') {
+    const deckKey = visitorType === 'winter' ? 'winterVisitor' : 'summerVisitor';
+    drawCards(state, player, deckKey, 1);
+  }
+  return entry;
+}
+
+function resolveVisitorCard(state, player, deckKey, payload, { bonusPending = false } = {}) {
+  const { cardId } = payload || {};
+  const card = player.hand[deckKey].find((c) => c.id === cardId);
+  if (!card) throw new Error('ไม่พบการ์ดผู้มาเยือนในมือ');
+  const opponents = state.players.filter((p) => p.id !== player.id);
+
+  switch (card.id) {
+    // --- 38 SUMMER VISITORS ---
+    case 'sv_01': {
+      const planted = plantVines(state, player, (payload.placements || []).slice(0, 1));
+      const f = player.fields[planted[0].fieldId];
+      const uniqueTypes = new Set(f.vines.map((v) => v.name.split(' ')[0]));
+      if (uniqueTypes.size >= 3) player.vp += 2;
+      break;
+    }
+    case 'sv_02': {
+      if (payload.structureId) buildStructure(player, payload.structureId, 3);
+      else {
+        const fourLiraCount = ['medium_cellar', 'cottage'].filter((s) => player.structures[s]).length;
+        player.vp += fourLiraCount;
+      }
+      break;
+    }
+    case 'sv_03': {
+      if (payload.mode === 'build') buildStructure(player, payload.structureId, 1);
+      else if (payload.mode === 'plant') plantVines(state, player, (payload.placements || []).slice(0, 2));
+      else player.lira += 3;
+      break;
+    }
+    case 'sv_04': {
+      const ids = payload.cardIds || [];
+      if (ids.length === 2) {
+        discardAnyFromHand(state, player, ids);
+        player.lira += 4;
+      } else if (ids.length === 4) {
+        discardAnyFromHand(state, player, ids);
+        player.vp += 3;
+      } else throw new Error('กรุณาเลือกทิ้งการ์ด 2 ใบ หรือ 4 ใบ');
+      break;
+    }
+    case 'sv_05': {
+      player.lira += 5;
+      // ponytail: non-blocking opponent resolution so online turns never stall mid-turn
+      for (const op of opponents) {
+        if (op.vp > MIN_VP && op.lira < 4) {
+          op.vp -= 1;
+          op.lira += 3;
+        }
+      }
+      break;
+    }
+    case 'sv_06': {
+      buildStructure(player, payload.structureId, 2);
+      const cost = STRUCTURES[payload.structureId].cost;
+      if (cost === 5 || cost === 6) player.vp += 1;
+      break;
+    }
+    case 'sv_07': {
+      if (payload.choice === 'a') {
+        if (player.lira < 9) throw new Error('ต้องมีอย่างน้อย 9 ลีรา');
+        player.lira -= 9;
+        player.vp += 3;
+      } else if (payload.choice === 'b') {
+        spendVp(player, 2);
+        player.lira += 6;
+      } else throw new Error('กรุณาเลือกตัวเลือกของการ์ด');
+      break;
+    }
+    case 'sv_08': {
+      if (payload.mode === 'buy') {
+        if (player.lira < 2) throw new Error('ต้องมีอย่างน้อย 2 ลีรา');
+        const col = payload.color === 'white' ? 'white' : 'red';
+        if (player.crushPad[col][0]) throw new Error('ช่ององุ่นค่า 1 บนแท่นบีบเต็มแล้ว');
+        player.lira -= 2;
+        player.crushPad[col][0] = true;
+      } else if (payload.grape) {
+        const { color, value } = payload.grape;
+        if (!player.crushPad[color]?.[value - 1]) throw new Error('ไม่มีองุ่นลูกนั้นบนแท่นบีบ');
+        player.crushPad[color][value - 1] = false;
+        player.lira += 2;
+        player.vp += 1;
+      } else throw new Error('กรุณาเลือกซื้อหรือทิ้งองุ่น');
+      break;
+    }
+    case 'sv_09': {
+      const picks = payload.picks || [];
+      const uniq = new Set(picks);
+      if (picks.length !== 2 || uniq.size !== 2) throw new Error('กรุณาเลือกทำ 2 อย่างที่ต่างกัน');
+      if (uniq.has('build') && !payload.structureId) throw new Error('กรุณาเลือกสิ่งปลูกสร้าง');
+      if (uniq.has('plant') && !(payload.placements || []).length) throw new Error('กรุณาเลือกต้นองุ่นที่จะปลูก');
+      if (uniq.has('build')) buildStructure(player, payload.structureId, 0);
+      if (uniq.has('plant')) plantVines(state, player, payload.placements.slice(0, 1));
+      if (uniq.has('vp')) player.vp += 1;
+      break;
+    }
+    case 'sv_10': {
+      plantVines(state, player, (payload.placements || []).slice(0, 1), { ignoreCapacity: true });
+      break;
+    }
+    case 'sv_11': {
+      if (payload.mode === 'draw') {
+        if (player.lira < 4) throw new Error('ต้องมีอย่างน้อย 4 ลีรา');
+        player.lira -= 4;
+        drawCards(state, player, 'winterVisitor', 3);
+      } else {
+        const w = payload.wine;
+        const ids = payload.cardIds || [];
+        if (!w || !player.cellar[w.color]?.[w.value - 1]) throw new Error('กรุณาเลือกไวน์ 1 ขวด');
+        if (ids.length !== 3) throw new Error('กรุณาเลือกการ์ดผู้มาเยือน 3 ใบ');
+        for (const id of ids) {
+          const isVis = player.hand.summerVisitor.some((c) => c.id === id) || player.hand.winterVisitor.some((c) => c.id === id);
+          if (!isVis || id === card.id) throw new Error('ต้องเลือกการ์ดผู้มาเยือน 3 ใบ (ไม่รวมใบนี้)');
+        }
+        discardAnyFromHand(state, player, ids);
+        player.cellar[w.color][w.value - 1] = false;
+        player.vp += 3;
+      }
+      break;
+    }
+    case 'sv_12': {
+      plantVines(state, player, (payload.placements || []).slice(0, 1));
+      const totalPlanted = player.fields.reduce((s, f) => s + f.vines.length, 0);
+      if (totalPlanted >= 6) player.vp += 2;
+      break;
+    }
+    case 'sv_13': {
+      if (payload.structureId) buildStructure(player, payload.structureId, 2);
+      // ponytail: opponents with >= 4 lira build cheapest missing unbuilt structure for +1 VP to active player
+      for (const op of opponents) {
+        const cand = Object.values(STRUCTURES).find(
+          (s) => !op.structures[s.id] && (!s.requires || op.structures[s.requires]) && op.lira >= Math.max(0, s.cost - 2)
+        );
+        if (cand) {
+          buildStructure(op, cand.id, 2);
+          player.vp += 1;
+        }
+      }
+      break;
+    }
+    case 'sv_14': {
+      if (payload.mode === 'both') {
+        spendVp(player, 1);
+        buildStructure(player, payload.structureId, 3);
+        plantVines(state, player, (payload.placements || []).slice(0, 2));
+      } else if (payload.mode === 'build') {
+        buildStructure(player, payload.structureId, 3);
+      } else {
+        plantVines(state, player, (payload.placements || []).slice(0, 2));
+      }
+      break;
+    }
+    case 'sv_15': {
+      if (payload.uprootList?.length === 2) {
+        uprootAndDiscardVines(state, player, payload.uprootList);
+        player.vp += 3;
+      } else {
+        plantVines(state, player, (payload.placements || []).slice(0, 1), { ignoreRequirements: true });
+      }
+      break;
+    }
+    case 'sv_16': {
+      drawCards(state, player, 'winterVisitor', 3);
+      break;
+    }
+    case 'sv_17': {
+      if (payload.mode === 'switch') {
+        const { a, b } = payload;
+        const fa = player.fields[a?.fieldId];
+        const fb = player.fields[b?.fieldId];
+        if (!fa || !fb || fa.sold || fb.sold || fa.id === fb.id) throw new Error('ต้องเลือกต้นองุ่นจาก 2 แปลงที่ต่างกัน');
+        const ia = fa.vines.findIndex((v) => v.id === a.vineId);
+        const ib = fb.vines.findIndex((v) => v.id === b.vineId);
+        if (ia === -1 || ib === -1) throw new Error('ไม่พบต้นองุ่นที่จะสลับ');
+        const va = fa.vines[ia];
+        const vb = fb.vines[ib];
+        const sumA = fa.vines.reduce((s, v) => s + v.red + v.white, 0) - (va.red + va.white) + (vb.red + vb.white);
+        const sumB = fb.vines.reduce((s, v) => s + v.red + v.white, 0) - (vb.red + vb.white) + (va.red + va.white);
+        if (sumA > fa.maxVal || sumB > fb.maxVal) throw new Error('สลับแล้วค่าองุ่นเกินความจุแปลง');
+        fa.vines[ia] = vb;
+        fb.vines[ib] = va;
+      } else {
+        drawCards(state, player, 'vine', 1);
+        if ((payload.placements || []).length > 0) {
+          plantVines(state, player, payload.placements.slice(0, 1));
+        }
+      }
+      break;
+    }
+    case 'sv_18': {
+      if (payload.grape) {
+        const { color, value } = payload.grape;
+        if (!player.crushPad[color]?.[value - 1]) throw new Error('ไม่มีองุ่นลูกนั้น');
+        player.crushPad[color][value - 1] = false;
+        player.residual = Math.min(5, player.residual + 1);
+      } else if (payload.wine) {
+        const { color, value } = payload.wine;
+        if (!player.cellar[color]?.[value - 1]) throw new Error('ไม่มีไวน์ขวดนั้น');
+        player.cellar[color][value - 1] = false;
+        player.residual = Math.min(5, player.residual + 2);
+      } else throw new Error('กรุณาเลือกทิ้งองุ่นหรือไวน์ 1 ชิ้น');
+      break;
+    }
+    case 'sv_19': {
+      if (payload.recipes?.length) makeWines(player, payload.recipes.slice(0, 2));
+      else player.lira += 3;
+      break;
+    }
+    case 'sv_20': {
+      const row = Number(payload.row);
+      const entry = WAKE_UP_CHART.find((w) => w.row === row);
+      if (!entry) throw new Error('แถวตารางตื่นนอนไม่ถูกต้อง');
+      if (state.wakeUp[row] !== null) throw new Error('แถวนี้มีผู้เล่นอื่นอยู่แล้ว');
+      for (const r of Object.keys(state.wakeUp)) {
+        if (state.wakeUp[r] === player.id) state.wakeUp[r] = null;
+      }
+      state.wakeUp[row] = player.id;
+      applyWakeUpBonus(state, player, row, payload.visitorType);
+      player.passed = true;
+      break;
+    }
+    case 'sv_21': {
+      buildStructure(player, payload.structureId, 0);
+      const planted = plantVines(state, player, (payload.placements || []).slice(0, 1));
+      const v = planted[0].card;
+      if (v.red + v.white >= 4) player.vp += 1;
+      break;
+    }
+    case 'sv_22': {
+      if (payload.choice === 'a') player.lira += 4;
+      else if (payload.choice === 'b') {
+        drawCards(state, player, 'order', 1);
+        drawCards(state, player, 'winterVisitor', 1);
+      } else throw new Error('กรุณาเลือกตัวเลือกของการ์ด');
+      break;
+    }
+    case 'sv_23': {
+      const ids = payload.cardIds || [];
+      if (ids.length !== 2) throw new Error('กรุณาเลือกทิ้งการ์ด 2 ใบ');
+      if (ids.includes(card.id)) throw new Error('ไม่สามารถเลือกทิ้งการ์ดใบที่กำลังเล่นได้');
+      discardAnyFromHand(state, player, ids);
+      drawCards(state, player, 'vine', 1);
+      drawCards(state, player, 'order', 1);
+      drawCards(state, player, 'summerVisitor', 1);
+      drawCards(state, player, 'winterVisitor', 1);
+      break;
+    }
+    case 'sv_24': {
+      // ponytail: executes chosen Winter action immediately in Summer without bonus using 1 available worker
+      const wa = payload.winterAction || {};
+      const wt = wa.workerType || 'regular';
+      if (player.workersAvailable[wt] < 1) throw new Error('ไม่มีคนงานเหลือสำหรับนักวางแผน');
+      const validIds = BOARD_ACTIONS.winter.map((a) => a.id);
+      if (!validIds.includes(wa.actionId)) throw new Error('กรุณาเลือกช่องแอ็กชันฤดูหนาว');
+      const space = state.boardSlots[wa.actionId];
+      const idx = wa.slotIndex ?? space.slots.findIndex((s) => s === null);
+      if (idx === -1 || idx === 'overflow') {
+        if (wt !== 'grande') throw new Error('ช่องฤดูหนาวนี้เต็มแล้ว (ต้องใช้ Grande)');
+        space.grandeOverflow.push({ playerId: player.id, workerType: wt });
+      } else {
+        if (space.slots[idx] !== null) throw new Error('ช่องนี้มีคนวางอยู่แล้ว');
+        space.slots[idx] = { playerId: player.id, workerType: wt };
+      }
+      executeWorkerAction(state, player, wa.actionId, false, wa.subPayload || {});
+      player.workersAvailable[wt] -= 1;
+      break;
+    }
+    case 'sv_25': {
+      if (payload.uprootList?.length === 1) {
+        uprootAndDiscardVines(state, player, payload.uprootList);
+        player.vp += 2;
+      } else {
+        plantVines(state, player, (payload.placements || []).slice(0, 2));
+        player.lira += 1;
+      }
+      break;
+    }
+    case 'sv_26': {
+      const targets = payload.targets || [];
+      if (targets.length === 0 || targets.length > 2) throw new Error('กรุณาเลือกดึงคนงาน 1–2 ตัว');
+      if (player.lira < 2) throw new Error('ต้องมีอย่างน้อย 2 ลีรา');
+      // Validate all targets before mutating
+      for (const t of targets) {
+        if (t.actionId === 'gain_lira') {
+          const tok = state.boardSlots.gain_lira[t.slotIndex];
+          if (!tok || tok.playerId !== player.id) throw new Error('ไม่พบคนงานของคุณในช่องนั้น');
+        } else {
+          const sp = state.boardSlots[t.actionId];
+          if (!sp) throw new Error('ไม่พบช่องแอ็กชัน');
+          const tok = t.isOverflow ? sp.grandeOverflow[t.slotIndex] : sp.slots[t.slotIndex];
+          if (!tok || tok.playerId !== player.id) throw new Error('ไม่พบคนงานของคุณในช่องนั้น');
+        }
+      }
+      player.lira -= 2;
+      // Sort descending indices so splice doesn't shift earlier targets
+      const sorted = [...targets].sort((a, b) => b.slotIndex - a.slotIndex);
+      for (const t of sorted) {
+        if (t.actionId === 'gain_lira') {
+          const [tok] = state.boardSlots.gain_lira.splice(t.slotIndex, 1);
+          player.workersAvailable[tok.workerType] += 1;
+        } else {
+          const sp = state.boardSlots[t.actionId];
+          if (t.isOverflow) {
+            const [tok] = sp.grandeOverflow.splice(t.slotIndex, 1);
+            player.workersAvailable[tok.workerType] += 1;
+          } else {
+            const tok = sp.slots[t.slotIndex];
+            sp.slots[t.slotIndex] = null;
+            player.workersAvailable[tok.workerType] += 1;
+          }
+        }
+      }
+      break;
+    }
+    case 'sv_27': {
+      if (payload.uprootList?.length === 1) {
+        uprootAndDiscardVines(state, player, payload.uprootList);
+        player.vp += 2;
+      } else {
+        plantVines(state, player, (payload.placements || []).slice(0, 1), { ignoreRequirements: true });
+      }
+      break;
+    }
+    case 'sv_28': {
+      if (payload.choice === 'a') drawCards(state, player, 'vine', 2);
+      else if (payload.choice === 'b') player.lira += 3;
+      else if (payload.choice === 'ab') {
+        spendVp(player, 1);
+        drawCards(state, player, 'vine', 2);
+        player.lira += 3;
+      } else throw new Error('กรุณาเลือกตัวเลือกของการ์ด');
+      break;
+    }
+    case 'sv_29': {
+      const sids = payload.structureIds || [];
+      if (sids.length !== 2 || sids[0] === sids[1]) throw new Error('กรุณาเลือกสิ่งปลูกสร้าง 2 อย่างที่ต่างกัน');
+      if (player.lira < 8) throw new Error('ต้องมีอย่างน้อย 8 ลีรา');
+      buildStructure(player, sids[0], 0, { fixedCost: 8 });
+      buildStructure(player, sids[1], 0, { fixedCost: 0 });
+      break;
+    }
+    case 'sv_30': {
+      if (payload.choice === 'a') {
+        const empty = player.fields.filter((f) => !f.sold && f.vines.length === 0).length;
+        player.lira += empty * 2;
+      } else if (payload.choice === 'b') {
+        const planted = player.fields.filter((f) => !f.sold && f.vines.length > 0).length;
+        player.vp += planted;
+      } else throw new Error('กรุณาเลือกตัวเลือกของการ์ด');
+      break;
+    }
+    case 'sv_31': {
+      for (const op of opponents) {
+        if (op.lira >= 2) {
+          op.lira -= 2;
+          player.lira += 2;
+        } else {
+          player.vp += 1;
+        }
+      }
+      break;
+    }
+    case 'sv_32': {
+      if (payload.fieldIds?.length) harvestFields(player, payload.fieldIds.slice(0, 1));
+      else player.lira += 4;
+      break;
+    }
+    case 'sv_33': {
+      const def = STRUCTURES[payload.structureId];
+      if (!def) throw new Error('กรุณาเลือกสิ่งปลูกสร้าง');
+      const vpLoss = def.cost <= 3 ? 1 : 2;
+      buildStructure(player, payload.structureId, 0, { fixedCost: 0, vpCost: vpLoss });
+      break;
+    }
+    case 'sv_34': {
+      if (payload.choice === 'a') {
+        spendVp(player, 3);
+        player.lira += 9;
+      } else if (payload.choice === 'b') {
+        if (player.lira < 6) throw new Error('ต้องมีอย่างน้อย 6 ลีรา');
+        player.lira -= 6;
+        player.vp += 2;
+      } else throw new Error('กรุณาเลือกตัวเลือกของการ์ด');
+      break;
+    }
+    case 'sv_35': {
+      drawCards(state, player, 'vine', 1);
+      drawCards(state, player, 'order', 1);
+      drawCards(state, player, 'winterVisitor', 1);
+      for (const op of opponents) drawCards(state, op, 'summerVisitor', 1);
+      break;
+    }
+    case 'sv_36': {
+      if (payload.placements?.length) plantVines(state, player, payload.placements.slice(0, 1));
+      for (const op of opponents) {
+        const plantable = findPlantablePlacements(op, 1);
+        if (plantable.length > 0) {
+          plantVines(state, op, plantable);
+          player.lira += 2;
+        }
+      }
+      break;
+    }
+    case 'sv_37': {
+      const count = Math.min(3, Math.max(0, Number(payload.count || 0)));
+      const eligible = opponents.slice(0, count);
+      const totalCost = eligible.length * 2;
+      if (player.lira < totalCost) throw new Error(`ต้องมีอย่างน้อย ${totalCost} ลีรา`);
+      player.lira -= totalCost;
+      for (const op of eligible) {
+        op.lira += 2;
+        player.vp += 1;
+      }
+      break;
+    }
+    case 'sv_38': {
+      if (payload.wine) {
+        const { color, value } = payload.wine;
+        if (value < 7) throw new Error('ต้องทิ้งไวน์ค่า 7 ขึ้นไป');
+        if (!player.cellar[color]?.[value - 1]) throw new Error('ไม่มีไวน์ขวดนั้นในห้องบ่ม');
+        player.cellar[color][value - 1] = false;
+        player.vp += 4;
+      } else {
+        drawCards(state, player, 'winterVisitor', 2);
+      }
+      break;
+    }
+
+    // --- 38 WINTER VISITORS ---
+    case 'wv_01': {
+      if (payload.choice === 'a') {
+        player.lira += Math.max(0, getHandCount(player) - 1);
+      } else if (payload.choice === 'b') {
+        const otherIds = [
+          ...player.hand.vine,
+          ...player.hand.order,
+          ...player.hand.summerVisitor,
+          ...player.hand.winterVisitor,
+        ]
+          .filter((c) => c.id !== card.id)
+          .map((c) => c.id);
+        if (otherIds.length < 1) throw new Error('ต้องมีอย่างน้อย 1 ใบอื่นในมือให้ทิ้ง');
+        discardAnyFromHand(state, player, otherIds);
+        player.vp += 2;
+      } else throw new Error('กรุณาเลือกตัวเลือกของการ์ด');
+      break;
+    }
+    case 'wv_02': {
+      if (payload.cardIds?.length === 2) {
+        for (const id of payload.cardIds) {
+          const isVis = player.hand.summerVisitor.some((c) => c.id === id) || player.hand.winterVisitor.some((c) => c.id === id);
+          if (!isVis || id === card.id) throw new Error('ต้องเลือกการ์ดผู้มาเยือน 2 ใบ (ไม่รวมใบนี้)');
+        }
+        discardAnyFromHand(state, player, payload.cardIds);
+        player.vp += 2;
+      } else {
+        drawCards(state, player, 'vine', 1);
+        drawCards(state, player, 'summerVisitor', 1);
+      }
+      break;
+    }
+    case 'wv_03': {
+      const recs = (payload.recipes || []).slice(0, 3);
+      makeWines(player, recs);
+      const typesMade = new Set(recs.map((r) => r.type));
+      player.vp += typesMade.size;
+      break;
+    }
+    case 'wv_04': {
+      const items = [];
+      for (const dk of ['vine', 'order', 'summerVisitor', 'winterVisitor']) {
+        const c = drawTopCard(state, dk);
+        if (c) items.push({ deck: dk, card: c });
+      }
+      if (items.length <= 2) {
+        for (const it of items) player.hand[it.deck].push(it.card);
+      } else {
+        state.pendingCaravan = { playerId: player.id, items, grantBonusVisitorAfter: bonusPending };
+      }
+      break;
+    }
+    case 'wv_05': {
+      const picks = payload.picks || [];
+      const uniq = new Set(picks);
+      if (picks.length !== 2 || uniq.size !== 2) throw new Error('กรุณาเลือกทำ 2 อย่างที่ต่างกัน');
+      if (uniq.has('upgrade')) upgradeCellar(player, { discount: 0 });
+      if (uniq.has('order')) drawCards(state, player, 'order', 1);
+      if (uniq.has('vp')) player.vp += 1;
+      break;
+    }
+    case 'wv_06': {
+      if (payload.recipes?.length) {
+        makeWines(player, payload.recipes.slice(0, 3));
+      } else {
+        player.lira += 3;
+        drawCards(state, player, 'order', 1);
+      }
+      break;
+    }
+    case 'wv_07': {
+      if (payload.recipes?.length) {
+        drawCards(state, player, 'order', 1);
+        makeWines(player, payload.recipes.slice(0, 2));
+      } else {
+        player.lira += 3;
+        drawCards(state, player, 'summerVisitor', 1);
+      }
+      break;
+    }
+    case 'wv_08': {
+      buildStructure(player, payload.structureId, 0);
+      const count = Object.values(player.structures).filter(Boolean).length;
+      if (count >= 6) player.vp += 2;
+      break;
+    }
+    case 'wv_09': {
+      if (payload.recipes?.length) makeWines(player, payload.recipes.slice(0, 2));
+      else if (payload.order) fulfillOrder(state, player, payload.order, 0);
+      else if (payload.grape) {
+        const { color, value } = payload.grape;
+        if (!player.crushPad[color]?.[value - 1]) throw new Error('ไม่มีองุ่นลูกนั้นบนแท่นบีบ');
+        player.crushPad[color][value - 1] = false;
+        player.vp += 2;
+      } else throw new Error('กรุณาเลือกรูปแบบการใช้งาน');
+      break;
+    }
+    case 'wv_10': {
+      if (payload.wine) {
+        const { color, value } = payload.wine;
+        if (!player.cellar[color]?.[value - 1]) throw new Error('ไม่มีไวน์ขวดนั้นในห้องบ่ม');
+        player.cellar[color][value - 1] = false;
+        player.vp += 2;
+      } else {
+        trainWorker(player, 3, { usableThisYear: true });
+      }
+      break;
+    }
+    case 'wv_11': {
+      for (const op of opponents.slice(0, 3)) {
+        if (op.hand.summerVisitor.length > 0) {
+          const taken = op.hand.summerVisitor.pop();
+          player.hand.summerVisitor.push(taken);
+        } else {
+          player.vp += 1;
+        }
+      }
+      break;
+    }
+    case 'wv_12': {
+      if (payload.choice === 'a') trainWorker(player, 1);
+      for (const op of opponents) {
+        if (op.lira >= 1 && op.totalWorkers + op.workersTrainedThisYear < 5) {
+          trainWorker(op, 1);
+          player.vp += 1;
+        }
+      }
+      break;
+    }
+    case 'wv_13': {
+      harvestFields(player, (payload.fieldIds || []).slice(0, 1));
+      if (payload.choice === 'b') buildStructure(player, 'yoke', 0, { fixedCost: 1 });
+      else drawCards(state, player, 'vine', 1);
+      break;
+    }
+    case 'wv_14': {
+      harvestFields(player, (payload.fieldIds || []).slice(0, 2));
+      if (payload.choice === 'b') player.vp += 1;
+      else player.lira += 2;
+      break;
+    }
+    case 'wv_15': {
+      const decks = payload.decks || [];
+      const uniq = new Set(decks);
+      if (decks.length === 0 || decks.length > 2 || uniq.size !== decks.length) {
+        throw new Error('กรุณาเลือกกองทิ้งที่ต่างกัน 1–2 กอง');
+      }
+      for (const dk of decks) {
+        if (!state.discards[dk] || state.discards[dk].length === 0) {
+          throw new Error(`กองทิ้ง ${dk} ว่างอยู่`);
+        }
+      }
+      for (const dk of decks) {
+        const taken = state.discards[dk].pop();
+        player.hand[dk].push(taken);
+      }
+      break;
+    }
+    case 'wv_16': {
+      const picks = payload.picks || [];
+      const uniq = new Set(picks);
+      if (picks.length !== 2 || uniq.size !== 2) throw new Error('กรุณาเลือกทำ 2 อย่างที่ต่างกัน');
+      if (uniq.has('harvest')) harvestFields(player, (payload.fieldIds || []).slice(0, 1));
+      if (uniq.has('make_wine')) makeWines(player, (payload.recipes || []).slice(0, 2));
+      if (uniq.has('fill_order')) fulfillOrder(state, player, payload.order, 0);
+      break;
+    }
+    case 'wv_17': {
+      if (payload.wine) {
+        const { color, value } = payload.wine;
+        if (value < 4) throw new Error('ต้องทิ้งไวน์ค่า 4 ขึ้นไป');
+        if (!player.cellar[color]?.[value - 1]) throw new Error('ไม่มีไวน์ขวดนั้นในห้องบ่ม');
+        player.cellar[color][value - 1] = false;
+        player.vp += 3;
+      } else {
+        drawCards(state, player, 'summerVisitor', 2);
+      }
+      break;
+    }
+    case 'wv_18': {
+      if (payload.mode === 'both') {
+        spendVp(player, 1);
+        harvestFields(player, (payload.fieldIds || []).slice(0, 2));
+        makeWines(player, (payload.recipes || []).slice(0, 3));
+      } else if (payload.mode === 'harvest') {
+        harvestFields(player, (payload.fieldIds || []).slice(0, 2));
+      } else {
+        makeWines(player, (payload.recipes || []).slice(0, 3));
+      }
+      break;
+    }
+    case 'wv_19': {
+      const sa = payload.summerAction || {};
+      const validIds = BOARD_ACTIONS.summer.map((a) => a.id);
+      if (!validIds.includes(sa.actionId)) throw new Error('กรุณาเลือกแอ็กชันฤดูร้อน');
+      executeWorkerAction(state, player, sa.actionId, false, sa.subPayload || {});
+      break;
+    }
+    case 'wv_20': {
+      if (payload.order) {
+        fulfillOrder(state, player, payload.order, 1);
+      } else {
+        drawCards(state, player, 'summerVisitor', 2);
+        player.lira += 1;
+      }
+      break;
+    }
+    case 'wv_21': {
+      if (payload.order) {
+        const w = payload.ageWine;
+        if (w) {
+          const cap = getCellarMax(player);
+          if (!player.cellar[w.color]?.[w.value - 1]) throw new Error('ไม่พบไวน์ที่จะบ่ม');
+          const nextVal = w.value + 1;
+          if (nextVal <= cap && !player.cellar[w.color][nextVal - 1]) {
+            player.cellar[w.color][w.value - 1] = false;
+            player.cellar[w.color][nextVal - 1] = true;
+          }
+        }
+        fulfillOrder(state, player, payload.order, 0);
+      } else {
+        upgradeCellar(player, { discount: 2 });
+      }
+      break;
+    }
+    case 'wv_22': {
+      if (payload.recipes?.length) makeWines(player, payload.recipes.slice(0, 2));
+      const drawDeck = payload.drawDeck === 'summerVisitor' ? 'summerVisitor' : 'vine';
+      for (const op of opponents) {
+        const recs = findValidRecipes(op, 2);
+        if (recs.length > 0) {
+          makeWines(op, recs);
+          drawCards(state, player, drawDeck, 1);
+        }
+      }
+      break;
+    }
+    case 'wv_23': {
+      if (payload.order) {
+        fulfillOrder(state, player, payload.order, 1);
+      } else {
+        if (player.lira < 3) throw new Error('ต้องมีอย่างน้อย 3 ลีรา');
+        if (player.crushPad.red[0] || player.crushPad.white[0]) {
+          throw new Error('ช่ององุ่นแดง/ขาวค่า 1 บนแท่นบีบต้องว่างทั้งคู่');
+        }
+        player.lira -= 3;
+        player.crushPad.red[0] = true;
+        player.crushPad.white[0] = true;
+      }
+      break;
+    }
+    case 'wv_24': {
+      const retrieveGrande = (p) => {
+        if (p.passed || p.workersAvailable.grande > 0) return false;
+        let retrieved = false;
+        for (const [aid, sp] of Object.entries(state.boardSlots)) {
+          if (aid === 'gain_lira') {
+            const idx = sp.findIndex((t) => t.playerId === p.id && t.workerType === 'grande');
+            if (idx !== -1) {
+              sp.splice(idx, 1);
+              retrieved = true;
+              break;
+            }
+          } else {
+            const si = sp.slots.findIndex((t) => t && t.playerId === p.id && t.workerType === 'grande');
+            if (si !== -1) {
+              sp.slots[si] = null;
+              retrieved = true;
+              break;
+            }
+            const oi = sp.grandeOverflow.findIndex((t) => t.playerId === p.id && t.workerType === 'grande');
+            if (oi !== -1) {
+              sp.grandeOverflow.splice(oi, 1);
+              retrieved = true;
+              break;
+            }
+          }
+        }
+        if (retrieved) p.workersAvailable.grande += 1;
+        return retrieved;
+      };
+      retrieveGrande(player);
+      for (const op of opponents) {
+        if (retrieveGrande(op)) player.vp += 1;
+      }
+      break;
+    }
+    case 'wv_25': {
+      if (payload.choice === 'a') {
+        if (player.lira < 1) throw new Error('ต้องมีอย่างน้อย 1 ลีรา');
+        if (player.residual >= 5) throw new Error('รายได้ประจำปีเต็มสูงสุด 5 แล้ว');
+        player.lira -= 1;
+        player.residual += 1;
+      } else if (payload.choice === 'b') {
+        if (player.residual < 2) throw new Error('ต้องมีรายได้ประจำปีอย่างน้อย 2');
+        player.residual -= 2;
+        player.vp += 2;
+      } else throw new Error('กรุณาเลือกตัวเลือกของการ์ด');
+      break;
+    }
+    case 'wv_26': {
+      if (payload.choice === 'a') agePlayerWines(player, 2);
+      else if (payload.choice === 'b') upgradeCellar(player, { fixedCost: 3 });
+      else throw new Error('กรุณาเลือกตัวเลือกของการ์ด');
+      break;
+    }
+    case 'wv_27': {
+      if (player.vp < 0) player.lira += 6;
+      else {
+        drawCards(state, player, 'vine', 1);
+        drawCards(state, player, 'summerVisitor', 1);
+        drawCards(state, player, 'order', 1);
+      }
+      break;
+    }
+    case 'wv_28': {
+      if (payload.choice === 'a') trainWorker(player, 2);
+      else if (payload.choice === 'b') {
+        if (player.totalWorkers + (player.hasGrande ? 1 : 0) < 6) {
+          throw new Error('ต้องมีคนงานครบ 6 ตัวก่อน (ทั่วไป 5 + Grande 1)');
+        }
+        player.vp += 2;
+      } else throw new Error('กรุณาเลือกตัวเลือกของการ์ด');
+      break;
+    }
+    case 'wv_29': {
+      if (payload.grape) {
+        const { color, value } = payload.grape;
+        if (!player.crushPad[color]?.[value - 1]) throw new Error('ไม่มีองุ่นลูกนั้น');
+        player.crushPad[color][value - 1] = false;
+      } else if (payload.wine) {
+        const { color, value } = payload.wine;
+        if (!player.cellar[color]?.[value - 1]) throw new Error('ไม่มีไวน์ขวดนั้น');
+        player.cellar[color][value - 1] = false;
+      } else throw new Error('กรุณาเลือกทิ้งองุ่นหรือไวน์ 1 ชิ้น');
+      player.vp += 1;
+      player.residual = Math.min(5, player.residual + 1);
+      break;
+    }
+    case 'wv_30': {
+      const idx = state.players.findIndex((p) => p.id === player.id);
+      const right = state.players[(idx + state.players.length - 1) % state.players.length];
+      if (right && right.id !== player.id) {
+        if (right.lira >= 3) {
+          right.lira -= 3;
+          player.lira += 3;
+        } else if (right.hand.summerVisitor.length + right.hand.winterVisitor.length >= 2) {
+          for (let k = 0; k < 2; k++) {
+            const dk = right.hand.summerVisitor.length > 0 ? 'summerVisitor' : 'winterVisitor';
+            player.hand[dk].push(right.hand[dk].pop());
+          }
+        } else {
+          right.vp = Math.max(MIN_VP, right.vp - 1);
+        }
+      }
+      break;
+    }
+    case 'wv_31': {
+      const fids = (payload.fieldIds || []).slice(0, 3);
+      harvestFields(player, fids);
+      if (fids.length === 3) player.vp += 2;
+      break;
+    }
+    case 'wv_32': {
+      if (payload.choice === 'a') drawCards(state, player, 'order', 2);
+      else if (payload.choice === 'b') trainWorker(player, 3);
+      else if (payload.choice === 'ab') {
+        spendVp(player, 1);
+        trainWorker(player, 3);
+        drawCards(state, player, 'order', 2);
+      } else throw new Error('กรุณาเลือกตัวเลือกของการ์ด');
+      break;
+    }
+    case 'wv_33': {
+      const recs = (payload.recipes || []).slice(0, 2);
+      makeWines(player, recs);
+      const sparklingCount = recs.filter((r) => r.type === 'sparkling').length;
+      player.vp += sparklingCount;
+      break;
+    }
+    case 'wv_34': {
+      const w = payload.wine;
+      if (!w || !player.cellar[w.color]?.[w.value - 1]) throw new Error('กรุณาเลือกไวน์ 1 ขวดในห้องบ่ม');
+      let maxOpp = 0;
+      for (const op of opponents) {
+        for (const col of ['red', 'white', 'blush', 'sparkling']) {
+          for (let v = 1; v <= 9; v++) {
+            if (op.cellar[col][v - 1] && v > maxOpp) maxOpp = v;
+          }
+        }
+      }
+      player.cellar[w.color][w.value - 1] = false;
+      player.lira += 4;
+      if (w.value > maxOpp) player.vp += 2;
+      break;
+    }
+    case 'wv_35': {
+      if (payload.recipes?.length) makeWines(player, payload.recipes.slice(0, 2));
+      else trainWorker(player, 2);
+      break;
+    }
+    case 'wv_36': {
+      if (payload.choice === 'a') agePlayerWines(player, 2);
+      else if (payload.choice === 'b') upgradeCellar(player, { fixedCost: 0, vpCost: 1 });
+      else throw new Error('กรุณาเลือกตัวเลือกของการ์ด');
+      break;
+    }
+    case 'wv_37': {
+      if (payload.choice === 'a') trainWorker(player, 0, { vpCost: 1 });
+      else if (payload.choice === 'b') {
+        for (const op of opponents) {
+          if (op.totalWorkers + (op.hasGrande ? 1 : 0) >= 6) player.vp += 1;
+        }
+      } else throw new Error('กรุณาเลือกตัวเลือกของการ์ด');
+      break;
+    }
+    case 'wv_38': {
+      makeWines(player, (payload.recipes || []).slice(0, 2), { minValOverride: 4, ignoreCellarCap: true });
+      break;
+    }
+    default:
+      throw new Error(`การ์ด ${card.id} ไม่รองรับ`);
+  }
+
+  discardFromHand(state, player, deckKey, cardId);
+  return card;
+}
+
+export function canPlaceWorker(state, player, actionId, slotIndex, workerType) {
+  if (state.phase !== 'summer' && state.phase !== 'winter') return { ok: false, error: 'ไม่ใช่ฤดูวางคนงาน' };
+  if (state.pendingBonusVisitor || state.pendingCaravan) {
+    return { ok: false, error: 'กรุณาทำรายการการ์ดต่อเนื่องให้เสร็จก่อน' };
+  }
+  if (player.passed) return { ok: false, error: 'คุณผ่านฤดูนี้ไปแล้ว' };
+  if (!['regular', 'grande', 'gray'].includes(workerType) || player.workersAvailable[workerType] < 1) {
+    return { ok: false, error: 'ไม่มีคนงานชนิดนี้เหลืออยู่' };
+  }
+  if (actionId === 'gain_lira') return { ok: true, hasBonus: false, overflow: false };
+  if (actionId === 'yoke') {
+    if (!player.structures.yoke) return { ok: false, error: 'คุณยังไม่มีแอกไถ (Yoke)' };
+    if (player.usedYokeThisYear) return { ok: false, error: 'ใช้แอกไถในปีนี้ไปแล้ว' };
+    return { ok: true, hasBonus: false, overflow: false };
+  }
+
+  const seasonIds = BOARD_ACTIONS[state.phase].map((a) => a.id);
+  if (!seasonIds.includes(actionId)) return { ok: false, error: 'ไม่สามารถใช้ช่องแอ็กชันของฤดูอื่นได้' };
+
+  const space = state.boardSlots[actionId];
+  const slotCount = space.slots.length;
+  if (slotIndex === 'overflow') {
+    if (workerType !== 'grande') return { ok: false, error: 'เฉพาะ Grande Worker เท่านั้นที่ลงช่องเต็มได้' };
+    return { ok: true, hasBonus: false, overflow: true };
+  }
+  if (typeof slotIndex !== 'number' || slotIndex < 0 || slotIndex >= slotCount) {
+    return { ok: false, error: 'ตำแหน่งช่องวางคนงานไม่ถูกต้อง' };
+  }
+  if (space.slots[slotIndex] !== null) {
+    if (workerType !== 'grande') return { ok: false, error: 'ช่องนี้มีคนงานวางอยู่แล้ว' };
+    return { ok: true, hasBonus: false, overflow: true };
+  }
+  return { ok: true, hasBonus: slotCount >= 2 && slotIndex === 1, overflow: false };
+}
+
+function uprootToHand(player, fieldId, vineId) {
+  const field = player.fields[fieldId];
+  const idx = field?.vines.findIndex((v) => v.id === vineId) ?? -1;
+  if (idx === -1) throw new Error('ไม่พบต้นองุ่นที่จะถอน');
+  const [vine] = field.vines.splice(idx, 1);
+  player.hand.vine.push(vine);
+  return { field, vine };
+}
+
+function executeWorkerAction(state, player, actionId, hasBonus, payload) {
+  switch (actionId) {
+    case 'gain_lira':
+      player.lira += 1;
+      addLog(state, `${player.name} รับจ้างทั่วไป +1 ลีรา`);
+      break;
+    case 'yoke': {
+      if (payload?.mode === 'uproot') {
+        uprootToHand(player, payload.fieldId, payload.vineId);
+        addLog(state, `${player.name} ใช้แอกไถถอนต้นองุ่นคืนมือ`);
+      } else {
+        harvestFields(player, (payload?.fieldIds || []).slice(0, 1));
+        addLog(state, `${player.name} ใช้แอกไถเก็บเกี่ยวองุ่น 1 แปลง`);
+      }
+      player.usedYokeThisYear = true;
+      break;
+    }
+    case 'draw_vine': {
+      const count = hasBonus ? 2 : 1;
+      drawCards(state, player, 'vine', count);
+      addLog(state, `${player.name} จั่วการ์ดต้นองุ่น ${count} ใบ`);
+      break;
+    }
+    case 'tour': {
+      const lira = hasBonus ? 3 : 2;
+      player.lira += lira;
+      let bonusText = '';
+      if (player.structures.tasting_room && !player.usedTastingRoomThisYear && hasAnyWine(player)) {
+        player.vp += 1;
+        player.usedTastingRoomThisYear = true;
+        bonusText = ' + 1 VP (ห้องชิมไวน์)';
+      }
+      addLog(state, `${player.name} ทัวร์ไร่องุ่น +${lira} ลีรา${bonusText}`);
+      break;
+    }
+    case 'build': {
+      const discount = hasBonus ? 1 : 0;
+      const paid = buildStructure(player, payload?.structureId, discount);
+      addLog(state, `${player.name} สร้าง${STRUCTURES[payload.structureId].name} (${paid} ลีรา)`);
+      break;
+    }
+    case 'play_summer_visitor': {
+      if (!payload?.cardId) throw new Error('กรุณาเลือกการ์ดผู้มาเยือนฤดูร้อน');
+      const card = resolveVisitorCard(state, player, 'summerVisitor', payload);
+      addLog(state, `${player.name} เล่น ${card.name}${hasBonus ? ' (ช่องโบนัส)' : ''}`);
+      if (hasBonus && !player.passed && player.hand.summerVisitor.length > 0) {
+        state.pendingBonusVisitor = { playerId: player.id, season: 'summer' };
+      }
+      break;
+    }
+    case 'sell_buy': {
+      if (payload?.mode === 'sell_grape') {
+        const grapes = Array.isArray(payload.grapes) && payload.grapes.length > 0
+          ? payload.grapes
+          : payload.color && payload.value
+            ? [{ color: payload.color, value: payload.value }]
+            : [];
+        if (grapes.length === 0) throw new Error('กรุณาเลือกองุ่นอย่างน้อย 1 ลูก');
+        const copy = { red: [...player.crushPad.red], white: [...player.crushPad.white] };
+        let gained = 0;
+        for (const g of grapes) {
+          if (!copy[g.color]?.[g.value - 1]) throw new Error('ไม่มีองุ่นลูกนั้นบนแท่นบีบ');
+          copy[g.color][g.value - 1] = false;
+          gained += Math.ceil(g.value / 3);
+        }
+        player.crushPad = copy;
+        player.lira += gained;
+        addLog(state, `${player.name} ขายองุ่น ${grapes.length} ลูก ได้ +${gained} ลีรา`);
+      } else if (payload?.mode === 'sell_field') {
+        const field = player.fields[payload.fieldId];
+        if (!field || field.sold) throw new Error('ที่ดินแปลงนี้ถูกขายไปแล้ว');
+        if (field.vines.length > 0) throw new Error('ต้องถอนต้นองุ่นออกก่อนขายที่ดิน');
+        field.sold = true;
+        player.lira += field.price;
+        addLog(state, `${player.name} ขายที่ดินแปลง ${field.maxVal} ได้ +${field.price} ลีรา`);
+      } else if (payload?.mode === 'buy_field') {
+        const field = player.fields[payload.fieldId];
+        if (!field || !field.sold) throw new Error('ที่ดินแปลงนี้ยังเป็นของคุณอยู่');
+        if (player.lira < field.price) throw new Error(`เงินไม่พอซื้อที่ดิน (ต้องการ ${field.price} ลีรา)`);
+        player.lira -= field.price;
+        field.sold = false;
+        addLog(state, `${player.name} ซื้อที่ดินแปลง ${field.maxVal} คืน (${field.price} ลีรา)`);
+      } else if (payload?.mode === 'uproot_vine') {
+        const { field, vine } = uprootToHand(player, payload.fieldId, payload.vineId);
+        addLog(state, `${player.name} ถอนต้นองุ่น ${vine.name} จากแปลง ${field.maxVal} คืนมือ`);
+      } else {
+        throw new Error('กรุณาเลือกรูปแบบการขาย/ซื้อ');
+      }
+      if (hasBonus) {
+        player.vp += 1;
+        addLog(state, `${player.name} ได้โบนัส +1 VP`);
+      }
+      break;
+    }
+    case 'plant': {
+      const limit = hasBonus ? 2 : 1;
+      const placements = (payload?.placements || []).slice(0, limit);
+      plantVines(state, player, placements);
+      addLog(state, `${player.name} ปลูกต้นองุ่น ${placements.length} ใบ`);
+      break;
+    }
+    case 'draw_order': {
+      const count = hasBonus ? 2 : 1;
+      drawCards(state, player, 'order', count);
+      addLog(state, `${player.name} จั่วใบสั่งซื้อไวน์ ${count} ใบ`);
+      break;
+    }
+    case 'harvest': {
+      const limit = hasBonus ? 2 : 1;
+      const fieldIds = (payload?.fieldIds || []).slice(0, limit);
+      harvestFields(player, fieldIds);
+      addLog(state, `${player.name} เก็บเกี่ยวองุ่น ${fieldIds.length} แปลง`);
+      break;
+    }
+    case 'play_winter_visitor': {
+      if (!payload?.cardId) throw new Error('กรุณาเลือกการ์ดผู้มาเยือนฤดูหนาว');
+      const card = resolveVisitorCard(state, player, 'winterVisitor', payload, { bonusPending: hasBonus });
+      addLog(state, `${player.name} เล่น ${card.name}${hasBonus ? ' (ช่องโบนัส)' : ''}`);
+      if (hasBonus && !state.pendingCaravan && !player.passed && player.hand.winterVisitor.length > 0) {
+        state.pendingBonusVisitor = { playerId: player.id, season: 'winter' };
+      }
+      break;
+    }
+    case 'make_wine': {
+      const limit = hasBonus ? 3 : 2;
+      const recipes = (payload?.recipes || []).slice(0, limit);
+      makeWines(player, recipes);
+      addLog(state, `${player.name} ทำไวน์ ${recipes.length} ขวด`);
+      break;
+    }
+    case 'train_worker': {
+      const cost = hasBonus ? 3 : 4;
+      trainWorker(player, cost);
+      addLog(state, `${player.name} ฝึกคนงานเพิ่ม (${cost} ลีรา, พร้อมใช้ปีหน้า)`);
+      break;
+    }
+    case 'fill_order': {
+      const { card, gainedVp } = fulfillOrder(state, player, payload, hasBonus ? 1 : 0);
+      addLog(state, `${player.name} ส่งออเดอร์ "${card.name}" (+${gainedVp} VP, รายได้รวม ${player.residual})`);
+      break;
+    }
+    default:
+      throw new Error('ไม่พบแอ็กชันนี้');
+  }
+}
+
+export function applyAction(state, playerId, action) {
+  if (state.phase === 'gameover') throw new Error('เกมจบลงแล้ว');
+  const player = getPlayer(state, playerId);
+
+  if (action.type === 'choose_caravan') {
+    if (!state.pendingCaravan || state.pendingCaravan.playerId !== playerId) {
+      throw new Error('ไม่มีการเลือกการ์ดกองคาราวาน');
+    }
+    const keepIds = action.keepIds || [];
+    const items = state.pendingCaravan.items;
+    const expectedKeep = Math.min(2, items.length);
+    const uniq = new Set(keepIds);
+    if (uniq.size !== expectedKeep || keepIds.length !== expectedKeep) {
+      throw new Error(`กรุณาเลือกการ์ดเก็บไว้ ${expectedKeep} ใบ`);
+    }
+    for (const id of keepIds) {
+      if (!items.some((it) => it.card.id === id)) throw new Error('การ์ดที่เลือกไม่ถูกต้อง');
+    }
+    for (const it of items) {
+      if (uniq.has(it.card.id)) player.hand[it.deck].push(it.card);
+      else state.discards[it.deck].push(it.card);
+    }
+    const grantBonusAfter = state.pendingCaravan.grantBonusVisitorAfter;
+    state.pendingCaravan = null;
+    addLog(state, `${player.name} เลือกการ์ดจากกองคาราวาน ${expectedKeep} ใบ`);
+
+    if (grantBonusAfter && player.hand.winterVisitor.length > 0 && !player.passed) {
+      state.pendingBonusVisitor = { playerId: player.id, season: 'winter' };
+      return state;
+    }
+    finishTurnOrSeason(state);
+    return state;
+  }
+
+  if (action.type === 'play_bonus_visitor') {
+    if (!state.pendingBonusVisitor || state.pendingBonusVisitor.playerId !== playerId) {
+      throw new Error('ไม่ได้อยู่ในช่วงเล่นการ์ดผู้มาเยือนโบนัส');
+    }
+    const deckKey = state.pendingBonusVisitor.season === 'summer' ? 'summerVisitor' : 'winterVisitor';
+    const card = resolveVisitorCard(state, player, deckKey, action.payload || {}, { bonusPending: false });
+    state.pendingBonusVisitor = null;
+    addLog(state, `${player.name} เล่นการ์ดโบนัส ${card.name}`);
+    if (!state.pendingCaravan) finishTurnOrSeason(state);
+    return state;
+  }
+
+  if (action.type === 'skip_bonus_visitor') {
+    if (!state.pendingBonusVisitor || state.pendingBonusVisitor.playerId !== playerId) {
+      throw new Error('ไม่ได้อยู่ในช่วงเล่นการ์ดผู้มาเยือนโบนัส');
+    }
+    state.pendingBonusVisitor = null;
+    finishTurnOrSeason(state);
+    return state;
+  }
+
+  if (action.type === 'choose_papa') {
+    if (state.phase !== 'setup') throw new Error('เลยช่วงเตรียมตัวเล่นแล้ว');
+    if (player.papaChosen) throw new Error('คุณเลือกการ์ด Papa ไปแล้ว');
+    if (action.choice === 'lira') {
+      player.lira += player.papa.choiceLira;
+      addLog(state, `${player.name} เลือกรับเงิน +${player.papa.choiceLira} ลีรา`);
+    } else if (action.choice === 'structure') {
+      const sid = player.papa.choiceStructure;
+      player.structures[sid] = true;
+      addLog(state, `${player.name} เลือกรับ${STRUCTURES[sid].name}ฟรี`);
+    } else {
+      throw new Error('ตัวเลือก Papa ไม่ถูกต้อง');
+    }
+    player.papaChosen = true;
+    if (state.players.every((p) => p.papaChosen)) enterSpring(state);
+    return state;
+  }
+
+  if (action.type === 'choose_wakeup') {
+    if (state.phase !== 'spring') throw new Error('ไม่ใช่ฤดูใบไม้ผลิ');
+    assertCurrentTurn(state, playerId);
+    const row = Number(action.row);
+    const entry = WAKE_UP_CHART.find((w) => w.row === row);
+    if (!entry) throw new Error('ช่องตื่นนอนไม่ถูกต้อง');
+    if (state.wakeUp[row] !== null) throw new Error('ช่องตื่นนอนนี้มีผู้เล่นอื่นเลือกแล้ว');
+
+    state.wakeUp[row] = playerId;
+    applyWakeUpBonus(state, player, row, action.visitorType);
+    player.passed = true;
+    addLog(state, `${player.name} เลือกตื่นนอนแถว ${row} (${entry.bonusText})`);
+
+    if (!advanceTurnToNextUnpassed(state)) enterSummer(state);
+    return state;
+  }
+
+  if (action.type === 'place_worker') {
+    assertCurrentTurn(state, playerId);
+    const { actionId, slotIndex = 0, workerType = 'regular', payload = {} } = action;
+    const check = canPlaceWorker(state, player, actionId, slotIndex, workerType);
+    if (!check.ok) throw new Error(check.error);
+
+    executeWorkerAction(state, player, actionId, check.hasBonus, payload);
+
+    player.workersAvailable[workerType] -= 1;
+    const token = { playerId, workerType };
+    if (actionId === 'gain_lira') state.boardSlots.gain_lira.push(token);
+    else if (actionId !== 'yoke') {
+      if (check.overflow) state.boardSlots[actionId].grandeOverflow.push(token);
+      else state.boardSlots[actionId].slots[slotIndex] = token;
+    }
+
+    if (state.pendingBonusVisitor || state.pendingCaravan) return state;
+    finishTurnOrSeason(state);
+    return state;
+  }
+
+  if (action.type === 'pass') {
+    if (state.phase !== 'summer' && state.phase !== 'winter') {
+      throw new Error('ไม่สามารถผ่านในขั้นตอนนี้ได้');
+    }
+    if (state.pendingBonusVisitor || state.pendingCaravan) {
+      throw new Error('กรุณาทำรายการการ์ดต่อเนื่องให้เสร็จก่อน');
+    }
+    assertCurrentTurn(state, playerId);
+    player.passed = true;
+    addLog(state, `${player.name} ผ่าน${state.phase === 'summer' ? 'ฤดูร้อน' : 'ฤดูหนาว'}`);
+    if (!advanceTurnToNextUnpassed(state)) {
+      if (state.phase === 'summer') enterAutumn(state);
+      else if (state.phase === 'winter') endOfYear(state);
+    }
+    return state;
+  }
+
+  if (action.type === 'draw_autumn') {
+    if (state.phase !== 'autumn') throw new Error('ไม่ใช่ฤดูใบไม้ร่วง');
+    if (player.autumnDrawsRemaining <= 0) throw new Error('คุณจั่วการ์ดฤดูใบไม้ร่วงครบแล้ว');
+    const deckKey = action.deck === 'winterVisitor' ? 'winterVisitor' : 'summerVisitor';
+    drawCards(state, player, deckKey, 1);
+    player.autumnDrawsRemaining -= 1;
+    addLog(state, `${player.name} จั่วผู้มาเยือน${deckKey === 'summerVisitor' ? 'ฤดูร้อน' : 'ฤดูหนาว'}`);
+    if (state.players.every((p) => p.autumnDrawsRemaining === 0)) enterWinter(state);
+    return state;
+  }
+
+  if (action.type === 'discard_cards') {
+    if (state.phase !== 'discard') throw new Error('ไม่อยู่ในช่วงทิ้งการ์ดสิ้นปี');
+    const total = getHandCount(player);
+    const excess = total - 7;
+    if (excess <= 0) throw new Error('การ์ดในมือของคุณไม่เกิน 7 ใบ');
+    const ids = action.cardIds || [];
+    if (ids.length !== excess) throw new Error(`กรุณาเลือกทิ้งการ์ดให้ครบ ${excess} ใบ`);
+    discardAnyFromHand(state, player, ids);
+    addLog(state, `${player.name} ทิ้งการ์ดส่วนเกิน ${excess} ใบ`);
+    if (state.players.every((p) => getHandCount(p) <= 7)) finalizeYear(state);
+    return state;
+  }
+
+  throw new Error('คำสั่งไม่ถูกต้อง');
+}
+
+export function sanitizeStateForPlayer(state, viewerPlayerId) {
+  const discardTop = (dk) => {
+    const pile = state.discards[dk];
+    return pile.length > 0 ? pile[pile.length - 1] : null;
+  };
+  return {
+    year: state.year,
+    maxSoloYears: state.maxSoloYears,
+    solo: state.solo,
+    phase: state.phase,
+    firstPlayerIndex: state.firstPlayerIndex,
+    turnOrder: state.turnOrder,
+    currentTurnIndex: state.currentTurnIndex,
+    currentTurnPlayerId: state.turnOrder[state.currentTurnIndex] || null,
+    wakeUp: state.wakeUp,
+    boardSlots: state.boardSlots,
+    pendingBonusVisitor: state.pendingBonusVisitor,
+    pendingCaravan: state.pendingCaravan,
+    drawSeq: state.drawSeq || 0,
+    recentDraws: state.recentDraws || [],
+    deckCounts: {
+      vine: state.decks.vine.length,
+      order: state.decks.order.length,
+      summerVisitor: state.decks.summerVisitor.length,
+      winterVisitor: state.decks.winterVisitor.length,
+    },
+    discardCounts: {
+      vine: state.discards.vine.length,
+      order: state.discards.order.length,
+      summerVisitor: state.discards.summerVisitor.length,
+      winterVisitor: state.discards.winterVisitor.length,
+    },
+    discardTops: {
+      vine: discardTop('vine'),
+      order: discardTop('order'),
+      summerVisitor: discardTop('summerVisitor'),
+      winterVisitor: discardTop('winterVisitor'),
+    },
+    players: state.players.map((p) => {
+      const isSelf = p.id === viewerPlayerId;
+      return {
+        id: p.id,
+        name: p.name,
+        color: p.color,
+        isBot: p.isBot,
+        vp: p.vp,
+        lira: p.lira,
+        residual: p.residual,
+        totalWorkers: p.totalWorkers,
+        hasGrande: p.hasGrande,
+        hasGrayWorker: p.hasGrayWorker,
+        workersAvailable: p.workersAvailable,
+        workersTrainedThisYear: p.workersTrainedThisYear,
+        fields: p.fields,
+        structures: p.structures,
+        crushPad: p.crushPad,
+        cellar: p.cellar,
+        mama: p.mama,
+        papa: p.papa,
+        papaChosen: p.papaChosen,
+        autumnDrawsRemaining: p.autumnDrawsRemaining,
+        passed: p.passed,
+        usedWindmillThisYear: p.usedWindmillThisYear,
+        usedTastingRoomThisYear: p.usedTastingRoomThisYear,
+        usedYokeThisYear: p.usedYokeThisYear,
+        handCount: getHandCount(p),
+        handCounts: {
+          vine: p.hand.vine.length,
+          order: p.hand.order.length,
+          summerVisitor: p.hand.summerVisitor.length,
+          winterVisitor: p.hand.winterVisitor.length,
+        },
+        hand: isSelf ? p.hand : null,
+      };
+    }),
+    log: state.log,
+    standings: state.standings,
+  };
+}
+
+// --- Greedy Bot AI ---
+
+function findValidOrderMatch(player) {
+  for (const order of player.hand.order) {
+    const temp = {
+      red: [...player.cellar.red],
+      white: [...player.cellar.white],
+      blush: [...player.cellar.blush],
+      sparkling: [...player.cellar.sparkling],
+    };
+    const bottles = [];
+    let ok = true;
+    for (const req of order.wines) {
+      let picked = null;
+      for (let v = req.minVal; v <= 9; v++) {
+        if (temp[req.color][v - 1]) {
+          temp[req.color][v - 1] = false;
+          picked = { color: req.color, value: v };
+          break;
+        }
+      }
+      if (!picked) {
+        ok = false;
+        break;
+      }
+      bottles.push(picked);
+    }
+    if (ok) return { cardId: order.id, bottles };
+  }
+  return null;
+}
+
+function findValidRecipes(player, maxCount) {
+  const recipes = [];
+  const cap = getCellarMax(player);
+  const pad = { red: [...player.crushPad.red], white: [...player.crushPad.white] };
+  const cellar = {
+    red: [...player.cellar.red],
+    white: [...player.cellar.white],
+    blush: [...player.cellar.blush],
+  };
+
+  for (let v = 9; v >= 1 && recipes.length < maxCount; v--) {
+    if (pad.red[v - 1] && placeTokenDevalued(cellar.red, v, 1, cap) !== null) {
+      pad.red[v - 1] = false;
+      recipes.push({ type: 'red', grapes: [{ color: 'red', value: v }] });
+    }
+  }
+  for (let v = 9; v >= 1 && recipes.length < maxCount; v--) {
+    if (pad.white[v - 1] && placeTokenDevalued(cellar.white, v, 1, cap) !== null) {
+      pad.white[v - 1] = false;
+      recipes.push({ type: 'white', grapes: [{ color: 'white', value: v }] });
+    }
+  }
+  if ((player.structures.medium_cellar || player.structures.large_cellar) && recipes.length < maxCount) {
+    const r = pad.red.findLastIndex(Boolean) + 1;
+    const w = pad.white.findLastIndex(Boolean) + 1;
+    if (r > 0 && w > 0 && r + w >= 4 && placeTokenDevalued(cellar.blush, r + w, 4, cap) !== null) {
+      recipes.push({ type: 'blush', grapes: [{ color: 'red', value: r }, { color: 'white', value: w }] });
+    }
+  }
+  return recipes;
+}
+
+function findPlantablePlacements(player, maxCount) {
+  const placements = [];
+  const totals = player.fields.map((f) => f.vines.reduce((s, v) => s + v.red + v.white, 0));
+  for (const card of player.hand.vine) {
+    if (placements.length >= maxCount) break;
+    if (card.requires.some((r) => !player.structures[r])) continue;
+    for (const f of player.fields) {
+      if (!f.sold && totals[f.id] + card.red + card.white <= f.maxVal) {
+        totals[f.id] += card.red + card.white;
+        placements.push({ cardId: card.id, fieldId: f.id });
+        break;
+      }
+    }
+  }
+  return placements;
+}
+
+function pickSlot(state, player, actionId) {
+  const slotCount = state.boardSlots[actionId].slots.length;
+  const preferredOrder = slotCount >= 2 ? [1, 0, 2] : [0];
+  for (const idx of preferredOrder) {
+    if (idx < slotCount && state.boardSlots[actionId].slots[idx] === null) {
+      const wt = player.workersAvailable.regular > 0
+        ? 'regular'
+        : player.workersAvailable.gray > 0
+          ? 'gray'
+          : 'grande';
+      return { slotIndex: idx, workerType: wt, hasBonus: slotCount >= 2 && idx === 1 };
+    }
+  }
+  if (player.workersAvailable.grande > 0) {
+    return { slotIndex: 'overflow', workerType: 'grande', hasBonus: false };
+  }
+  return null;
+}
+
+export function computeBotAction(state, playerId) {
+  const player = getPlayer(state, playerId);
+
+  if (state.pendingCaravan && state.pendingCaravan.playerId === playerId) {
+    const keepIds = state.pendingCaravan.items.slice(0, 2).map((it) => it.card.id);
+    return { type: 'choose_caravan', keepIds };
+  }
+
+  if (state.pendingBonusVisitor && state.pendingBonusVisitor.playerId === playerId) {
+    return { type: 'skip_bonus_visitor' };
+  }
+
+  if (state.phase === 'setup' && !player.papaChosen) {
+    return { type: 'choose_papa', choice: 'structure' };
+  }
+
+  if (state.phase === 'autumn' && player.autumnDrawsRemaining > 0) {
+    return {
+      type: 'draw_autumn',
+      deck: player.hand.summerVisitor.length <= player.hand.winterVisitor.length
+        ? 'summerVisitor'
+        : 'winterVisitor',
+    };
+  }
+
+  if (state.phase === 'discard' && getHandCount(player) > 7) {
+    const excess = getHandCount(player) - 7;
+    const allIds = [
+      ...player.hand.summerVisitor.map((c) => c.id),
+      ...player.hand.winterVisitor.map((c) => c.id),
+      ...player.hand.vine.map((c) => c.id),
+      ...player.hand.order.map((c) => c.id),
+    ];
+    return { type: 'discard_cards', cardIds: allIds.slice(0, excess) };
+  }
+
+  const active = getCurrentPlayer(state);
+  if (!active || active.id !== playerId) return null;
+
+  if (state.phase === 'spring') {
+    for (const row of [2, 3, 4, 6, 5, 1, 7]) {
+      if (state.wakeUp[row] === null) {
+        return { type: 'choose_wakeup', row, visitorType: 'winter' };
+      }
+    }
+  }
+
+  if (state.phase === 'summer') {
+    if (getAvailableWorkersTotal(player) === 0) return { type: 'pass' };
+
+    const plantSlot = pickSlot(state, player, 'plant');
+    if (plantSlot) {
+      const placements = findPlantablePlacements(player, plantSlot.hasBonus ? 2 : 1);
+      if (placements.length > 0) {
+        return {
+          type: 'place_worker',
+          actionId: 'plant',
+          slotIndex: plantSlot.slotIndex,
+          workerType: plantSlot.workerType,
+          payload: { placements },
+        };
+      }
+    }
+
+    const buildSlot = pickSlot(state, player, 'build');
+    if (buildSlot) {
+      const discount = buildSlot.hasBonus ? 1 : 0;
+      const order = ['trellis', 'irrigation', 'medium_cellar', 'large_cellar', 'windmill', 'cottage', 'tasting_room', 'yoke'];
+      const sid = order.find((id) => {
+        if (player.structures[id]) return false;
+        const def = STRUCTURES[id];
+        if (def.requires && !player.structures[def.requires]) return false;
+        return player.lira >= Math.max(0, def.cost - discount);
+      });
+      if (sid) {
+        return {
+          type: 'place_worker',
+          actionId: 'build',
+          slotIndex: buildSlot.slotIndex,
+          workerType: buildSlot.workerType,
+          payload: { structureId: sid },
+        };
+      }
+    }
+
+    if (player.hand.vine.length < 2) {
+      const drawSlot = pickSlot(state, player, 'draw_vine');
+      if (drawSlot) {
+        return {
+          type: 'place_worker',
+          actionId: 'draw_vine',
+          slotIndex: drawSlot.slotIndex,
+          workerType: drawSlot.workerType,
+          payload: {},
+        };
+      }
+    }
+
+    if (getAvailableWorkersTotal(player) >= 2) {
+      const tourSlot = pickSlot(state, player, 'tour');
+      if (tourSlot) {
+        return {
+          type: 'place_worker',
+          actionId: 'tour',
+          slotIndex: tourSlot.slotIndex,
+          workerType: tourSlot.workerType,
+          payload: {},
+        };
+      }
+    }
+    return { type: 'pass' };
+  }
+
+  if (state.phase === 'winter') {
+    if (getAvailableWorkersTotal(player) === 0) return { type: 'pass' };
+
+    const orderMatch = findValidOrderMatch(player);
+    if (orderMatch) {
+      const slot = pickSlot(state, player, 'fill_order');
+      if (slot) {
+        return {
+          type: 'place_worker',
+          actionId: 'fill_order',
+          slotIndex: slot.slotIndex,
+          workerType: slot.workerType,
+          payload: orderMatch,
+        };
+      }
+    }
+
+    const wineSlot = pickSlot(state, player, 'make_wine');
+    if (wineSlot) {
+      const recipes = findValidRecipes(player, wineSlot.hasBonus ? 3 : 2);
+      if (recipes.length > 0) {
+        return {
+          type: 'place_worker',
+          actionId: 'make_wine',
+          slotIndex: wineSlot.slotIndex,
+          workerType: wineSlot.workerType,
+          payload: { recipes },
+        };
+      }
+    }
+
+    const harvestable = player.fields.filter((f) => !f.sold && !f.harvestedThisYear && f.vines.length > 0);
+    if (harvestable.length > 0) {
+      const slot = pickSlot(state, player, 'harvest');
+      if (slot) {
+        const ids = harvestable.slice(0, slot.hasBonus ? 2 : 1).map((f) => f.id);
+        return {
+          type: 'place_worker',
+          actionId: 'harvest',
+          slotIndex: slot.slotIndex,
+          workerType: slot.workerType,
+          payload: { fieldIds: ids },
+        };
+      }
+    }
+
+    if (player.totalWorkers + player.workersTrainedThisYear < 4) {
+      const slot = pickSlot(state, player, 'train_worker');
+      if (slot && player.lira >= (slot.hasBonus ? 3 : 4)) {
+        return {
+          type: 'place_worker',
+          actionId: 'train_worker',
+          slotIndex: slot.slotIndex,
+          workerType: slot.workerType,
+          payload: {},
+        };
+      }
+    }
+
+    if (player.hand.order.length < 3) {
+      const slot = pickSlot(state, player, 'draw_order');
+      if (slot) {
+        return {
+          type: 'place_worker',
+          actionId: 'draw_order',
+          slotIndex: slot.slotIndex,
+          workerType: slot.workerType,
+          payload: {},
+        };
+      }
+    }
+
+    const wt = player.workersAvailable.regular > 0
+      ? 'regular'
+      : player.workersAvailable.gray > 0
+        ? 'gray'
+        : 'grande';
+    return { type: 'place_worker', actionId: 'gain_lira', slotIndex: 0, workerType: wt, payload: {} };
+  }
+
+  return null;
+}

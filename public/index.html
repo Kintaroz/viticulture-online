@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>วิถีแห่งไวน์ — Viticulture Essential Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="toast" class="toast hidden"></div>
+  <div id="drag-meeple-ghost" class="drag-meeple-ghost hidden"></div>
+  <div id="flying-layer" class="flying-layer"></div>
+
+  <!-- ANIMATED SEASON TRANSITION SPLASH -->
+  <div id="season-splash" class="season-splash hidden" aria-live="polite">
+    <div class="season-splash-card">
+      <div id="season-splash-badge" class="season-splash-badge">ปีที่ 1</div>
+      <div id="season-splash-title" class="season-splash-title">☀️ ฤดูร้อน</div>
+      <div id="season-splash-sub" class="season-splash-sub">วางคนงานลงช่องสีเหลือง</div>
+    </div>
+  </div>
+
+  <!-- LOBBY VIEW -->
+  <section id="lobby-view" class="lobby-shell">
+    <header class="hero-banner">
+      <div class="hero-badge">Viticulture Essential Edition • 232 การ์ดมาตรฐาน • 1–6 ผู้เล่น</div>
+      <h1>🍷 วิถีแห่งไวน์</h1>
+      <p>สืบทอดไร่องุ่นในแคว้นทัสคานี ปลูกองุ่น บ่มไวน์ ส่งออเดอร์ และพิชิต 20 คะแนนไปกับเพื่อน</p>
+    </header>
+
+    <main id="entry-card" class="lobby-grid">
+      <div class="card-panel">
+        <h2>เข้าเล่นออนไลน์</h2>
+        <div class="form-group">
+          <label for="player-name">ชื่อผู้เล่น</label>
+          <input id="player-name" type="text" maxlength="20" placeholder="เช่น คุณก้อง, ซอมเมอลิเยร์..." />
+        </div>
+        <div class="form-group">
+          <label>เลือกสีประจำไร่องุ่น</label>
+          <div id="color-picker" class="color-picker"></div>
+        </div>
+
+        <div class="entry-actions">
+          <button id="btn-create-room" class="btn btn-primary btn-lg">สร้างห้องใหม่</button>
+          <div class="divider-or">หรือ เข้าร่วมห้องเพื่อน</div>
+          <div class="join-row">
+            <input id="room-code-input" type="text" maxlength="6" placeholder="รหัสห้อง (4 ตัว)" />
+            <button id="btn-join-room" class="btn btn-secondary">เข้าร่วม</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-panel guide-panel">
+        <h3>วิธีเล่นฉบับย่อ</h3>
+        <ul class="rules-summary">
+          <li><strong>1 ปี มี 4 ฤดู:</strong> ใบไม้ผลิ (ตารางตื่นนอน) → ฤดูร้อน (ช่องวงรีเหลือง) → ใบไม้ร่วง (รับผู้มาเยือน) → ฤดูหนาว (ช่องวงรีน้ำเงิน)</li>
+          <li><strong>การวางคนงานจริง:</strong> ลากตัวคนงานจากแถบกลางมือไพ่ขึ้นไปวางบนช่องวงรีที่ส่องแสง หรือคลิกหยิบแล้วคลิกช่องได้เลย</li>
+          <li><strong>Grande Worker:</strong> คนงานตัวใหญ่สามารถลงทับช่องแอ็กชันที่เต็มแล้วได้</li>
+          <li><strong>เงื่อนไขชนะ:</strong> เมื่อมีผู้เล่นทำถึง <strong>20 คะแนน</strong> ให้เล่นจนจบปีนั้น ผู้มีคะแนนสูงสุดเป็นฝ่ายชนะ!</li>
+        </ul>
+      </div>
+    </main>
+
+    <main id="waiting-card" class="card-panel waiting-panel hidden">
+      <div class="waiting-header">
+        <div>
+          <div class="muted-label">รหัสห้อง</div>
+          <div class="room-code-display" id="waiting-room-code">----</div>
+        </div>
+        <div class="waiting-buttons">
+          <button id="btn-copy-link" class="btn btn-outline">คัดลอกลิงก์ชวนเพื่อน</button>
+          <button id="btn-leave-room" class="btn btn-ghost">ออกจากห้อง</button>
+        </div>
+      </div>
+
+      <div class="waiting-players">
+        <h3>ผู้เล่นในห้อง (<span id="waiting-count">0</span>/6)</h3>
+        <div id="waiting-player-list" class="player-list"></div>
+      </div>
+
+      <div id="host-controls" class="host-controls hidden">
+        <button id="btn-add-bot" class="btn btn-outline">+ เพิ่มบอท (Bot)</button>
+        <button id="btn-start-game" class="btn btn-primary btn-lg">เริ่มเกมเลย!</button>
+      </div>
+      <div id="guest-wait-msg" class="guest-wait-msg hidden">รอหัวหน้าห้องกดเริ่มเกม...</div>
+    </main>
+  </section>
+
+  <!-- ALL-IN-ONE SINGLE-SCREEN GAME VIEW -->
+  <section id="game-view" class="game-shell hidden">
+    <div id="rotate-hint" class="rotate-hint">
+      <span>📱 แนะนำให้หมุนจอเป็นแนวนอนเพื่อดูบอร์ดและไร่องุ่นครบในจอเดียว</span>
+      <button id="rotate-hint-close" type="button" aria-label="ปิดคำแนะนำ">✕</button>
+    </div>
+    <!-- ROW 1: UNIFIED COMPACT TOP BAR + TURN CALLOUT + SCOREBOARD -->
+    <header class="topbar-wrap">
+      <div class="hud-bar">
+        <div class="hud-left">
+          <span class="brand-mini">🍷 วิถีแห่งไวน์</span>
+          <span id="hud-year" class="pill pill-year">ปีที่ 1</span>
+          <span id="hud-phase" class="pill pill-phase">เตรียมตัว</span>
+          <div id="turn-hero-banner" class="turn-pill-banner">
+            <span id="turn-hero-crest" class="turn-hero-crest"></span>
+            <span id="turn-hero-title" class="turn-hero-title">กำลังโหลด...</span>
+            <span id="turn-hero-objective" class="turn-hero-objective">...</span>
+          </div>
+          <div id="held-worker-indicator" class="held-worker-indicator hidden"></div>
+        </div>
+        <div class="hud-right">
+          <button id="btn-hud-sound" class="btn btn-sm btn-outline" title="เปิด/ปิดเสียงเอฟเฟกต์">🔊 เสียง</button>
+          <button id="btn-hud-copy" class="btn btn-sm btn-outline">ห้อง: <span id="hud-code">----</span></button>
+          <button id="btn-hud-rules" class="btn btn-sm btn-outline">กติกา</button>
+          <button id="btn-hud-restart" class="btn btn-sm btn-ghost hidden">รีสตาร์ท</button>
+          <button id="btn-hud-exit" class="btn btn-sm btn-ghost">ออก</button>
+        </div>
+      </div>
+      <div id="scoreboard-strip" class="scoreboard-strip"></div>
+    </header>
+
+    <!-- ROW 2: MIDDLE TABLETOP (LEFT SPATIAL BOARD + RIGHT VINEYARD MAT & LOG/CHAT) -->
+    <div class="tabletop-middle">
+      <div class="board-viewport-fit">
+        <section id="board-container" class="physical-board" data-phase="spring">
+          <!-- TOP DECKS & DISCARD RECESSES -->
+          <div class="board-top-decks" id="board-decks-bar"></div>
+
+          <!-- LEFT WAKE-UP CHART (1-7) -->
+          <div class="board-wakeup" id="board-wakeup-zone">
+            <div class="wakeup-header">🌅 ตื่นนอน</div>
+            <div id="wakeup-rows" class="wakeup-rows"></div>
+          </div>
+
+          <!-- SUMMER & WINTER LANDMARK CLUSTERS -->
+          <div id="summer-actions" class="spatial-season spatial-summer"></div>
+          <div id="winter-actions" class="spatial-season spatial-winter"></div>
+
+          <!-- BOTTOM-CENTER OX-CART GAIN 1 LIRA -->
+          <div id="ox-cart-zone" class="ox-cart-zone" data-drop-action="gain_lira"></div>
+
+          <!-- RIGHT PARCHMENT SEASON SCROLL -->
+          <aside id="season-scroll" class="season-scroll"></aside>
+
+          <!-- BOTTOM-RIGHT RESIDUAL COMPASS WHEEL -->
+          <div id="residual-compass" class="residual-compass"></div>
+
+          <!-- BOTTOM VICTORY POINT CORK TRACK -->
+          <div id="vp-track-bar" class="vp-track-bar"></div>
+        </section>
+      </div>
+
+      <!-- RIGHT PANEL: PERSONAL VINEYARD MAT + COMPACT LOG/CHAT -->
+      <aside id="right-estate-column" class="right-estate-column" data-mob-tab="mat">
+        <div class="mobile-estate-tabs" role="tablist">
+          <button id="mob-tab-mat" class="mob-tab-btn active" type="button">🌿 ไร่ฉัน</button>
+          <button id="mob-tab-log" class="mob-tab-btn" type="button">📜 บันทึก</button>
+          <button id="mob-tab-chat" class="mob-tab-chat mob-tab-btn" type="button">💬 แชท</button>
+        </div>
+        <section id="vineyard-mat" class="vineyard-mat">
+          <div class="mat-header">
+            <div class="mat-title-wrap">
+              <h3 id="mat-owner-title">ไร่องุ่นของคุณ</h3>
+              <span id="mat-peek-badge" class="peek-badge hidden">กำลังดูไร่คู่แข่ง</span>
+            </div>
+            <div class="mat-header-right">
+              <button id="btn-back-my-mat" class="btn btn-sm btn-primary hidden">กลับไร่ฉัน</button>
+              <div id="mat-stats" class="mat-stats"></div>
+            </div>
+          </div>
+
+          <div class="mat-section-block">
+            <div class="mat-subhead">🌿 แปลงองุ่น (5 / 6 / 7)</div>
+            <div id="mat-fields" class="fields-grid"></div>
+          </div>
+
+          <div class="mat-section-block">
+            <div class="mat-subhead">🏛️ สิ่งก่อสร้าง</div>
+            <div id="mat-structures" class="structures-grid"></div>
+          </div>
+
+          <div class="mat-section-block">
+            <div class="mat-subhead">🍇 แท่นบีบองุ่น</div>
+            <div id="mat-crushpad" class="token-tracks"></div>
+          </div>
+
+          <div class="mat-section-block">
+            <div class="mat-subhead">🍾 ห้องบ่มไวน์</div>
+            <div id="mat-cellar" class="token-tracks"></div>
+          </div>
+        </section>
+
+        <section class="feed-panel">
+          <div class="feed-tabs">
+            <button id="tab-feed-log" class="feed-tab active" type="button">📜 บันทึกเหตุการณ์</button>
+            <button id="tab-feed-chat" class="feed-tab" type="button">💬 แชทในห้อง</button>
+          </div>
+          <div id="game-log" class="game-log"></div>
+          <div id="chat-box-wrap" class="chat-box-wrap hidden">
+            <div id="chat-messages" class="chat-messages"></div>
+            <form id="chat-form" class="chat-form">
+              <input id="chat-input" type="text" maxlength="200" placeholder="พิมพ์ข้อความ..." />
+              <button type="submit" class="btn btn-sm btn-primary">ส่ง</button>
+            </form>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <!-- ROW 3: NON-OVERLAPPING BOTTOM HAND DOCK WITH CENTER MONEY & WORKERS -->
+    <section id="hand-dock" class="hand-dock">
+      <div class="hand-dock-bar">
+        <div class="hand-dock-left">
+          <span class="hand-dock-title">🃏 ไพ่มือ (<span id="hand-total-badge">0</span>/7)</span>
+          <div id="hand-tabs" class="hand-tabs"></div>
+        </div>
+
+        <div id="hand-center-status" class="hand-center-status">
+          <div id="my-money-pill" class="my-money-pill"></div>
+          <div id="worker-selector" class="worker-selector"></div>
+          <button id="btn-pass-season" class="btn btn-sm btn-pass">⏭️ ผ่านฤดูนี้</button>
+        </div>
+
+        <button id="btn-toggle-hand" class="btn btn-sm btn-outline">พับลง ▾</button>
+      </div>
+      <div id="hand-fan" class="hand-fan"></div>
+    </section>
+  </section>
+
+  <!-- ACTION / PHASE MODAL -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div id="modal-box" class="modal-box">
+      <div class="modal-header">
+        <h3 id="modal-title">ดำเนินการ</h3>
+        <button id="modal-close" class="modal-close">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- RULES MODAL -->
+  <div id="rules-backdrop" class="modal-backdrop hidden">
+    <div class="modal-box modal-wide">
+      <div class="modal-header">
+        <h3>📖 คู่มือการเล่น วิถีแห่งไวน์ (Viticulture EE)</h3>
+        <button id="rules-close" class="modal-close">✕</button>
+      </div>
+      <div class="modal-body rules-body">
+        <p><strong>เป้าหมาย:</strong> สะสมคะแนนเกียรติยศ (VP) ให้ถึง <strong>20 คะแนน</strong> เมื่อจบปีนั้น ผู้ที่ได้คะแนนสูงสุดเป็นผู้ชนะ (หากเท่ากันตัดสินจากเงินลีรา → ค่าไวน์รวม → ค่างุ่นรวม; คะแนนต่ำสุดคือ -5 VP)</p>
+        <h4>วงจร 4 ฤดูใน 1 ปี</h4>
+        <ol>
+          <li><strong>ฤดูใบไม้ผลิ (Spring):</strong> เลือกแถวตื่นนอน 1–7 ยิ่งเลขน้อยยิ่งได้เล่นก่อน ส่วนแถวล่างจะได้โบนัส (แถว 7 ได้คนงานเทาชั่วคราวใช้เฉพาะปีนี้)</li>
+          <li><strong>ฤดูร้อน (Summer):</strong> ผลัดกันวางคนงานลงช่องวงรีเหลือง หรือกด <em>ผ่าน</em> (ไก่จะเลื่อนไปทางขวา) เพื่อเก็บคนงานไว้ใช้ในฤดูหนาว</li>
+          <li><strong>ฤดูใบไม้ร่วง (Autumn):</strong> ทุกคนจั่วการ์ดผู้มาเยือน 1 ใบ (2 ใบถ้ามีกระท่อมพักรับรอง)</li>
+          <li><strong>ฤดูหนาว (Winter):</strong> ใช้คนงานที่เหลือวางช่องวงรีน้ำเงินเพื่อเก็บเกี่ยว ทำไวน์ ฝึกคนงาน และส่งออเดอร์</li>
+        </ol>
+        <h4>การทำไวน์ &amp; ห้องบ่ม</h4>
+        <ul>
+          <li><strong>ห้องบ่มเริ่มต้น:</strong> เก็บไวน์แดง/ขาว ได้สูงสุดค่า <strong>3</strong></li>
+          <li><strong>ห้องบ่มขนาดกลาง:</strong> เก็บไวน์ได้ถึงค่า <strong>6</strong> และผสม <strong>ไวน์โรเซ่</strong> (แดง 1 + ขาว 1, รวม ≥ 4)</li>
+          <li><strong>ห้องบ่มขนาดใหญ่:</strong> เก็บไวน์ได้ถึงค่า <strong>9</strong> และผสม <strong>สปาร์กลิงไวน์</strong> (แดง 2 + ขาว 1, รวม ≥ 7)</li>
+          <li><strong>สิ้นปี:</strong> องุ่นบนแท่นบีบและไวน์ในห้องบ่มทั้งหมดอายุ +1, รับเงินจากวงล้อ Residual, ทิ้งการ์ดส่วนเกินให้เหลือ ≤ 7 ใบ</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
