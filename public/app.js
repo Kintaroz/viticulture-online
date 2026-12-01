@@ -1,11 +1,17 @@
 let CONFIG = null;
+let AUTH = loadAuth();
+let GUEST_ID = getOrCreateGuestId();
 let SESSION = loadSession();
+let ACCOUNT_OVERVIEW = { user: null, activeRooms: [], saves: [] };
 let SNAPSHOT = null;
 let EVENT_SOURCE = null;
 let POLL_TIMER = null;
+let PUBLIC_ROOMS_TIMER = null;
+let RECONNECT_TIMER = null;
 let POLL_IN_FLIGHT = false;
 let LAST_ROOM_VERSION = null;
 let IS_UNLOADING = false;
+let GIS_INITIALIZED = false;
 
 window.addEventListener('beforeunload', () => {
   IS_UNLOADING = true;
@@ -25,6 +31,9 @@ let modalSeq = 0;
 let lastPhaseKey = null;
 let wasMyTurn = false;
 let soundEnabled = true;
+let prevHandCardIds = null;
+let newCardIds = new Set();
+let lastTrackedYear = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -92,9 +101,46 @@ const SFX = {
 
 window.addEventListener('pointerdown', () => SFX.ensure(), { once: true });
 
+function getOrCreateGuestId() {
+  try {
+    let id = localStorage.getItem('viticulture_guest_id');
+    if (!id || !/^[a-zA-Z0-9_-]{8,64}$/.test(id)) {
+      const bytes = new Uint8Array(12);
+      crypto.getRandomValues(bytes);
+      id = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem('viticulture_guest_id', id);
+    }
+    return id;
+  } catch {
+    return `tmp_${Math.random().toString(36).slice(2, 14)}`;
+  }
+}
+
+function loadAuth() {
+  try {
+    return JSON.parse(localStorage.getItem('viticulture_auth') || 'null');
+  } catch {
+    return null;
+  }
+}
+
+function saveAuth(data) {
+  AUTH = data;
+  try {
+    if (data) localStorage.setItem('viticulture_auth', JSON.stringify(data));
+    else localStorage.removeItem('viticulture_auth');
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 function loadSession() {
   try {
-    return JSON.parse(sessionStorage.getItem('viticulture_session') || 'null');
+    const raw = localStorage.getItem('viticulture_session') || sessionStorage.getItem('viticulture_session');
+    if (raw && !localStorage.getItem('viticulture_session')) {
+      localStorage.setItem('viticulture_session', raw);
+    }
+    return JSON.parse(raw || 'null');
   } catch {
     return null;
   }
@@ -102,8 +148,15 @@ function loadSession() {
 
 function saveSession(data) {
   SESSION = data;
-  if (data) sessionStorage.setItem('viticulture_session', JSON.stringify(data));
-  else sessionStorage.removeItem('viticulture_session');
+  try {
+    if (data) localStorage.setItem('viticulture_session', JSON.stringify(data));
+    else {
+      localStorage.removeItem('viticulture_session');
+      sessionStorage.removeItem('viticulture_session');
+    }
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 function showToast(msg, isError = false) {
@@ -115,16 +168,23 @@ function showToast(msg, isError = false) {
   showToast._t = setTimeout(() => el.classList.add('hidden'), 3200);
 }
 
-async function api(path, body = null) {
-  const opts = { method: body ? 'POST' : 'GET', headers: {} };
-  if (SESSION?.token) opts.headers.Authorization = `Bearer ${SESSION.token}`;
+function authHeaders() {
+  const headers = { 'X-Guest-Id': GUEST_ID };
+  if (AUTH?.authToken) headers['X-Auth-Token'] = AUTH.authToken;
+  if (SESSION?.token) headers.Authorization = `Bearer ${SESSION.token}`;
+  return headers;
+}
+
+async function api(path, body = null, method = null) {
+  const resolvedMethod = method || (body ? 'POST' : 'GET');
+  const opts = { method: resolvedMethod, headers: authHeaders() };
   if (body) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
   }
   const res = await fetch(path, opts);
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'เกิดข้อผิดพลาด');
+  if (!res.ok) throw Object.assign(new Error(data.error || 'เกิดข้อผิดพลาด'), { status: res.status, data });
   return data;
 }
 
@@ -326,6 +386,10 @@ function stopRoomSync() {
     clearInterval(POLL_TIMER);
     POLL_TIMER = null;
   }
+  if (RECONNECT_TIMER) {
+    clearTimeout(RECONNECT_TIMER);
+    RECONNECT_TIMER = null;
+  }
   POLL_IN_FLIGHT = false;
 }
 
@@ -338,20 +402,117 @@ function applyApiSnapshot(res) {
   }
 }
 
+function resetHandTracker() {
+  prevHandCardIds = null;
+  newCardIds.clear();
+  lastTrackedYear = null;
+}
+
+function handleKickedFromRoom(msg = 'คุณถูกหัวหน้าห้องเตะออกจากห้อง') {
+  stopRoomSync();
+  LAST_ROOM_VERSION = null;
+  saveSession(null);
+  SNAPSHOT = null;
+  inspectedPlayerId = null;
+  heldWorkerType = null;
+  selectedWorkerType = 'regular';
+  lastDrawSeq = 0;
+  lastPhaseKey = null;
+  wasMyTurn = false;
+  resetHandTracker();
+  closeModal();
+  showToast(msg, true);
+  render();
+}
+
+function stopPublicRoomsPoll() {
+  if (PUBLIC_ROOMS_TIMER) {
+    clearInterval(PUBLIC_ROOMS_TIMER);
+    PUBLIC_ROOMS_TIMER = null;
+  }
+}
+
+async function tryRejoinSessionRoom(code, showErrors = false) {
+  try {
+    const res = await api(`/api/rooms/${encodeURIComponent(code)}/rejoin`, {});
+    saveSession({ code: res.code, playerId: res.playerId, token: res.token });
+    LAST_ROOM_VERSION = res.version ?? null;
+    SNAPSHOT = res.snapshot;
+    render();
+    connectSSE();
+    showToast(`เชื่อมต่อกลับเข้าห้อง ${res.code} แล้ว!`);
+    return true;
+  } catch (err) {
+    if (err.data?.kicked) {
+      handleKickedFromRoom(err.message);
+      return false;
+    }
+    if (err.status === 403 || err.status === 404) {
+      stopRoomSync();
+      saveSession(null);
+      SNAPSHOT = null;
+      LAST_ROOM_VERSION = null;
+      resetHandTracker();
+      if (showErrors) showToast(err.message || 'ไม่พบห้องเดิมแล้ว', true);
+      render();
+      fetchAccountOverview();
+    }
+    return false;
+  }
+}
+
+async function verifyAndReconnectRoom() {
+  if (!SESSION || IS_UNLOADING) return;
+  try {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(SESSION.code)}/state`, {
+      headers: authHeaders(),
+    });
+    if (res.status === 403) {
+      const errData = await res.json().catch(() => ({}));
+      if (errData.kicked) return handleKickedFromRoom(errData.error);
+    }
+    if (res.status === 401 || res.status === 404) {
+      await tryRejoinSessionRoom(SESSION.code, true);
+      return;
+    }
+    if (res.ok) {
+      const data = await res.json();
+      if (data.version !== undefined) LAST_ROOM_VERSION = data.version;
+      if (data.snapshot) {
+        SNAPSHOT = data.snapshot;
+        render();
+      }
+      connectSSE();
+      return;
+    }
+  } catch {
+    if (!IS_UNLOADING && SESSION) {
+      showToast('สัญญาณขาดหาย กำลังเชื่อมต่อกลับเข้าห้อง...', true);
+      if (!RECONNECT_TIMER) {
+        RECONNECT_TIMER = setTimeout(() => {
+          RECONNECT_TIMER = null;
+          verifyAndReconnectRoom();
+        }, 2500);
+      }
+    }
+  }
+}
+
 async function pollOnce() {
   if (!SESSION || POLL_IN_FLIGHT || document.hidden) return;
   POLL_IN_FLIGHT = true;
   try {
     const sinceParam = LAST_ROOM_VERSION !== null ? `?since=${encodeURIComponent(LAST_ROOM_VERSION)}` : '';
     const res = await fetch(`/api/rooms/${encodeURIComponent(SESSION.code)}/state${sinceParam}`, {
-      headers: { Authorization: `Bearer ${SESSION.token}` },
+      headers: authHeaders(),
     });
+    if (res.status === 403) {
+      const errData = await res.json().catch(() => ({}));
+      if (errData.kicked) return handleKickedFromRoom(errData.error);
+    }
     if (res.status === 401 || res.status === 404) {
       stopRoomSync();
-      saveSession(null);
-      SNAPSHOT = null;
-      LAST_ROOM_VERSION = null;
-      render();
+      await tryRejoinSessionRoom(SESSION.code, true);
       return;
     }
     if (res.ok) {
@@ -363,7 +524,7 @@ async function pollOnce() {
       }
     }
   } catch {
-    // Retry on next poll interval
+    // Keep session and retry on next poll interval
   } finally {
     POLL_IN_FLIGHT = false;
   }
@@ -386,12 +547,15 @@ function connectSSE() {
     SNAPSHOT = JSON.parse(ev.data);
     render();
   });
+  EVENT_SOURCE.addEventListener('kicked', (ev) => {
+    const d = JSON.parse(ev.data || '{}');
+    handleKickedFromRoom(d.message);
+  });
   EVENT_SOURCE.onerror = () => {
     if (!IS_UNLOADING && EVENT_SOURCE?.readyState === EventSource.CLOSED) {
-      saveSession(null);
-      SNAPSHOT = null;
-      LAST_ROOM_VERSION = null;
-      render();
+      EVENT_SOURCE.close();
+      EVENT_SOURCE = null;
+      verifyAndReconnectRoom();
     }
   };
 }
@@ -400,6 +564,7 @@ async function sendAction(action) {
   const beforeSeq = modalSeq;
   try {
     heldWorkerType = null;
+    selectedWorkerType = 'regular';
     SFX.coin();
     const res = await api(`/api/rooms/${SNAPSHOT.code}/action`, { action });
     if (modalSeq === beforeSeq) closeModal();
@@ -453,6 +618,8 @@ function triggerFlyingDraws(game, self) {
 function checkSeasonAndTurnFeedback(game, self, isMyAction) {
   const phaseKey = `${game.year}_${game.phase}`;
   if (lastPhaseKey !== null && lastPhaseKey !== phaseKey) {
+    selectedWorkerType = 'regular';
+    heldWorkerType = null;
     const info = phaseSplashInfo(game.phase);
     if (info) {
       SFX.whoosh();
@@ -472,12 +639,308 @@ function checkSeasonAndTurnFeedback(game, self, isMyAction) {
   lastPhaseKey = phaseKey;
 
   if (isMyAction && !wasMyTurn) {
+    selectedWorkerType = 'regular';
+    heldWorkerType = null;
     SFX.yourTurn();
   }
   wasMyTurn = isMyAction;
 }
 
 // --- Rendering: Lobby ---
+
+async function joinRoomByCode(code) {
+  const nameInput = $('player-name');
+  const name = nameInput.value.trim();
+  if (!name) {
+    nameInput.focus();
+    showToast('กรุณากรอกชื่อผู้เล่นก่อนเข้าร่วมห้อง', true);
+    return;
+  }
+  const res = await api(`/api/rooms/${encodeURIComponent(code)}/join`, { name, color: selectedColor });
+  saveSession({ code: res.code, playerId: res.playerId, token: res.token });
+  LAST_ROOM_VERSION = res.version ?? null;
+  SNAPSHOT = res.snapshot;
+  render();
+  connectSSE();
+}
+
+function openGoogleSetupHelpModal() {
+  openModal('🔐 วิธีเปิดใช้งาน Google Sign-In', (body, footer) => {
+    body.innerHTML = `
+      <div style="font-size:0.9rem;line-height:1.55;display:flex;flex-direction:column;gap:8px">
+        <div class="log-entry"><strong>หมายเหตุ:</strong> ระบบจดจำเซสชัน, กลับเข้าห้องอัตโนมัติ (กันหลุด/รีเฟรช) และเซฟเกมบนเครื่องนี้เปิดใช้งานอยู่แล้วในโหมดผู้เยี่ยมชม</div>
+        <p style="margin:4px 0">หากต้องการให้ผู้เล่นล็อกอินด้วย <strong>Google Account</strong> เพื่อเก็บเซฟเกมและกลับเข้าห้องจากเครื่องอื่นได้:</p>
+        <ol style="margin:0;padding-left:20px">
+          <li>สร้าง OAuth 2.0 Client ID (Web application) ใน Google Cloud Console และใส่ URL เว็บของคุณใน <em>Authorized JavaScript origins</em></li>
+          <li>ตั้งค่า Environment Variable <code>GOOGLE_CLIENT_ID</code> (และ <code>AUTH_SECRET</code>) ในไฟล์ <code>.env</code> หรือ Vercel Settings</li>
+          <li>รีสตาร์ตเซิร์ฟเวอร์ หรือ Redeploy บน Vercel — ปุ่มเข้าสู่ระบบด้วย Google จะปรากฏโดยอัตโนมัติ</li>
+        </ol>
+      </div>
+    `;
+    const ok = document.createElement('button');
+    ok.className = 'btn btn-primary';
+    ok.textContent = 'เข้าใจแล้ว';
+    ok.onclick = closeModal;
+    footer.appendChild(ok);
+  });
+}
+
+function initGoogleSignIn() {
+  const slot = $('google-signin-slot');
+  if (!slot) return;
+  if (AUTH?.authToken) {
+    delete slot.dataset.gisRendered;
+    slot.innerHTML = '';
+    return;
+  }
+  if (!CONFIG?.googleClientId) {
+    delete slot.dataset.gisRendered;
+    slot.innerHTML = '';
+    const helpBtn = document.createElement('button');
+    helpBtn.type = 'button';
+    helpBtn.className = 'btn btn-sm btn-outline';
+    helpBtn.textContent = '🔐 ตั้งค่า Google Login';
+    helpBtn.onclick = () => {
+      SFX.click();
+      openGoogleSetupHelpModal();
+    };
+    slot.appendChild(helpBtn);
+    return;
+  }
+  const renderBtn = () => {
+    if (!window.google?.accounts?.id) return;
+    if (slot.dataset.gisRendered === '1' && slot.childElementCount > 0) return;
+    if (!GIS_INITIALIZED) {
+      window.google.accounts.id.initialize({
+        client_id: CONFIG.googleClientId,
+        callback: async ({ credential }) => {
+          try {
+            const res = await api('/api/auth/google', { credential });
+            saveAuth({ authToken: res.authToken, user: res.user });
+            const nameInput = $('player-name');
+            if (nameInput && !nameInput.value.trim() && res.user?.name) {
+              nameInput.value = res.user.name.slice(0, 20);
+            }
+            showToast(`เข้าสู่ระบบด้วย Google สำเร็จ (${res.user.name})`);
+            await fetchAccountOverview();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        },
+      });
+      GIS_INITIALIZED = true;
+    }
+    slot.innerHTML = '';
+    window.google.accounts.id.renderButton(slot, {
+      theme: 'outline',
+      size: 'medium',
+      shape: 'pill',
+      text: 'signin_with',
+    });
+    slot.dataset.gisRendered = '1';
+  };
+
+  if (window.google?.accounts?.id) {
+    renderBtn();
+  } else if (!document.getElementById('gis-client-script')) {
+    const script = document.createElement('script');
+    script.id = 'gis-client-script';
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = renderBtn;
+    document.head.appendChild(script);
+  }
+}
+
+function renderAccountUi() {
+  const prof = $('account-profile');
+  const logoutBtn = $('btn-google-logout');
+  if (prof) {
+    if (AUTH?.user) {
+      prof.innerHTML = `
+        <div class="account-user">
+          ${AUTH.user.picture ? `<img class="account-avatar" referrerpolicy="no-referrer" src="${escapeHtml(AUTH.user.picture)}" alt="" />` : '<span class="badge-passed">G</span>'}
+          <div>
+            <strong>${escapeHtml(AUTH.user.name)}</strong>
+            <div class="muted-label">${escapeHtml(AUTH.user.email || '')} • ผูกบัญชี Google แล้ว</div>
+          </div>
+        </div>
+      `;
+      logoutBtn?.classList.remove('hidden');
+      const nameInput = $('player-name');
+      if (nameInput && !nameInput.value.trim() && AUTH.user.name) {
+        nameInput.value = AUTH.user.name.slice(0, 20);
+      }
+    } else {
+      prof.innerHTML = `
+        <div>
+          <span class="badge-passed">👤 โหมดผู้เยี่ยมชม</span>
+          <span class="muted-label">จำเซสชันและเซฟเกมในเบราว์เซอร์นี้อัตโนมัติ (กันหลุด/รีเฟรช)</span>
+        </div>
+      `;
+      logoutBtn?.classList.add('hidden');
+    }
+  }
+  initGoogleSignIn();
+
+  const resumeBanner = $('resume-banner');
+  if (resumeBanner) {
+    const activeRooms = (ACCOUNT_OVERVIEW.activeRooms || []).filter((r) => !SNAPSHOT || r.code !== SNAPSHOT.code);
+    if (!SNAPSHOT && activeRooms.length > 0) {
+      resumeBanner.classList.remove('hidden');
+      resumeBanner.innerHTML = '<strong>🔄 คุณมีเกมที่เล่นค้างอยู่ — กลับเข้าเล่นต่อได้ทันที:</strong>';
+      for (const r of activeRooms) {
+        const row = document.createElement('div');
+        row.className = 'resume-row';
+        row.innerHTML = `
+          <div>
+            <strong>ห้อง ${escapeHtml(r.code)}</strong> (หัวหน้าห้อง: ${escapeHtml(r.hostName)})
+            <span class="muted-label">• ${r.started ? `${phaseLabel(r.phase)} ปี ${r.year}` : `รอเริ่มเกม (${r.playerCount}/6 คน)`}</span>
+          </div>
+        `;
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-sm btn-secondary';
+        btn.textContent = `🔄 กลับเข้าเกม (${r.code})`;
+        btn.onclick = () => {
+          SFX.click();
+          tryRejoinSessionRoom(r.code, true);
+        };
+        row.appendChild(btn);
+        resumeBanner.appendChild(row);
+      }
+    } else {
+      resumeBanner.classList.add('hidden');
+      resumeBanner.innerHTML = '';
+    }
+  }
+
+  const savesPanel = $('saved-games-panel');
+  const savesList = $('saved-games-list');
+  if (savesPanel && savesList) {
+    const saves = ACCOUNT_OVERVIEW.saves || [];
+    if (!SNAPSHOT && saves.length > 0) {
+      savesPanel.classList.remove('hidden');
+      savesList.innerHTML = '';
+      for (const s of saves) {
+        const card = document.createElement('div');
+        card.className = 'saved-game-card';
+        const dt = new Date(s.savedAt).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+        const playerBadges = (s.players || [])
+          .map((p) => `<span class="badge-passed">${escapeHtml(p.name)}</span>`)
+          .join(' ');
+        card.innerHTML = `
+          <div>
+            <div style="font-weight:700">${escapeHtml(s.title)}</div>
+            <div class="muted-label">บันทึกเมื่อ ${escapeHtml(dt)} • ปีที่ ${s.year} (${phaseLabel(s.phase)})</div>
+            <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px">${playerBadges}</div>
+          </div>
+        `;
+        const actions = document.createElement('div');
+        actions.className = 'saved-game-actions';
+
+        const loadBtn = document.createElement('button');
+        loadBtn.className = 'btn btn-sm btn-primary';
+        loadBtn.textContent = '▶️ โหลดเล่นต่อ';
+        loadBtn.onclick = async () => {
+          SFX.coin();
+          try {
+            const res = await api(`/api/saves/${encodeURIComponent(s.id)}/load`, {});
+            saveSession({ code: res.code, playerId: res.playerId, token: res.token });
+            LAST_ROOM_VERSION = res.version ?? null;
+            SNAPSHOT = res.snapshot;
+            render();
+            connectSSE();
+            showToast(`โหลดเซฟเข้าห้อง ${res.code} แล้ว! ส่งรหัสให้เพื่อนเข้าที่นั่งเดิมได้เลย`);
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        };
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'btn btn-sm btn-kick';
+        delBtn.textContent = '🗑️ ลบ';
+        delBtn.onclick = () =>
+          openConfirmModal('ลบไฟล์เซฟนี้?', `ต้องการลบเซฟ "${s.title}" ถาวรหรือไม่?`, 'ยืนยันลบเซฟ', async () => {
+            await api(`/api/saves/${encodeURIComponent(s.id)}`, null, 'DELETE');
+            closeModal();
+            showToast('ลบไฟล์เซฟแล้ว');
+            fetchAccountOverview();
+          });
+
+        actions.append(loadBtn, delBtn);
+        card.appendChild(actions);
+        savesList.appendChild(card);
+      }
+    } else {
+      savesPanel.classList.add('hidden');
+      savesList.innerHTML = '';
+    }
+  }
+}
+
+async function fetchAccountOverview() {
+  try {
+    const data = await api('/api/auth/me');
+    ACCOUNT_OVERVIEW = data;
+    if (AUTH?.authToken && !data.user) {
+      saveAuth(null);
+    }
+  } catch {
+    // Ignore transient account check failures
+  }
+  renderAccountUi();
+}
+
+async function refreshPublicRooms() {
+  if (SNAPSHOT) return;
+  const list = $('public-rooms-list');
+  if (!list) return;
+  try {
+    const data = await api('/api/rooms');
+    const rooms = data.rooms || [];
+    if (rooms.length === 0) {
+      list.innerHTML = '<div class="muted-label">ยังไม่มีห้องที่เปิดอยู่ กด "สร้างห้องใหม่" ด้านบนได้เลย</div>';
+      return;
+    }
+    list.innerHTML = '';
+    for (const r of rooms) {
+      const c = colorInfo(r.hostColor);
+      const hasOpenSaveSeat = Boolean(r.fromSave && r.openSeats?.length > 0);
+      const canJoin = (!r.started && r.playerCount < r.maxPlayers) || hasOpenSaveSeat;
+      const card = document.createElement('div');
+      card.className = 'public-room-card';
+      card.innerHTML = `
+        <div class="public-room-meta">
+          <div class="public-room-title">
+            <span class="color-dot" style="background:${c.hex}"></span>
+            <span>ห้องของ ${escapeHtml(r.hostName)}</span>
+            <span class="badge-passed">${escapeHtml(r.code)}</span>
+          </div>
+          <div class="public-room-sub">
+            <span>👥 ${r.playerCount}/${r.maxPlayers} คน</span>
+            <span>•</span>
+            <span>${hasOpenSaveSeat ? `💾 โหลดเซฟ (ว่าง ${r.openSeats.length} ที่นั่ง)` : r.started ? '🎮 กำลังเล่นอยู่' : r.playerCount >= r.maxPlayers ? '🚫 เต็มแล้ว' : '🟢 รอผู้เล่น'}</span>
+          </div>
+        </div>
+      `;
+      const btn = document.createElement('button');
+      btn.className = `btn btn-sm ${canJoin ? 'btn-secondary' : 'btn-outline'}`;
+      btn.textContent = canJoin ? 'เข้าร่วม' : r.started ? 'เล่นอยู่' : 'เต็ม';
+      btn.disabled = !canJoin;
+      if (canJoin) {
+        btn.onclick = () => {
+          SFX.click();
+          joinRoomByCode(r.code).catch((err) => showToast(err.message, true));
+        };
+      }
+      card.appendChild(btn);
+      list.appendChild(card);
+    }
+  } catch {
+    list.innerHTML = '<div class="muted-label">ไม่สามารถโหลดรายการห้องได้ในขณะนี้</div>';
+  }
+}
 
 function renderColorPicker() {
   const wrap = $('color-picker');
@@ -501,14 +964,29 @@ function renderLobby() {
   $('game-view').classList.add('hidden');
   lastPhaseKey = null;
   wasMyTurn = false;
+  resetHandTracker();
 
   if (!SNAPSHOT) {
+    $('account-bar').classList.remove('hidden');
     $('entry-card').classList.remove('hidden');
+    $('public-rooms-panel').classList.remove('hidden');
     $('waiting-card').classList.add('hidden');
+    fetchAccountOverview();
+    refreshPublicRooms();
+    if (!PUBLIC_ROOMS_TIMER) {
+      PUBLIC_ROOMS_TIMER = setInterval(() => {
+        if (!SNAPSHOT && !document.hidden) refreshPublicRooms();
+      }, 4000);
+    }
     return;
   }
 
+  stopPublicRoomsPoll();
+  $('account-bar').classList.add('hidden');
+  $('resume-banner').classList.add('hidden');
+  $('saved-games-panel').classList.add('hidden');
   $('entry-card').classList.add('hidden');
+  $('public-rooms-panel').classList.add('hidden');
   $('waiting-card').classList.remove('hidden');
   $('waiting-room-code').textContent = SNAPSHOT.code;
   $('waiting-count').textContent = SNAPSHOT.lobby.length;
@@ -528,15 +1006,28 @@ function renderLobby() {
     if (p.isBot) left.innerHTML += ' <span class="badge-passed">BOT</span>';
     row.appendChild(left);
 
-    if (isHost && p.isBot) {
-      const rm = document.createElement('button');
-      rm.className = 'btn btn-sm btn-ghost';
-      rm.textContent = 'ลบ';
-      rm.onclick = () =>
-        api(`/api/rooms/${SNAPSHOT.code}/bot`, { removeId: p.id })
-          .then(applyApiSnapshot)
-          .catch((e) => showToast(e.message, true));
-      row.appendChild(rm);
+    if (isHost && p.id !== SNAPSHOT.hostId) {
+      if (p.isBot) {
+        const rm = document.createElement('button');
+        rm.className = 'btn btn-sm btn-ghost';
+        rm.textContent = 'ลบ';
+        rm.onclick = () =>
+          api(`/api/rooms/${SNAPSHOT.code}/bot`, { removeId: p.id })
+            .then(applyApiSnapshot)
+            .catch((e) => showToast(e.message, true));
+        row.appendChild(rm);
+      } else {
+        const kickBtn = document.createElement('button');
+        kickBtn.className = 'btn btn-sm btn-kick';
+        kickBtn.textContent = 'เตะออก';
+        kickBtn.onclick = () => {
+          SFX.click();
+          api(`/api/rooms/${SNAPSHOT.code}/kick`, { targetId: p.id })
+            .then(applyApiSnapshot)
+            .catch((e) => showToast(e.message, true));
+        };
+        row.appendChild(kickBtn);
+      }
     }
     list.appendChild(row);
   }
@@ -549,6 +1040,10 @@ function renderLobby() {
 // --- Rendering: Active Game ---
 
 function ensureValidWorkerSelection(self) {
+  if (!heldWorkerType && self.workersAvailable.regular > 0) {
+    selectedWorkerType = 'regular';
+    return;
+  }
   if (self.workersAvailable[selectedWorkerType] > 0) return;
   heldWorkerType = null;
   for (const wt of ['regular', 'gray', 'grande']) {
@@ -580,6 +1075,12 @@ function renderTurnHero(game, self) {
     focusPlayer = self;
     title = isMyAction ? '✨ ตาของคุณ: เลือก Papa' : '⏳ รอผู้เล่นอื่น';
     objective = isMyAction ? 'เลือกเงินเพิ่มหรือสิ่งก่อสร้างฟรี' : 'กำลังตั้งค่าเริ่มต้น';
+  } else if (game.pendingSwindler) {
+    const swindler = game.players.find((p) => p.id === game.pendingSwindler.swindlerId) || self;
+    isMyAction = game.pendingSwindler.pendingOpponentIds.includes(self.id);
+    focusPlayer = isMyAction ? self : swindler;
+    title = isMyAction ? '✨ ตาของคุณ: นักต้มตุ๋น!' : '⏳ รอผู้เล่นตอบรับนักต้มตุ๋น';
+    objective = isMyAction ? `เลือกว่าจะจ่าย ${swindler.name} 2 ลีรา หรือปล่อยให้ได้ +1 VP` : `${swindler.name} เล่นการ์ดนักต้มตุ๋น`;
   } else if (game.pendingCaravan) {
     focusPlayer = game.players.find((p) => p.id === game.pendingCaravan.playerId) || self;
     isMyAction = focusPlayer.id === self.id;
@@ -634,6 +1135,34 @@ function renderTurnHero(game, self) {
   return isMyAction;
 }
 
+function updateNewCardTracker(game, self) {
+  if (!self.hand) return;
+  if (lastTrackedYear !== null && game.year !== lastTrackedYear) {
+    newCardIds.clear();
+  }
+  lastTrackedYear = game.year;
+  const currentIds = new Set();
+  for (const dk of ['vine', 'summerVisitor', 'order', 'winterVisitor']) {
+    for (const c of self.hand[dk] || []) currentIds.add(c.id);
+  }
+  if (prevHandCardIds === null) {
+    prevHandCardIds = currentIds;
+    return;
+  }
+  for (const id of currentIds) {
+    if (!prevHandCardIds.has(id)) newCardIds.add(id);
+  }
+  for (const id of [...newCardIds]) {
+    if (!currentIds.has(id)) newCardIds.delete(id);
+  }
+  prevHandCardIds = currentIds;
+}
+
+function updateToggleHandLabel() {
+  const newPill = handCollapsed && newCardIds.size > 0 ? ` <span class="hand-new-pill">NEW ${newCardIds.size}</span>` : '';
+  $('btn-toggle-hand').innerHTML = handCollapsed ? `🃏 กางไพ่${newPill} ▴` : 'พับลง ▾';
+}
+
 function render() {
   if (!CONFIG) return;
   if (!SNAPSHOT || !SNAPSHOT.started || !SNAPSHOT.game) {
@@ -641,20 +1170,21 @@ function render() {
     return;
   }
 
+  stopPublicRoomsPoll();
   $('lobby-view').classList.add('hidden');
   $('game-view').classList.remove('hidden');
   $('hand-dock').classList.toggle('collapsed', handCollapsed);
-  $('btn-toggle-hand').textContent = handCollapsed ? '🃏 กางไพ่ ▴' : 'พับลง ▾';
 
   const game = SNAPSHOT.game;
   const self = getSelf(game);
   ensureValidWorkerSelection(self);
+  updateNewCardTracker(game, self);
+  updateToggleHandLabel();
 
   const isMyTurn = game.currentTurnPlayerId === self.id;
   $('hud-year').textContent = game.solo ? `ปีที่ ${game.year}/${game.maxSoloYears}` : `ปีที่ ${game.year}`;
   $('hud-phase').textContent = phaseLabel(game.phase);
   $('hud-code').textContent = SNAPSHOT.code;
-  $('btn-hud-restart').classList.toggle('hidden', SNAPSHOT.hostId !== SNAPSHOT.viewerId);
   $('board-container').setAttribute('data-phase', game.phase);
 
   const isMyAction = renderTurnHero(game, self);
@@ -781,15 +1311,15 @@ function renderWakeUp(game, self, isMyTurn) {
     `;
     if (available) {
       btn.onclick = () => {
+        SFX.click();
         if (item.bonus.type === 'visitor_choice') {
-          SFX.click();
-          openModal('เลือกการ์ดผู้มาเยือน (ลำดับ 5)', (body) => {
+          openModal('🌅 ยืนยันเลือกตื่นนอน — แถวที่ 5', (body, footer) => {
             const p = document.createElement('p');
-            p.textContent = 'เลือกชนิดการ์ดผู้มาเยือนที่จะจั่ว 1 ใบ:';
+            p.innerHTML = `<strong>ลำดับที่ 5:</strong> ได้เล่นเป็นลำดับ 5 ของฤดูกาล พร้อมเลือกจั่วการ์ดผู้มาเยือน 1 ใบ:`;
             body.appendChild(p);
             for (const opt of [
-              { type: 'summer', label: `${cardIcon('summerVisitor', '+1', true)} การ์ดผู้มาเยือนฤดูร้อน 1 ใบ` },
-              { type: 'winter', label: `${cardIcon('winterVisitor', '+1', true)} การ์ดผู้มาเยือนฤดูหนาว 1 ใบ` },
+              { type: 'summer', label: `${cardIcon('summerVisitor', '+1', true)} ยืนยันแถว 5 + จั่วผู้มาเยือนฤดูร้อน 1 ใบ` },
+              { type: 'winter', label: `${cardIcon('winterVisitor', '+1', true)} ยืนยันแถว 5 + จั่วผู้มาเยือนฤดูหนาว 1 ใบ` },
             ]) {
               const b = document.createElement('button');
               b.className = 'choice-card';
@@ -797,9 +1327,36 @@ function renderWakeUp(game, self, isMyTurn) {
               b.onclick = () => sendAction({ type: 'choose_wakeup', row: item.row, visitorType: opt.type });
               body.appendChild(b);
             }
+            const cancelBtn = document.createElement('button');
+            cancelBtn.className = 'btn btn-outline';
+            cancelBtn.textContent = 'ยกเลิก';
+            cancelBtn.onclick = closeModal;
+            footer.appendChild(cancelBtn);
           });
         } else {
-          sendAction({ type: 'choose_wakeup', row: item.row });
+          openModal(`🌅 ยืนยันเลือกตื่นนอน — แถวที่ ${item.row}`, (body, footer) => {
+            body.innerHTML = `
+              <div style="display:flex;flex-direction:column;gap:8px;font-size:0.94rem">
+                <div>คุณกำลังจะเลือกวางไก่ใน <strong>แถวที่ ${item.row}</strong> (ได้ลำดับการเล่นที่ ${item.row})</div>
+                <div style="padding:10px;border-radius:8px;background:#fbf5e8;border:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span>โบนัสที่ได้รับ:</span>
+                  ${wakeUpBonusHtml(item.row)}
+                  <strong>${escapeHtml(item.bonusText)}</strong>
+                </div>
+              </div>
+            `;
+            const cancelBtn = document.createElement('button');
+            cancelBtn.className = 'btn btn-outline';
+            cancelBtn.textContent = 'ยกเลิก';
+            cancelBtn.onclick = closeModal;
+
+            const okBtn = document.createElement('button');
+            okBtn.className = 'btn btn-primary';
+            okBtn.textContent = `✅ ยืนยันเลือกแถวที่ ${item.row}`;
+            okBtn.onclick = () => sendAction({ type: 'choose_wakeup', row: item.row });
+
+            footer.append(cancelBtn, okBtn);
+          });
         }
       };
     }
@@ -840,7 +1397,7 @@ function renderWorkerSlotVisual(token, game) {
 function renderSpatialSeasonActions(game, self, isMyTurn) {
   const activeWt = getActiveWorkerType();
   const totalWorkers = self.workersAvailable.regular + self.workersAvailable.grande + self.workersAvailable.gray;
-  const blockedByPending = Boolean(game.pendingBonusVisitor || game.pendingCaravan);
+  const blockedByPending = Boolean(game.pendingBonusVisitor || game.pendingCaravan || game.pendingSwindler);
   const clusters = getSpatialClusters();
 
   for (const season of ['summer', 'winter']) {
@@ -919,7 +1476,7 @@ function renderSpatialSeasonActions(game, self, isMyTurn) {
 
 function renderOxCart(game, self, isMyTurn) {
   const zone = $('ox-cart-zone');
-  const inActionSeason = (game.phase === 'summer' || game.phase === 'winter') && isMyTurn && !self.passed && !game.pendingBonusVisitor && !game.pendingCaravan;
+  const inActionSeason = (game.phase === 'summer' || game.phase === 'winter') && isMyTurn && !self.passed && !game.pendingBonusVisitor && !game.pendingCaravan && !game.pendingSwindler;
   const hasAnyWorker = self.workersAvailable.regular + self.workersAvailable.grande + self.workersAvailable.gray > 0;
   const active = inActionSeason && hasAnyWorker;
 
@@ -1074,10 +1631,12 @@ function attachMeepleDrag(el, workerType, self) {
           return;
         }
         heldWorkerType = null;
+        selectedWorkerType = self.workersAvailable.regular > 0 ? 'regular' : workerType;
         render();
       } else {
-        selectedWorkerType = workerType;
-        heldWorkerType = heldWorkerType === workerType ? null : workerType;
+        const cancelingHold = heldWorkerType === workerType;
+        heldWorkerType = cancelingHold ? null : workerType;
+        selectedWorkerType = cancelingHold && self.workersAvailable.regular > 0 ? 'regular' : workerType;
         render();
       }
     };
@@ -1108,7 +1667,7 @@ function renderHandCenterStatus(game, self, isMyTurn) {
     wrap.appendChild(chip);
   }
 
-  const inActionSeason = (game.phase === 'summer' || game.phase === 'winter') && isMyTurn && !self.passed && !game.pendingBonusVisitor && !game.pendingCaravan;
+  const inActionSeason = (game.phase === 'summer' || game.phase === 'winter') && isMyTurn && !self.passed && !game.pendingBonusVisitor && !game.pendingCaravan && !game.pendingSwindler;
   $('btn-pass-season').disabled = !inActionSeason;
 }
 
@@ -1158,6 +1717,7 @@ function renderVineyardMat(game, self) {
     !self.passed &&
     !game.pendingBonusVisitor &&
     !game.pendingCaravan &&
+    !game.pendingSwindler &&
     self.workersAvailable.regular + self.workersAvailable.grande + self.workersAvailable.gray > 0;
 
   for (const sid of CONFIG.STRUCTURE_ORDER) {
@@ -1241,9 +1801,11 @@ function renderHandDock(self) {
     { key: 'winterVisitor', label: cardIcon('winterVisitor', self.hand.winterVisitor.length, true) },
   ];
   for (const t of tabs) {
+    const groupKeys = t.key === 'all' ? ['vine', 'summerVisitor', 'order', 'winterVisitor'] : [t.key];
+    const hasNewInTab = groupKeys.some((gk) => (self.hand[gk] || []).some((c) => newCardIds.has(c.id)));
     const b = document.createElement('button');
     b.className = `hand-tab ${activeHandTab === t.key ? 'active' : ''}`;
-    b.innerHTML = t.label;
+    b.innerHTML = `${t.label}${hasNewInTab ? '<span class="tab-new-dot" title="มีการ์ดที่จั่วใหม่"></span>' : ''}`;
     b.onclick = () => {
       SFX.click();
       activeHandTab = t.key;
@@ -1272,8 +1834,9 @@ function renderHandDock(self) {
     const deg = ratio * maxSpread;
     const arcY = Math.abs(ratio) * Math.abs(ratio) * 12;
 
+    const isNewCard = newCardIds.has(card.id);
     const el = document.createElement('div');
-    el.className = `physical-card type-${group}`;
+    el.className = `physical-card type-${group} ${isNewCard ? 'is-new' : ''}`;
     el.style.transform = `rotate(${deg.toFixed(1)}deg) translateY(${arcY.toFixed(1)}px)`;
     el.style.zIndex = String(10 + idx);
 
@@ -1291,6 +1854,7 @@ function renderHandDock(self) {
     }
 
     el.innerHTML = `
+      ${isNewCard ? '<span class="card-new-badge">NEW</span>' : ''}
       <div class="pcard-head">${escapeHtml(card.name)}</div>
       <div class="pcard-art"><img src="${cardArtPath(card)}" alt="" loading="lazy" /></div>
       <div class="pcard-body">
@@ -1300,6 +1864,10 @@ function renderHandDock(self) {
     `;
     el.onclick = () => {
       SFX.click();
+      if (newCardIds.delete(card.id)) {
+        updateToggleHandLabel();
+        renderHandDock(self);
+      }
       openModal(card.name, (body) => {
         body.innerHTML = `
           <div style="display:flex;gap:12px;align-items:center">
@@ -1391,6 +1959,40 @@ function handleAutomaticModals(game, self) {
           btn.onclick = () => sendAction({ type: 'choose_papa', choice: opt.choice });
           body.appendChild(btn);
         }
+      }, false);
+    }
+    return;
+  }
+
+  if (game.pendingSwindler && game.pendingSwindler.pendingOpponentIds.includes(self.id)) {
+    const swindler = game.players.find((p) => p.id === game.pendingSwindler.swindlerId);
+    const key = `swindler_${game.year}_${game.pendingSwindler.swindlerId}_${game.pendingSwindler.pendingOpponentIds.join('_')}`;
+    if (!modalOpen || modalLockKey !== key) {
+      modalLockKey = key;
+      openModal('🕵️ นักต้มตุ๋น (Swindler)', (body) => {
+        const hdr = document.createElement('div');
+        hdr.className = 'visitor-modal-header';
+        hdr.innerHTML = `
+          <img src="/assets/art-visitor-summer.jpg" alt="Swindler" />
+          <div>
+            <strong>${escapeHtml(swindler?.name || 'ผู้เล่น')} เล่นการ์ด นักต้มตุ๋น (Swindler)</strong>
+            <div class="hand-card-meta">เลือกว่าจะจ่าย 2 ลีรา ให้คู่แข่ง หรือไม่จ่าย (คู่แข่งรับ +1 VP) • เงินของคุณ: ${liraIcon(self.lira)}</div>
+          </div>
+        `;
+        body.appendChild(hdr);
+
+        const payBtn = document.createElement('button');
+        payBtn.className = 'choice-card';
+        payBtn.disabled = self.lira < 2;
+        payBtn.innerHTML = `💰 จ่าย ${liraIcon(2)} ให้ ${escapeHtml(swindler?.name || 'ผู้เล่น')} (กันไม่ให้ได้ VP)`;
+        payBtn.onclick = () => sendAction({ type: 'respond_swindler', choice: 'pay' });
+
+        const refuseBtn = document.createElement('button');
+        refuseBtn.className = 'choice-card';
+        refuseBtn.innerHTML = `🚫 ไม่จ่ายเงิน — ปล่อยให้ ${escapeHtml(swindler?.name || 'ผู้เล่น')} รับ ${vpIcon('+1')}`;
+        refuseBtn.onclick = () => sendAction({ type: 'respond_swindler', choice: 'refuse' });
+
+        body.append(payBtn, refuseBtn);
       }, false);
     }
     return;
@@ -2342,7 +2944,7 @@ function openVisitorInputModal(self, card, placeFn) {
         b2.onclick = () => openPlantModal(self, 1, {}, (placements) => send({ picks: ['vp', 'plant'], placements }));
         const b3 = Object.assign(document.createElement('button'), { className: 'choice-card', innerHTML: `🏛️ สร้างสิ่งปลูกสร้าง และ ${cardIcon('vine', '1', true)} ปลูกองุ่น 1 ใบ` });
         b3.onclick = () => openBuildModal(self, 0, (structureId) =>
-          openPlantModal(self, 1, {}, (placements) => send({ picks: ['build', 'plant'], structureId, placements }))
+          openPlantModal({ ...self, structures: { ...self.structures, [structureId]: true } }, 1, {}, (placements) => send({ picks: ['build', 'plant'], structureId, placements }))
         );
         body.append(b1, b2, b3);
       });
@@ -2366,7 +2968,7 @@ function openVisitorInputModal(self, card, placeFn) {
         b2.onclick = () => openPlantModal(self, 2, {}, (placements) => send({ mode: 'plant', placements }));
         const b3 = Object.assign(document.createElement('button'), { className: 'choice-card', innerHTML: `⚡ เสีย ${vpIcon(1)} เพื่อทำทั้งสองอย่าง` });
         b3.onclick = () => openBuildModal(self, 3, (structureId) =>
-          openPlantModal(self, 2, {}, (placements) => send({ mode: 'both', structureId, placements }))
+          openPlantModal({ ...self, structures: { ...self.structures, [structureId]: true } }, 2, {}, (placements) => send({ mode: 'both', structureId, placements }))
         );
         body.append(b1, b2, b3);
       });
@@ -2439,7 +3041,7 @@ function openVisitorInputModal(self, card, placeFn) {
       });
     case 'overseer':
       return openBuildModal(self, 0, (structureId) =>
-        openPlantModal(self, 1, {}, (placements) => send({ structureId, placements }))
+        openPlantModal({ ...self, structures: { ...self.structures, [structureId]: true } }, 1, {}, (placements) => send({ structureId, placements }))
       );
     case 'planner':
       return openModal(`${card.name} — เลือกแอ็กชันฤดูหนาว`, (body) => {
@@ -2766,7 +3368,33 @@ function openYokeModal(self, workerType = getActiveWorkerType()) {
   });
 }
 
-// --- Boot & Event Wiring ---
+// --- Confirm Modals, Hamburger Game Menu & Boot Wiring ---
+
+function openConfirmModal(title, message, confirmLabel, onConfirm, isDanger = true) {
+  SFX.click();
+  openModal(title, (body, footer) => {
+    body.innerHTML = `<div style="font-size:0.95rem;line-height:1.5">${escapeHtml(message)}</div>`;
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'btn btn-outline';
+    cancelBtn.textContent = 'ยกเลิก';
+    cancelBtn.onclick = closeModal;
+
+    const okBtn = document.createElement('button');
+    okBtn.className = `btn ${isDanger ? 'btn-danger' : 'btn-primary'}`;
+    okBtn.textContent = confirmLabel;
+    okBtn.onclick = async () => {
+      okBtn.disabled = true;
+      try {
+        await onConfirm();
+      } catch (err) {
+        showToast(err.message, true);
+        okBtn.disabled = false;
+      }
+    };
+    footer.append(cancelBtn, okBtn);
+  });
+}
 
 async function init() {
   CONFIG = await api('/api/config');
@@ -2779,13 +3407,29 @@ async function init() {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && heldWorkerType && !dragState) {
       heldWorkerType = null;
+      selectedWorkerType = 'regular';
       render();
     }
   });
 
   $('held-worker-indicator').onclick = () => {
     heldWorkerType = null;
+    selectedWorkerType = 'regular';
     render();
+  };
+
+  $('btn-refresh-rooms').onclick = () => {
+    SFX.click();
+    refreshPublicRooms();
+    fetchAccountOverview();
+  };
+
+  $('btn-google-logout').onclick = () => {
+    SFX.click();
+    saveAuth(null);
+    window.google?.accounts?.id?.disableAutoSelect?.();
+    showToast('ออกจากระบบ Google แล้ว (กลับสู่โหมดผู้เยี่ยมชม)');
+    fetchAccountOverview();
   };
 
   $('btn-hud-sound').onclick = () => {
@@ -2880,51 +3524,147 @@ async function init() {
   $('btn-copy-link').onclick = copyInvite;
   $('btn-hud-copy').onclick = copyInvite;
 
-  const leaveRoom = () => {
+  const leaveRoom = async () => {
+    if (SNAPSHOT && !SNAPSHOT.started) {
+      await api(`/api/rooms/${SNAPSHOT.code}/leave`, {}).catch(() => {});
+    }
     stopRoomSync();
     LAST_ROOM_VERSION = null;
     saveSession(null);
     SNAPSHOT = null;
     inspectedPlayerId = null;
     heldWorkerType = null;
+    selectedWorkerType = 'regular';
     lastDrawSeq = 0;
     lastPhaseKey = null;
     wasMyTurn = false;
+    resetHandTracker();
     closeModal();
     render();
   };
-  $('btn-leave-room').onclick = leaveRoom;
-  $('btn-hud-exit').onclick = leaveRoom;
+  $('btn-leave-room').onclick = () =>
+    openConfirmModal('🚪 ออกจากห้องรอ?', `ต้องการออกจากห้อง ${SNAPSHOT?.code || ''} ใช่หรือไม่?`, 'ยืนยันออกจากห้อง', leaveRoom, true);
   $('btn-back-my-mat').onclick = () => {
     SFX.click();
     inspectedPlayerId = null;
     render();
   };
 
-  $('btn-hud-restart').onclick = () => {
-    openModal('จัดการเกม (หัวหน้าห้อง)', (body) => {
-      const b1 = document.createElement('button');
-      b1.className = 'choice-card';
-      b1.textContent = '🔄 เริ่มเกมใหม่ทันที (รีเซ็ตกระดาน)';
-      b1.onclick = () =>
-        api(`/api/rooms/${SNAPSHOT.code}/restart`, { mode: 'rematch' })
-          .then((res) => {
-            closeModal();
-            applyApiSnapshot(res);
-          })
-          .catch((e) => showToast(e.message, true));
-      const b2 = document.createElement('button');
-      b2.className = 'choice-card';
-      b2.textContent = '🏠 กลับไปยังหน้าห้องรอ (เพื่อเพิ่ม/ลดผู้เล่น)';
-      b2.onclick = () =>
-        api(`/api/rooms/${SNAPSHOT.code}/restart`, { mode: 'lobby' })
-          .then((res) => {
-            closeModal();
-            applyApiSnapshot(res);
-          })
-          .catch((e) => showToast(e.message, true));
-      body.append(b1, b2);
+  const openGameMenuModal = () => {
+    const isHost = SNAPSHOT?.hostId === SNAPSHOT?.viewerId;
+    openModal(`☰ เมนูเกม (ห้อง ${SNAPSHOT?.code || ''})`, (body, footer) => {
+      const sec = document.createElement('div');
+      sec.className = 'menu-section';
+
+      const saveBtn = document.createElement('button');
+      saveBtn.className = 'choice-card';
+      saveBtn.innerHTML = '<strong>💾 เซฟเกมนี้เก็บไว้</strong><div class="muted-label">บันทึกกระดานและไพ่มือทั้งหมดเพื่อกลับมาเล่นต่อภายหลัง</div>';
+      saveBtn.onclick = async () => {
+        saveBtn.disabled = true;
+        try {
+          const title = `ปีที่ ${SNAPSHOT.game.year} — ${phaseLabel(SNAPSHOT.game.phase)} (${SNAPSHOT.code})`;
+          await api('/api/saves', { roomCode: SNAPSHOT.code, title });
+          closeModal();
+          showToast('💾 เซฟเกมเก็บไว้เรียบร้อยแล้ว!');
+        } catch (err) {
+          showToast(err.message, true);
+          saveBtn.disabled = false;
+        }
+      };
+
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'choice-card';
+      copyBtn.innerHTML = `<strong>🔗 คัดลอกลิงก์ชวนเพื่อน</strong><div class="muted-label">รหัสห้อง: ${escapeHtml(SNAPSHOT?.code || '')}</div>`;
+      copyBtn.onclick = () => {
+        copyInvite();
+        closeModal();
+      };
+
+      const soundBtn = document.createElement('button');
+      soundBtn.className = 'choice-card';
+      soundBtn.innerHTML = `<strong>${soundEnabled ? '🔇 ปิดเสียงเอฟเฟกต์' : '🔊 เปิดเสียงเอฟเฟกต์'}</strong>`;
+      soundBtn.onclick = () => {
+        $('btn-hud-sound').click();
+        closeModal();
+      };
+
+      const rulesBtn = document.createElement('button');
+      rulesBtn.className = 'choice-card';
+      rulesBtn.innerHTML = '<strong>📖 เปิดคู่มือและกติกาการเล่น</strong>';
+      rulesBtn.onclick = () => {
+        closeModal();
+        $('rules-backdrop').classList.remove('hidden');
+      };
+
+      sec.append(saveBtn, copyBtn, soundBtn, rulesBtn);
+
+      const dangerZone = document.createElement('div');
+      dangerZone.className = 'menu-danger-zone';
+      dangerZone.innerHTML = '<div class="menu-danger-title">⚠️ จัดการห้องและออกจากเกม (ต้องยืนยันอีกครั้ง)</div>';
+
+      if (isHost) {
+        const rematchBtn = document.createElement('button');
+        rematchBtn.className = 'choice-card';
+        rematchBtn.textContent = '🔄 เริ่มเกมใหม่ทันที (Rematch)';
+        rematchBtn.onclick = () =>
+          openConfirmModal(
+            '🔄 ยืนยันเริ่มเกมใหม่?',
+            'กระดาน คะแนน และไพ่ในเกมปัจจุบันจะถูกรีเซ็ตทั้งหมด ต้องการเริ่มใหม่ใช่หรือไม่?',
+            'ยืนยันเริ่มเกมใหม่',
+            async () => {
+              const res = await api(`/api/rooms/${SNAPSHOT.code}/restart`, { mode: 'rematch' });
+              closeModal();
+              applyApiSnapshot(res);
+            }
+          );
+
+        const lobbyBtn = document.createElement('button');
+        lobbyBtn.className = 'choice-card';
+        lobbyBtn.textContent = '🏠 กลับไปยังหน้าห้องรอ (เพื่อเพิ่ม/ลดผู้เล่น)';
+        lobbyBtn.onclick = () =>
+          openConfirmModal(
+            '🏠 ยืนยันกลับหน้าห้องรอ?',
+            'เกมที่กำลังเล่นอยู่จะถูกปิดและกลับไปหน้าล็อบบี้ห้องรอ (แนะนำให้กดเซฟก่อน) ยืนยันหรือไม่?',
+            'ยืนยันกลับหน้าห้องรอ',
+            async () => {
+              const res = await api(`/api/rooms/${SNAPSHOT.code}/restart`, { mode: 'lobby' });
+              closeModal();
+              applyApiSnapshot(res);
+            }
+          );
+
+        dangerZone.append(rematchBtn, lobbyBtn);
+      }
+
+      const exitBtn = document.createElement('button');
+      exitBtn.className = 'choice-card';
+      exitBtn.style.borderColor = '#ef9a9a';
+      exitBtn.style.color = '#b71c1c';
+      exitBtn.innerHTML = '<strong>🚪 ออกจากห้องนี้กลับหน้าแรก</strong>';
+      exitBtn.onclick = () =>
+        openConfirmModal(
+          '🚪 ยืนยันออกจากห้อง?',
+          'หากออกจากหน้านี้ระหว่างเกม ยังสามารถกดกลับเข้าห้องเดิมได้จากหน้าแรกหากเกมยังไม่ปิด ยืนยันออกจากห้องหรือไม่?',
+          'ยืนยันออกจากห้อง',
+          leaveRoom,
+          true
+        );
+
+      dangerZone.appendChild(exitBtn);
+      sec.appendChild(dangerZone);
+      body.appendChild(sec);
+
+      const closeBtn = document.createElement('button');
+      closeBtn.className = 'btn btn-outline';
+      closeBtn.textContent = 'ปิดเมนู';
+      closeBtn.onclick = closeModal;
+      footer.appendChild(closeBtn);
     });
+  };
+
+  $('btn-hud-menu').onclick = () => {
+    SFX.click();
+    openGameMenuModal();
   };
 
   $('btn-pass-season').onclick = () => sendAction({ type: 'pass' });
@@ -2948,6 +3688,9 @@ async function init() {
   $('rules-close').onclick = () => $('rules-backdrop').classList.add('hidden');
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && CONFIG?.realtime === 'poll' && SESSION) pollOnce();
+  });
+  window.addEventListener('online', () => {
+    if (SESSION) verifyAndReconnectRoom();
   });
 
   if (SESSION) {

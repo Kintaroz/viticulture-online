@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { randomBytes, randomInt } from 'node:crypto';
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   BOARD_ACTIONS,
@@ -80,25 +80,102 @@ function readJsonBody(req) {
   });
 }
 
-export function createMemoryStore() {
+function loadLocalEnv() {
+  try {
+    const envPath = path.join(__dirname, '.env');
+    if (!fs.existsSync(envPath)) return;
+    const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eq = trimmed.indexOf('=');
+      if (eq === -1) continue;
+      const k = trimmed.slice(0, eq).trim();
+      let v = trimmed.slice(eq + 1).trim();
+      if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+        v = v.slice(1, -1);
+      }
+      if (k && process.env[k] === undefined) process.env[k] = v;
+    }
+  } catch {
+    // Ignore optional .env read failures
+  }
+}
+
+export function createMemoryStore({ persistPath = null } = {}) {
   const rooms = new Map();
+  const kv = new Map();
+
+  if (persistPath) {
+    try {
+      if (fs.existsSync(persistPath)) {
+        const saved = JSON.parse(fs.readFileSync(persistPath, 'utf8'));
+        for (const [k, v] of Object.entries(saved.rooms || {})) rooms.set(k, v);
+        for (const [k, v] of Object.entries(saved.kv || {})) kv.set(k, v);
+      }
+    } catch {
+      // Ignore corrupt local state file
+    }
+  }
+
+  function persist() {
+    if (!persistPath) return;
+    try {
+      const payload = JSON.stringify({
+        rooms: Object.fromEntries(rooms),
+        kv: Object.fromEntries(kv),
+      });
+      fs.writeFileSync(persistPath, payload, 'utf8');
+    } catch {
+      // Ignore disk write errors
+    }
+  }
+
   return {
-    type: 'memory',
+    type: persistPath ? 'file' : 'memory',
     async get(code) {
       const raw = rooms.get(String(code || '').toUpperCase());
       return raw ? JSON.parse(raw) : null;
     },
     async set(code, data) {
       rooms.set(String(code || '').toUpperCase(), JSON.stringify(data));
+      persist();
     },
     async has(code) {
       return rooms.has(String(code || '').toUpperCase());
+    },
+    async delete(code) {
+      rooms.delete(String(code || '').toUpperCase());
+      persist();
+    },
+    async list() {
+      return [...rooms.values()].map((raw) => JSON.parse(raw));
+    },
+    async getJson(k) {
+      const entry = kv.get(String(k));
+      if (!entry) return null;
+      if (entry.exp && entry.exp <= Date.now()) {
+        kv.delete(String(k));
+        persist();
+        return null;
+      }
+      return JSON.parse(entry.value);
+    },
+    async setJson(k, val, ttlSec = null) {
+      const exp = ttlSec ? Date.now() + Number(ttlSec) * 1000 : null;
+      kv.set(String(k), { value: JSON.stringify(val), exp });
+      persist();
+    },
+    async deleteKey(k) {
+      kv.delete(String(k));
+      persist();
     },
   };
 }
 
 export function createUpstashStore(url, token) {
   const baseUrl = String(url || '').replace(/\/+$/, '');
+  const indexKey = 'viti:rooms:index';
   async function exec(cmd) {
     const res = await fetch(baseUrl, {
       method: 'POST',
@@ -122,11 +199,105 @@ export function createUpstashStore(url, token) {
       return raw ? JSON.parse(raw) : null;
     },
     async set(code, data) {
-      await exec(['SET', key(code), JSON.stringify(data), 'EX', 86400]);
+      const c = String(code || '').toUpperCase();
+      await exec(['SET', key(c), JSON.stringify(data), 'EX', 259200]);
+      await exec(['SADD', indexKey, c]);
     },
     async has(code) {
       return Boolean(await exec(['EXISTS', key(code)]));
     },
+    async delete(code) {
+      const c = String(code || '').toUpperCase();
+      await exec(['DEL', key(c)]);
+      await exec(['SREM', indexKey, c]);
+    },
+    async list() {
+      const codes = await exec(['SMEMBERS', indexKey]);
+      if (!Array.isArray(codes) || codes.length === 0) return [];
+      const keys = codes.map((c) => key(c));
+      const values = await exec(['MGET', ...keys]);
+      const out = [];
+      for (let i = 0; i < codes.length; i++) {
+        if (values?.[i]) out.push(JSON.parse(values[i]));
+      }
+      return out;
+    },
+    async getJson(k) {
+      const raw = await exec(['GET', String(k)]);
+      return raw ? JSON.parse(raw) : null;
+    },
+    async setJson(k, val, ttlSec = null) {
+      const cmd = ['SET', String(k), JSON.stringify(val)];
+      if (ttlSec) cmd.push('EX', Number(ttlSec));
+      await exec(cmd);
+    },
+    async deleteKey(k) {
+      await exec(['DEL', String(k)]);
+    },
+  };
+}
+
+const DEFAULT_LOCAL_SECRET = createHmac('sha256', 'viti-local-secret')
+  .update(path.resolve(__dirname))
+  .digest('hex');
+
+function signAuthToken(user, secret) {
+  const payload = {
+    uid: user.uid,
+    sub: user.sub,
+    email: user.email,
+    name: user.name,
+    picture: user.picture || '',
+    exp: Date.now() + 30 * 86400 * 1000,
+  };
+  const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = createHmac('sha256', secret).update(body).digest('base64url');
+  return `${body}.${sig}`;
+}
+
+function verifyAuthToken(token, secret) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const [body, sig] = token.split('.', 2);
+  if (!body || !sig) return null;
+  const expected = createHmac('sha256', secret).update(body).digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!parsed.uid || !parsed.exp || parsed.exp <= Date.now()) return null;
+    return {
+      uid: parsed.uid,
+      sub: parsed.sub,
+      email: parsed.email,
+      name: parsed.name,
+      picture: parsed.picture || '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function verifyGoogleIdToken(idToken, expectedClientId) {
+  if (!idToken || typeof idToken !== 'string') {
+    throw Object.assign(new Error('ไม่พบข้อมูล Google Credential'), { status: 400 });
+  }
+  const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.sub || data.aud !== expectedClientId) {
+    throw Object.assign(new Error('ยืนยันตัวตนกับ Google ไม่สำเร็จ'), { status: 401 });
+  }
+  if (!(data.email_verified === 'true' || data.email_verified === true)) {
+    throw Object.assign(new Error('บัญชี Google ยังไม่ยืนยันอีเมล'), { status: 401 });
+  }
+  if (Number(data.exp) * 1000 <= Date.now()) {
+    throw Object.assign(new Error('โทเคน Google หมดอายุแล้ว กรุณาลองใหม่'), { status: 401 });
+  }
+  return {
+    sub: String(data.sub),
+    email: String(data.email || ''),
+    name: String(data.name || String(data.email || '').split('@')[0] || 'Player'),
+    picture: String(data.picture || ''),
   };
 }
 
@@ -174,11 +345,31 @@ function runBotsSync(room, maxSteps = 60) {
   }
 }
 
-export function createApiHandler({ botDelayMs = 450, serverless = false, store } = {}) {
+export function createApiHandler({
+  botDelayMs = 450,
+  serverless = false,
+  store,
+  googleClientId = process.env.GOOGLE_CLIENT_ID || '',
+  authSecret = process.env.AUTH_SECRET || process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || DEFAULT_LOCAL_SECRET,
+  verifyGoogleToken = verifyGoogleIdToken,
+} = {}) {
   const roomStore = store || createMemoryStore();
   const liveClients = new Map();
   const liveBotTimers = new Map();
   let closed = false;
+
+  function resolveRequestIdentity(req) {
+    const authHeader = String(req.headers['x-auth-token'] || '').trim();
+    if (authHeader) {
+      const user = verifyAuthToken(authHeader, authSecret);
+      if (user) return { uid: user.uid, isGoogle: true, user };
+    }
+    const guestRaw = String(req.headers['x-guest-id'] || '').trim();
+    if (/^[a-zA-Z0-9_-]{8,64}$/.test(guestRaw)) {
+      return { uid: `guest:${guestRaw}`, isGoogle: false, user: null };
+    }
+    return null;
+  }
 
   function broadcastRoom(room) {
     if (serverless) return;
@@ -230,6 +421,9 @@ export function createApiHandler({ botDelayMs = 450, serverless = false, store }
     if (!room) throw Object.assign(new Error('ไม่พบห้องนี้'), { status: 404 });
     const header = req.headers.authorization || '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : bodyToken;
+    if (token && room.kickedTokens?.includes(token)) {
+      throw Object.assign(new Error('คุณถูกหัวหน้าห้องเตะออกจากห้อง'), { status: 403, kicked: true });
+    }
     const member = room.lobby.find((p) => !p.isBot && p.token === token);
     if (!member) throw Object.assign(new Error('ยืนยันตัวตนไม่สำเร็จ'), { status: 401 });
     return { room, member };
@@ -269,12 +463,215 @@ export function createApiHandler({ botDelayMs = 450, serverless = false, store }
           BOARD_ACTIONS,
           realtime: serverless ? 'poll' : 'sse',
           storage: roomStore.type || 'memory',
+          googleClientId: String(googleClientId || ''),
         });
+        return true;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/auth/google') {
+        if (!googleClientId) {
+          sendJson(res, 501, { error: 'ยังไม่ได้ตั้งค่า GOOGLE_CLIENT_ID บนเซิร์ฟเวอร์' });
+          return true;
+        }
+        const body = await readJsonBody(req);
+        const info = await verifyGoogleToken(body.credential, googleClientId);
+        const user = {
+          uid: `google:${info.sub}`,
+          sub: info.sub,
+          email: info.email,
+          name: info.name,
+          picture: info.picture || '',
+        };
+        await roomStore.setJson(`viti:user:${user.uid}`, user, 90 * 86400);
+        const authToken = signAuthToken(user, authSecret);
+        sendJson(res, 200, { authToken, user });
+        return true;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/auth/me') {
+        const identity = resolveRequestIdentity(req);
+        if (!identity) {
+          sendJson(res, 200, { user: null, uid: null, activeRooms: [], saves: [] });
+          return true;
+        }
+        const allRooms = await roomStore.list();
+        const activeRooms = allRooms
+          .filter((r) => r.lobby?.some((p) => !p.isBot && p.userId && p.userId === identity.uid))
+          .map((r) => {
+            const host = r.lobby.find((p) => p.id === r.hostId) || r.lobby[0];
+            const selfSeat = r.lobby.find((p) => !p.isBot && p.userId === identity.uid);
+            return {
+              code: r.code,
+              hostName: host?.name || 'Host',
+              started: Boolean(r.game),
+              phase: r.game?.phase || 'lobby',
+              year: r.game?.year || 0,
+              playerName: selfSeat?.name || '',
+              playerCount: r.lobby?.length || 0,
+            };
+          });
+        const saves = (await roomStore.getJson(`viti:saves:${identity.uid}`)) || [];
+        sendJson(res, 200, {
+          user: identity.user,
+          uid: identity.uid,
+          activeRooms,
+          saves,
+        });
+        return true;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/saves') {
+        const identity = resolveRequestIdentity(req);
+        if (!identity) throw Object.assign(new Error('ไม่พบข้อมูลตัวตนผู้ใช้งาน'), { status: 401 });
+        const body = await readJsonBody(req);
+        const roomCode = String(body.roomCode || '').trim().toUpperCase();
+        const { room } = await getRoomAndAuth(roomCode, req, body.token);
+        if (!room.game) throw Object.assign(new Error('ต้องเริ่มเกมก่อนจึงจะเซฟได้'), { status: 400 });
+
+        const saveId = makeToken().slice(0, 12);
+        const savedAt = Date.now();
+        const title = String(body.title || `ปีที่ ${room.game.year} — ห้อง ${room.code}`).trim().slice(0, 60);
+        const saveData = {
+          id: saveId,
+          ownerUid: identity.uid,
+          title,
+          savedAt,
+          year: room.game.year,
+          phase: room.game.phase,
+          lobby: room.lobby.map(({ id, name, color, isBot, userId }) => ({
+            id,
+            name,
+            color,
+            isBot: Boolean(isBot),
+            userId: userId || null,
+          })),
+          game: room.game,
+          chat: room.chat || [],
+        };
+        const meta = {
+          id: saveId,
+          title,
+          savedAt,
+          year: room.game.year,
+          phase: room.game.phase,
+          players: room.lobby.map((p) => ({ name: p.name, color: p.color, isBot: Boolean(p.isBot) })),
+        };
+        await roomStore.setJson(`viti:save:${saveId}`, saveData, 30 * 86400);
+        const listKey = `viti:saves:${identity.uid}`;
+        const existing = ((await roomStore.getJson(listKey)) || []).filter((s) => s.id !== saveId);
+        const updated = [meta, ...existing];
+        const removed = updated.slice(10);
+        const kept = updated.slice(0, 10);
+        await roomStore.setJson(listKey, kept, 90 * 86400);
+        for (const old of removed) {
+          await roomStore.deleteKey(`viti:save:${old.id}`);
+        }
+        sendJson(res, 201, { save: meta });
+        return true;
+      }
+
+      const loadSaveMatch = pathname.match(/^\/api\/saves\/([A-Za-z0-9_-]+)\/load$/);
+      if (req.method === 'POST' && loadSaveMatch) {
+        const identity = resolveRequestIdentity(req);
+        if (!identity) throw Object.assign(new Error('ไม่พบข้อมูลตัวตนผู้ใช้งาน'), { status: 401 });
+        const saveId = loadSaveMatch[1];
+        const save = await roomStore.getJson(`viti:save:${saveId}`);
+        if (!save) throw Object.assign(new Error('ไม่พบไฟล์เซฟนี้ (อาจหมดอายุหรือถูกลบแล้ว)'), { status: 404 });
+        if (save.ownerUid !== identity.uid) throw Object.assign(new Error('ไม่มีสิทธิ์โหลดไฟล์เซฟนี้'), { status: 403 });
+
+        const code = await generateRoomCode(roomStore);
+        const rebuiltLobby = save.lobby.map((p) => ({
+          id: p.id,
+          name: p.name,
+          color: p.color,
+          isBot: Boolean(p.isBot),
+          userId: p.userId || null,
+          token: p.isBot ? undefined : makeToken(),
+          claimed: Boolean(p.isBot),
+        }));
+        const loaderSeat =
+          rebuiltLobby.find((p) => !p.isBot && p.userId === identity.uid) ||
+          rebuiltLobby.find((p) => !p.isBot);
+        if (!loaderSeat) throw Object.assign(new Error('ไม่พบที่นั่งผู้เล่นในไฟล์เซฟ'), { status: 400 });
+        loaderSeat.claimed = true;
+        loaderSeat.userId = identity.uid;
+
+        const room = {
+          code,
+          hostId: loaderSeat.id,
+          lobby: rebuiltLobby,
+          game: save.game,
+          chat: save.chat || [],
+          kickedTokens: [],
+          fromSave: true,
+          createdAt: Date.now(),
+          version: 1,
+        };
+        if (serverless) runBotsSync(room);
+        await roomStore.set(code, room);
+        scheduleBots(room);
+        sendJson(res, 201, {
+          code,
+          playerId: loaderSeat.id,
+          token: loaderSeat.token,
+          version: room.version,
+          snapshot: buildSnapshot(room, loaderSeat.id),
+        });
+        return true;
+      }
+
+      const delSaveMatch = pathname.match(/^\/api\/saves\/([A-Za-z0-9_-]+)$/);
+      if (req.method === 'DELETE' && delSaveMatch) {
+        const identity = resolveRequestIdentity(req);
+        if (!identity) throw Object.assign(new Error('ไม่พบข้อมูลตัวตนผู้ใช้งาน'), { status: 401 });
+        const saveId = delSaveMatch[1];
+        const listKey = `viti:saves:${identity.uid}`;
+        const existing = (await roomStore.getJson(listKey)) || [];
+        await roomStore.setJson(
+          listKey,
+          existing.filter((s) => s.id !== saveId),
+          90 * 86400
+        );
+        await roomStore.deleteKey(`viti:save:${saveId}`);
+        sendJson(res, 200, { ok: true });
+        return true;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/rooms') {
+        const all = await roomStore.list();
+        const summaries = all
+          .map((r) => {
+            const host = r.lobby?.find((p) => p.id === r.hostId) || r.lobby?.[0];
+            const openSeats = r.fromSave
+              ? (r.lobby || [])
+                  .filter((p) => !p.isBot && !p.claimed)
+                  .map((p) => ({ id: p.id, name: p.name, color: p.color }))
+              : [];
+            return {
+              code: r.code,
+              hostName: host?.name || 'Host',
+              hostColor: host?.color || 'red',
+              playerCount: r.lobby?.length || 0,
+              maxPlayers: 6,
+              started: Boolean(r.game),
+              fromSave: Boolean(r.fromSave),
+              openSeats,
+              createdAt: r.createdAt || 0,
+            };
+          })
+          .sort((a, b) => {
+            const joinableA = (!a.started && a.playerCount < 6) || a.openSeats.length > 0 ? 0 : 1;
+            const joinableB = (!b.started && b.playerCount < 6) || b.openSeats.length > 0 ? 0 : 1;
+            if (joinableA !== joinableB) return joinableA - joinableB;
+            return b.createdAt - a.createdAt;
+          });
+        sendJson(res, 200, { rooms: summaries });
         return true;
       }
 
       if (req.method === 'POST' && pathname === '/api/rooms') {
         const body = await readJsonBody(req);
+        const identity = resolveRequestIdentity(req);
         const { cleanName, color } = validatePlayerDetails(body.name, body.color, []);
         const code = await generateRoomCode(roomStore);
         const playerId = `p_${makeToken().slice(0, 8)}`;
@@ -282,9 +679,11 @@ export function createApiHandler({ botDelayMs = 450, serverless = false, store }
         const room = {
           code,
           hostId: playerId,
-          lobby: [{ id: playerId, name: cleanName, color, isBot: false, token }],
+          lobby: [{ id: playerId, name: cleanName, color, isBot: false, token, userId: identity?.uid || null, claimed: true }],
           game: null,
           chat: [],
+          kickedTokens: [],
+          createdAt: Date.now(),
           version: 1,
         };
         await roomStore.set(code, room);
@@ -298,7 +697,7 @@ export function createApiHandler({ botDelayMs = 450, serverless = false, store }
         return true;
       }
 
-      const match = pathname.match(/^\/api\/rooms\/([A-Za-z0-9]+)\/(join|bot|start|action|chat|restart|events|state)$/);
+      const match = pathname.match(/^\/api\/rooms\/([A-Za-z0-9]+)\/(join|rejoin|bot|kick|leave|start|action|chat|restart|events|state)$/);
       if (match) {
         const [, rawCode, endpoint] = match;
         const code = rawCode.toUpperCase();
@@ -361,20 +760,51 @@ export function createApiHandler({ botDelayMs = 450, serverless = false, store }
             sendJson(res, 404, { error: 'ไม่พบห้องนี้' });
             return true;
           }
+          const body = await readJsonBody(req);
+          const identity = resolveRequestIdentity(req);
+
           if (room.game) {
-            sendJson(res, 400, { error: 'เกมในห้องนี้เริ่มเล่นไปแล้ว' });
+            if (!room.fromSave) {
+              sendJson(res, 400, { error: 'เกมในห้องนี้เริ่มเล่นไปแล้ว' });
+              return true;
+            }
+            const cleanJoinName = String(body.name || '').trim().toLowerCase();
+            const unclaimed = room.lobby.filter((p) => !p.isBot && !p.claimed);
+            const seat =
+              (body.seatPlayerId ? unclaimed.find((p) => p.id === body.seatPlayerId) : null) ||
+              (identity?.uid ? unclaimed.find((p) => p.userId === identity.uid) : null) ||
+              (cleanJoinName ? unclaimed.find((p) => p.name.toLowerCase() === cleanJoinName) : null) ||
+              (unclaimed.length === 1 ? unclaimed[0] : null);
+            if (!seat) {
+              sendJson(res, 400, { error: 'ไม่พบที่นั่งว่างตรงกับชื่อหรือบัญชีนี้ในเกมที่โหลดมา' });
+              return true;
+            }
+            const token = makeToken();
+            seat.token = token;
+            seat.claimed = true;
+            if (identity?.uid) seat.userId = identity.uid;
+            room.version = (room.version || 0) + 1;
+            await roomStore.set(code, room);
+            broadcastRoom(room);
+            sendJson(res, 200, {
+              code,
+              playerId: seat.id,
+              token,
+              version: room.version,
+              snapshot: buildSnapshot(room, seat.id),
+            });
             return true;
           }
+
           if (room.lobby.length >= 6) {
             sendJson(res, 400, { error: 'ห้องเต็มแล้ว (สูงสุด 6 คน)' });
             return true;
           }
 
-          const body = await readJsonBody(req);
           const { cleanName, color } = validatePlayerDetails(body.name, body.color, room.lobby);
           const playerId = `p_${makeToken().slice(0, 8)}`;
           const token = makeToken();
-          room.lobby.push({ id: playerId, name: cleanName, color, isBot: false, token });
+          room.lobby.push({ id: playerId, name: cleanName, color, isBot: false, token, userId: identity?.uid || null, claimed: true });
           room.version = (room.version || 0) + 1;
           await roomStore.set(code, room);
           broadcastRoom(room);
@@ -384,6 +814,38 @@ export function createApiHandler({ botDelayMs = 450, serverless = false, store }
             token,
             version: room.version,
             snapshot: buildSnapshot(room, playerId),
+          });
+          return true;
+        }
+
+        if (req.method === 'POST' && endpoint === 'rejoin') {
+          const room = await roomStore.get(code);
+          if (!room) {
+            sendJson(res, 404, { error: 'ไม่พบห้องนี้' });
+            return true;
+          }
+          const body = await readJsonBody(req);
+          const identity = resolveRequestIdentity(req);
+          const header = req.headers.authorization || '';
+          const reqToken = header.startsWith('Bearer ') ? header.slice(7) : (body.token || '');
+          if (reqToken && room.kickedTokens?.includes(reqToken)) {
+            throw Object.assign(new Error('คุณถูกหัวหน้าห้องเตะออกจากห้อง'), { status: 403, kicked: true });
+          }
+          const member =
+            (identity?.uid ? room.lobby.find((p) => !p.isBot && p.userId === identity.uid) : null) ||
+            (reqToken ? room.lobby.find((p) => !p.isBot && p.token === reqToken) : null);
+          if (!member) {
+            sendJson(res, 403, { error: 'ไม่พบที่นั่งของคุณในห้องนี้' });
+            return true;
+          }
+          member.claimed = true;
+          await roomStore.set(code, room);
+          sendJson(res, 200, {
+            code: room.code,
+            playerId: member.id,
+            token: member.token,
+            version: room.version,
+            snapshot: buildSnapshot(room, member.id),
           });
           return true;
         }
@@ -458,6 +920,64 @@ export function createApiHandler({ botDelayMs = 450, serverless = false, store }
             return true;
           }
 
+          if (endpoint === 'kick') {
+            if (room.hostId !== member.id) throw Object.assign(new Error('เฉพาะหัวหน้าห้องเท่านั้น'), { status: 403 });
+            if (room.game) throw Object.assign(new Error('ไม่สามารถเตะผู้เล่นหลังเริ่มเกมได้'), { status: 400 });
+            const targetId = String(body.targetId || '');
+            if (!targetId || targetId === room.hostId) throw Object.assign(new Error('ไม่สามารถเตะตัวเองได้'), { status: 400 });
+            const target = room.lobby.find((p) => p.id === targetId);
+            if (!target) throw Object.assign(new Error('ไม่พบผู้เล่นในห้อง'), { status: 404 });
+            room.lobby = room.lobby.filter((p) => p.id !== targetId);
+            if (target.token) {
+              room.kickedTokens = [...(room.kickedTokens || []), target.token].slice(-20);
+            }
+            room.version = (room.version || 0) + 1;
+            await roomStore.set(code, room);
+            if (!serverless) {
+              const clients = liveClients.get(code);
+              if (clients) {
+                for (const c of [...clients]) {
+                  if (c.playerId === target.id && !c.res.writableEnded) {
+                    c.res.write(`event: kicked\ndata: ${JSON.stringify({ message: 'คุณถูกหัวหน้าห้องเตะออกจากห้อง' })}\n\n`);
+                    c.res.end();
+                    clients.delete(c);
+                  }
+                }
+              }
+            }
+            broadcastRoom(room);
+            sendJson(res, 200, { ok: true, version: room.version, snapshot: buildSnapshot(room, member.id) });
+            return true;
+          }
+
+          if (endpoint === 'leave') {
+            if (room.game) throw Object.assign(new Error('เกมเริ่มไปแล้ว'), { status: 400 });
+            room.lobby = room.lobby.filter((p) => p.id !== member.id);
+            const remainingHumans = room.lobby.filter((p) => !p.isBot);
+            if (remainingHumans.length === 0) {
+              clearBotTimer(code);
+              await roomStore.delete(code);
+              const clients = liveClients.get(code);
+              if (clients) {
+                for (const c of clients) {
+                  if (!c.res.writableEnded) c.res.end();
+                }
+                clients.clear();
+                liveClients.delete(code);
+              }
+              sendJson(res, 200, { ok: true });
+              return true;
+            }
+            if (room.hostId === member.id) {
+              room.hostId = remainingHumans[0].id;
+            }
+            room.version = (room.version || 0) + 1;
+            await roomStore.set(code, room);
+            broadcastRoom(room);
+            sendJson(res, 200, { ok: true });
+            return true;
+          }
+
           if (endpoint === 'restart') {
             if (room.hostId !== member.id) throw Object.assign(new Error('เฉพาะหัวหน้าห้องเท่านั้น'), { status: 403 });
             clearBotTimer(code);
@@ -477,7 +997,7 @@ export function createApiHandler({ botDelayMs = 450, serverless = false, store }
       return true;
     } catch (err) {
       const status = err.status || 400;
-      sendJson(res, status, { error: err.message || 'เกิดข้อผิดพลาด' });
+      sendJson(res, status, { error: err.message || 'เกิดข้อผิดพลาด', ...(err.kicked ? { kicked: true } : {}) });
       return true;
     }
   }
@@ -505,8 +1025,8 @@ export function createVercelHandler() {
   return createApiHandler({ serverless: true, store });
 }
 
-export function createAppServer({ botDelayMs = 450, serverless = false, store } = {}) {
-  const apiHandler = createApiHandler({ botDelayMs, serverless, store });
+export function createAppServer({ botDelayMs = 450, serverless = false, store, googleClientId, authSecret, verifyGoogleToken } = {}) {
+  const apiHandler = createApiHandler({ botDelayMs, serverless, store, googleClientId, authSecret, verifyGoogleToken });
 
   function serveStatic(reqPath, res) {
     const rel = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
@@ -541,8 +1061,10 @@ export function createAppServer({ botDelayMs = 450, serverless = false, store } 
 
 const isEntry = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
 if (isEntry) {
+  loadLocalEnv();
   const port = Number(process.env.PORT) || 3000;
-  const server = createAppServer();
+  const localStore = createMemoryStore({ persistPath: path.join(__dirname, '.viticulture-data.json') });
+  const server = createAppServer({ store: localStore });
   server.listen(port, () => {
     console.log(`\n🍷 วิถีแห่งไวน์ (Viticulture Online) พร้อมเล่นแล้ว!`);
     console.log(`   Local:   http://localhost:${port}`);

@@ -339,7 +339,7 @@ function testFullThreeBotSimulation() {
   while (g.phase !== 'gameover') {
     assert(steps++ < 5000, `Bot simulation exceeded step limit at year ${g.year} phase ${g.phase}`);
     let acted = false;
-    if (['setup', 'autumn', 'discard'].includes(g.phase) || g.pendingBonusVisitor || g.pendingCaravan) {
+    if (['setup', 'autumn', 'discard'].includes(g.phase) || g.pendingBonusVisitor || g.pendingCaravan || g.pendingSwindler) {
       for (const p of g.players) {
         const act = computeBotAction(g, p.id);
         if (act) {
@@ -470,6 +470,7 @@ async function testLiveHttpSseAndAssets() {
 
 async function testVercelServerlessPollingAndUpstashStore() {
   const kv = new Map();
+  const sets = new Map();
   const upstashServer = http.createServer((req, res) => {
     if (req.headers.authorization !== 'Bearer test-token') {
       res.writeHead(401, { 'Content-Type': 'application/json' });
@@ -488,6 +489,18 @@ async function testVercelServerlessPollingAndUpstashStore() {
         result = 'OK';
       } else if (op === 'EXISTS') {
         result = kv.has(key) ? 1 : 0;
+      } else if (op === 'DEL') {
+        result = kv.delete(key) ? 1 : 0;
+      } else if (op === 'SADD') {
+        if (!sets.has(key)) sets.set(key, new Set());
+        sets.get(key).add(val);
+        result = 1;
+      } else if (op === 'SREM') {
+        result = sets.get(key)?.delete(val) ? 1 : 0;
+      } else if (op === 'SMEMBERS') {
+        result = sets.has(key) ? [...sets.get(key)] : [];
+      } else if (op === 'MGET') {
+        result = cmd.slice(1).map((k) => (kv.has(k) ? kv.get(k) : null));
       }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ result }));
@@ -557,12 +570,237 @@ async function testVercelServerlessPollingAndUpstashStore() {
     const rematch = await reqJson(baseUrl, 'POST', `/api/rooms/${host.code}/restart`, { mode: 'rematch' }, host.token);
     assert.equal(rematch.snapshot.game.year, 1);
     assert.equal(rematch.snapshot.game.phase, 'setup');
+
+    const listed = await reqJson(baseUrl, 'GET', '/api/rooms');
+    assert.equal(listed.rooms.some((r) => r.code === host.code), true);
   } finally {
     await new Promise((r) => setTimeout(r, 15));
     server.closeAllConnections();
     upstashServer.closeAllConnections();
     await new Promise((r) => server.close(r));
     await new Promise((r) => upstashServer.close(r));
+  }
+}
+
+function testSwindlerInteractiveAndVisitorLogs() {
+  const g = createGame(makeLobby(4));
+  for (const p of g.players) {
+    applyAction(g, p.id, { type: 'choose_papa', choice: 'lira' });
+  }
+  for (let i = 0; i < 4; i++) {
+    const cur = getCurrentPlayer(g);
+    applyAction(g, cur.id, { type: 'choose_wakeup', row: i + 1 });
+  }
+  assert.equal(g.phase, 'summer');
+
+  const p1 = getCurrentPlayer(g);
+  const p2 = getPlayer(g, g.turnOrder[1]);
+  const p3 = getPlayer(g, g.turnOrder[2]);
+  const p4 = getPlayer(g, g.turnOrder[3]);
+
+  const sv31 = SUMMER_VISITORS.find((c) => c.id === 'sv_31');
+  const sv34 = SUMMER_VISITORS.find((c) => c.id === 'sv_34');
+  p1.hand.summerVisitor = [structuredClone(sv31)];
+  p2.hand.summerVisitor = [structuredClone(sv34)];
+  p1.lira = 3;
+  p1.vp = 0;
+  p2.lira = 1; // < 2 lira -> automatic +1 VP for swindler
+  p3.lira = 4; // >= 2 -> will choose 'pay'
+  p4.lira = 6; // >= 2 -> will choose 'refuse'
+
+  applyAction(g, p1.id, {
+    type: 'place_worker',
+    actionId: 'play_summer_visitor',
+    slotIndex: 0,
+    workerType: 'regular',
+    payload: { cardId: 'sv_31' },
+  });
+
+  assert(g.pendingSwindler, 'Swindler should open pendingSwindler choices');
+  assert.deepEqual(g.pendingSwindler.pendingOpponentIds, [p3.id, p4.id]);
+  assert.equal(p1.vp, 1, 'Low-lira opponent grants immediate +1 VP');
+  assert.equal(getCurrentPlayer(g).id, p1.id, 'Turn pauses until opponents respond');
+
+  // Cannot place another worker while pendingSwindler is active
+  assert.throws(() => applyAction(g, p1.id, { type: 'pass' }), /กรุณาทำรายการการ์ดต่อเนื่อง/);
+
+  applyAction(g, p3.id, { type: 'respond_swindler', choice: 'pay' });
+  assert.equal(p3.lira, 2);
+  assert.equal(p1.lira, 5);
+  assert.deepEqual(g.pendingSwindler.pendingOpponentIds, [p4.id]);
+
+  applyAction(g, p4.id, { type: 'respond_swindler', choice: 'refuse' });
+  assert.equal(p4.lira, 6);
+  assert.equal(p1.vp, 2);
+  assert.equal(g.pendingSwindler, null);
+  assert.equal(getCurrentPlayer(g).id, p2.id, 'Turn advances to p2 after all responses');
+
+  // Test detailed visitor log including effect + chosen option
+  p2.lira = 6;
+  const vpBefore = p2.vp;
+  applyAction(g, p2.id, {
+    type: 'place_worker',
+    actionId: 'play_summer_visitor',
+    slotIndex: 1,
+    workerType: 'regular',
+    payload: { cardId: 'sv_34', choice: 'b' },
+  });
+  assert.equal(p2.lira, 0);
+  assert.equal(p2.vp, vpBefore + 2);
+  const lastLog = g.log[0].text;
+  assert(lastLog.includes('เอฟเฟกต์:'), `Expected effect description in log: ${lastLog}`);
+  assert(lastLog.includes('เลือก:'), `Expected selected choice summary in log: ${lastLog}`);
+  assert(lastLog.includes('จ่าย 6 Lira'), `Expected option label in log: ${lastLog}`);
+}
+
+async function testPublicRoomsListAndHostKick() {
+  const server = createAppServer({ botDelayMs: 10 });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    const emptyList = await reqJson(baseUrl, 'GET', '/api/rooms');
+    assert.deepEqual(emptyList.rooms, []);
+
+    const host = await reqJson(baseUrl, 'POST', '/api/rooms', { name: 'Host', color: 'red' });
+    const list1 = await reqJson(baseUrl, 'GET', '/api/rooms');
+    assert.equal(list1.rooms.length, 1);
+    assert.equal(list1.rooms[0].code, host.code);
+    assert.equal(list1.rooms[0].hostName, 'Host');
+
+    const guest = await reqJson(baseUrl, 'POST', `/api/rooms/${host.code}/join`, { name: 'Guest', color: 'gold' });
+    let gotKickedEvent = false;
+    await new Promise((resolve, reject) => {
+      const req = http.get(`${baseUrl}/api/rooms/${host.code}/events?token=${guest.token}`, (res) => {
+        res.on('data', (chunk) => {
+          if (chunk.toString('utf8').includes('event: kicked')) gotKickedEvent = true;
+        });
+        resolve(req);
+      });
+      req.on('error', reject);
+    });
+
+    const kickedRes = await reqJson(baseUrl, 'POST', `/api/rooms/${host.code}/kick`, { targetId: guest.playerId }, host.token);
+    assert.equal(kickedRes.snapshot.lobby.length, 1);
+
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(gotKickedEvent, true, 'SSE client should receive event: kicked');
+
+    const stateCheck = await fetch(`${baseUrl}/api/rooms/${host.code}/state`, {
+      headers: { Authorization: `Bearer ${guest.token}` },
+    });
+    assert.equal(stateCheck.status, 403);
+    const errBody = await stateCheck.json();
+    assert.equal(errBody.kicked, true);
+
+    await reqJson(baseUrl, 'POST', `/api/rooms/${host.code}/leave`, {}, host.token);
+    const listAfterLeave = await reqJson(baseUrl, 'GET', '/api/rooms');
+    assert.deepEqual(listAfterLeave.rooms, []);
+  } finally {
+    await new Promise((r) => setTimeout(r, 20));
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
+}
+
+async function reqWithHeaders(baseUrl, method, path, body, headers = {}) {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: {
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...headers,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json();
+  assert.equal(res.status < 400, true, `HTTP ${res.status} on ${path}: ${JSON.stringify(data)}`);
+  return data;
+}
+
+async function testGoogleAuthRejoinAndSaveResume() {
+  const server = createAppServer({
+    botDelayMs: 10,
+    serverless: true,
+    googleClientId: 'mock-google-client-id',
+    authSecret: 'test-hmac-secret',
+    verifyGoogleToken: async (cred, cid) => {
+      assert.equal(cid, 'mock-google-client-id');
+      if (cred !== 'valid-google-jwt') throw Object.assign(new Error('Invalid token'), { status: 401 });
+      return { sub: 'g123', email: 'kong@example.com', name: 'KongGoogle', picture: 'https://example.com/a.png' };
+    },
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    const cfg = await reqWithHeaders(baseUrl, 'GET', '/api/config');
+    assert.equal(cfg.googleClientId, 'mock-google-client-id');
+
+    const auth = await reqWithHeaders(baseUrl, 'POST', '/api/auth/google', { credential: 'valid-google-jwt' });
+    assert.equal(auth.user.name, 'KongGoogle');
+    assert.equal(auth.user.email, 'kong@example.com');
+    assert(auth.authToken);
+
+    const authHeaders = { 'X-Auth-Token': auth.authToken };
+    const host = await reqWithHeaders(baseUrl, 'POST', '/api/rooms', { name: 'KongGoogle', color: 'red' }, authHeaders);
+    await reqWithHeaders(baseUrl, 'POST', `/api/rooms/${host.code}/bot`, {}, { ...authHeaders, Authorization: `Bearer ${host.token}` });
+    await reqWithHeaders(baseUrl, 'POST', `/api/rooms/${host.code}/bot`, {}, { ...authHeaders, Authorization: `Bearer ${host.token}` });
+    await reqWithHeaders(baseUrl, 'POST', `/api/rooms/${host.code}/start`, {}, { ...authHeaders, Authorization: `Bearer ${host.token}` });
+    await reqWithHeaders(
+      baseUrl,
+      'POST',
+      `/api/rooms/${host.code}/action`,
+      { action: { type: 'choose_papa', choice: 'lira' } },
+      { ...authHeaders, Authorization: `Bearer ${host.token}` }
+    );
+
+    // Simulate closing tab / losing room token, then querying /api/auth/me with only Google authToken
+    const me = await reqWithHeaders(baseUrl, 'GET', '/api/auth/me', null, authHeaders);
+    assert.equal(me.user.email, 'kong@example.com');
+    assert.equal(me.activeRooms.length, 1);
+    assert.equal(me.activeRooms[0].code, host.code);
+
+    const rejoined = await reqWithHeaders(baseUrl, 'POST', `/api/rooms/${host.code}/rejoin`, {}, authHeaders);
+    assert.equal(rejoined.token, host.token);
+    assert.equal(rejoined.snapshot.game.phase, 'spring');
+
+    const wakeRow = [1, 2, 3, 4, 5, 6, 7].find((r) => rejoined.snapshot.game.wakeUp[r] === null);
+    const springActed = await reqWithHeaders(
+      baseUrl,
+      'POST',
+      `/api/rooms/${host.code}/action`,
+      { action: { type: 'choose_wakeup', row: wakeRow } },
+      { ...authHeaders, Authorization: `Bearer ${host.token}` }
+    );
+    assert.equal(springActed.snapshot.game.phase, 'summer');
+
+    // Save current game
+    const saved = await reqWithHeaders(
+      baseUrl,
+      'POST',
+      '/api/saves',
+      { roomCode: host.code, title: 'เกมของก้อง ปี 1' },
+      { ...authHeaders, Authorization: `Bearer ${host.token}` }
+    );
+    assert.equal(saved.save.title, 'เกมของก้อง ปี 1');
+
+    const meWithSave = await reqWithHeaders(baseUrl, 'GET', '/api/auth/me', null, authHeaders);
+    assert.equal(meWithSave.saves.length, 1);
+
+    // Load saved game into a brand new room
+    const loaded = await reqWithHeaders(baseUrl, 'POST', `/api/saves/${saved.save.id}/load`, {}, authHeaders);
+    assert.notEqual(loaded.code, host.code);
+    assert.equal(loaded.snapshot.game.phase, 'summer');
+    assert.equal(loaded.snapshot.game.year, 1);
+
+    // Delete save
+    await reqWithHeaders(baseUrl, 'DELETE', `/api/saves/${saved.save.id}`, null, authHeaders);
+    const meAfterDel = await reqWithHeaders(baseUrl, 'GET', '/api/auth/me', null, authHeaders);
+    assert.equal(meAfterDel.saves.length, 0);
+  } finally {
+    await new Promise((r) => setTimeout(r, 15));
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
   }
 }
 
@@ -585,6 +823,12 @@ async function run() {
   console.log('✓ testLiveHttpSseAndAssets');
   await testVercelServerlessPollingAndUpstashStore();
   console.log('✓ testVercelServerlessPollingAndUpstashStore');
+  testSwindlerInteractiveAndVisitorLogs();
+  console.log('✓ testSwindlerInteractiveAndVisitorLogs');
+  await testPublicRoomsListAndHostKick();
+  console.log('✓ testPublicRoomsListAndHostKick');
+  await testGoogleAuthRejoinAndSaveResume();
+  console.log('✓ testGoogleAuthRejoinAndSaveResume');
   console.log('All Viticulture tests passed!');
 }
 

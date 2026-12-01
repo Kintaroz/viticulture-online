@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="referrer" content="no-referrer-when-downgrade" />
   <title>วิถีแห่งไวน์ — Viticulture Essential Edition</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -30,6 +31,18 @@
       <h1>🍷 วิถีแห่งไวน์</h1>
       <p>สืบทอดไร่องุ่นในแคว้นทัสคานี ปลูกองุ่น บ่มไวน์ ส่งออเดอร์ และพิชิต 20 คะแนนไปกับเพื่อน</p>
     </header>
+
+    <section id="account-bar" class="card-panel account-bar">
+      <div id="account-profile" class="account-profile">
+        <span class="badge-passed">👤 โหมดผู้เยี่ยมชม (จำเซสชันอัตโนมัติในเบราว์เซอร์)</span>
+      </div>
+      <div class="account-actions">
+        <div id="google-signin-slot" class="google-signin-slot"></div>
+        <button id="btn-google-logout" class="btn btn-sm btn-ghost hidden" type="button">ออกจากระบบ</button>
+      </div>
+    </section>
+
+    <section id="resume-banner" class="resume-banner hidden"></section>
 
     <main id="entry-card" class="lobby-grid">
       <div class="card-panel">
@@ -87,6 +100,27 @@
       </div>
       <div id="guest-wait-msg" class="guest-wait-msg hidden">รอหัวหน้าห้องกดเริ่มเกม...</div>
     </main>
+
+    <section id="public-rooms-panel" class="card-panel public-rooms-panel">
+      <div class="public-rooms-header">
+        <div>
+          <h3>🏡 ห้องที่กำลังเปิดรอผู้เล่น</h3>
+          <div class="muted-label">กดเข้าร่วมห้องที่เปิดอยู่ได้ทันทีโดยไม่ต้องพิมพ์รหัสห้อง</div>
+        </div>
+        <button id="btn-refresh-rooms" class="btn btn-sm btn-outline" type="button">🔄 รีเฟรช</button>
+      </div>
+      <div id="public-rooms-list" class="public-rooms-list"></div>
+    </section>
+
+    <section id="saved-games-panel" class="card-panel saved-games-panel hidden">
+      <div class="public-rooms-header">
+        <div>
+          <h3>💾 เกมที่เซฟไว้ (เล่นต่อได้ทันที)</h3>
+          <div class="muted-label">โหลดเกมเดิมกลับมาสร้างห้องใหม่และส่งลิงก์ให้เพื่อนเข้าที่นั่งเดิมได้</div>
+        </div>
+      </div>
+      <div id="saved-games-list" class="saved-games-list"></div>
+    </section>
   </section>
 
   <!-- ALL-IN-ONE SINGLE-SCREEN GAME VIEW -->
@@ -113,8 +147,7 @@
           <button id="btn-hud-sound" class="btn btn-sm btn-outline" title="เปิด/ปิดเสียงเอฟเฟกต์">🔊 เสียง</button>
           <button id="btn-hud-copy" class="btn btn-sm btn-outline">ห้อง: <span id="hud-code">----</span></button>
           <button id="btn-hud-rules" class="btn btn-sm btn-outline">กติกา</button>
-          <button id="btn-hud-restart" class="btn btn-sm btn-ghost hidden">รีสตาร์ท</button>
-          <button id="btn-hud-exit" class="btn btn-sm btn-ghost">ออก</button>
+          <button id="btn-hud-menu" class="btn btn-sm btn-outline" type="button" title="เมนูเกม / เซฟ / รีสตาร์ท / ออก">☰ เมนู</button>
         </div>
       </div>
       <div id="scoreboard-strip" class="scoreboard-strip"></div>

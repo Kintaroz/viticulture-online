@@ -2,6 +2,7 @@ node_modules/
 .env
 .env.*
 .vercel/
+.viticulture-data.json
 .DS_Store
 Thumbs.db
 ข้อมูลเกม/

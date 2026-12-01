@@ -312,6 +312,88 @@ input[type="text"] {
 .host-controls { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; }
 .guest-wait-msg { text-align: center; color: var(--ink-muted); padding-top: 10px; }
 
+.public-rooms-panel { margin-top: 18px; }
+.public-rooms-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+.public-rooms-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 10px; }
+.public-room-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-parchment);
+  border: 1.5px solid var(--border);
+}
+.public-room-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.public-room-title { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.9rem; }
+.public-room-sub { font-size: 0.76rem; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; }
+.btn-kick { background: #fbe9e7; color: #b71c1c; border: 1px solid #ef9a9a; font-weight: 600; }
+.btn-kick:hover { background: #ffcdd2; }
+.btn-danger { background: #b71c1c; color: #fff; font-weight: 600; }
+
+.account-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+}
+.account-profile, .account-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.account-user { display: flex; align-items: center; gap: 10px; }
+.account-avatar { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--gold); object-fit: cover; }
+.google-signin-slot { display: flex; align-items: center; min-height: 32px; }
+
+.resume-banner {
+  background: linear-gradient(135deg, #d8f5e2 0%, #eef9f1 100%);
+  border: 2px solid #2d8a5b;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.resume-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+
+.saved-games-panel { margin-top: 18px; }
+.saved-games-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)); gap: 10px; }
+.saved-game-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg-parchment);
+  border: 1.5px solid var(--border);
+}
+.saved-game-actions { display: flex; justify-content: flex-end; gap: 6px; }
+
+.menu-section { display: flex; flex-direction: column; gap: 8px; }
+.menu-danger-zone {
+  margin-top: 6px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #fff5f5;
+  border: 1.5px solid #f5c2c7;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.menu-danger-title { font-size: 0.78rem; font-weight: 700; color: #9e2a2b; }
+
 /* ALL-IN-ONE SINGLE-SCREEN TABLETOP SHELL */
 .game-shell {
   height: 100vh;
@@ -941,6 +1023,40 @@ input[type="text"] {
 .physical-card.type-summerVisitor { border-color: #d4a017; }
 .physical-card.type-winterVisitor { border-color: #2b59c3; }
 .physical-card.type-order { border-color: #7b2cbf; }
+.physical-card.is-new { box-shadow: 0 0 0 2px #ff5722, 0 8px 18px rgba(255, 87, 34, 0.38); }
+.card-new-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 4;
+  background: linear-gradient(135deg, #ff5722, #d81b60);
+  color: #fff;
+  font-size: 0.52rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid #fff;
+  letter-spacing: 0.4px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+}
+.tab-new-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff5252;
+  display: inline-block;
+  margin-left: 2px;
+  box-shadow: 0 0 0 1px #fff;
+}
+.hand-new-pill {
+  background: #ff5252;
+  color: #fff;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  padding: 0 5px;
+  margin-left: 3px;
+}
 
 .pcard-head { padding: 3px 5px; font-size: 0.62rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .type-vine .pcard-head { background: #386641; }

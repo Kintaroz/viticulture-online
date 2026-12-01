@@ -170,6 +170,7 @@ export function createGame(lobbyPlayers) {
     standings: null,
     pendingBonusVisitor: null,
     pendingCaravan: null,
+    pendingSwindler: null,
     drawSeq: 0,
     recentDraws: [],
   };
@@ -422,6 +423,7 @@ function finalizeYear(state) {
 export function endOfYear(state) {
   state.pendingBonusVisitor = null;
   state.pendingCaravan = null;
+  state.pendingSwindler = null;
   for (const p of state.players) {
     agePlayerGrapes(p, 1);
     agePlayerWines(p, 1);
@@ -685,6 +687,96 @@ function applyWakeUpBonus(state, player, row, visitorType = 'summer') {
     drawCards(state, player, deckKey, 1);
   }
   return entry;
+}
+
+function formatWineLabelTh(color) {
+  return { red: 'ไวน์แดง', white: 'ไวน์ขาว', blush: 'ไวน์โรเซ่', sparkling: 'สปาร์กลิง' }[color] || color;
+}
+
+function formatVisitorChoiceSummary(player, card, payload = {}) {
+  const parts = [];
+  if (payload.choice) {
+    if (payload.choice === 'ab') parts.push('ทำทั้ง 2 อย่าง (-1 VP)');
+    else {
+      const ch = card.choices?.find((c) => c.key === payload.choice);
+      parts.push(ch ? ch.label : `ตัวเลือก ${payload.choice}`);
+    }
+  }
+  if (payload.mode) {
+    if (card.id === 'sv_08') {
+      parts.push(payload.mode === 'buy' ? 'จ่าย 2 ลีรา รับองุ่น' : 'ทิ้งองุ่นรับ +2 ลีรา/+1 VP');
+    } else if (card.id === 'sv_11' && payload.mode === 'draw') {
+      parts.push('จ่าย 4 ลีรา จั่วผู้มาเยือนหนาว 3 ใบ');
+    } else {
+      const modeMap = { build: 'สร้างสิ่งก่อสร้าง', plant: 'ปลูกองุ่น', both: 'ทำทั้ง 2 อย่าง', switch: 'ย้ายคนงาน', harvest: 'เก็บเกี่ยว' };
+      if (modeMap[payload.mode]) parts.push(modeMap[payload.mode]);
+    }
+  }
+  if (Array.isArray(payload.picks) && payload.picks.length > 0) {
+    const pickMap = { build: 'สร้างสิ่งก่อสร้าง', plant: 'ปลูกองุ่น', vp: '+1 VP', harvest: 'เก็บเกี่ยว', make_wine: 'ทำไวน์', fill_order: 'ส่งออเดอร์' };
+    parts.push(payload.picks.map((k) => pickMap[k] || k).join(' + '));
+  }
+  if (payload.structureId) {
+    parts.push(`สร้าง${STRUCTURES[payload.structureId]?.name || payload.structureId}`);
+  }
+  if (Array.isArray(payload.structureIds) && payload.structureIds.length > 0) {
+    parts.push(`สร้าง${payload.structureIds.map((s) => STRUCTURES[s]?.name || s).join(', ')}`);
+  }
+  if (Array.isArray(payload.placements) && payload.placements.length > 0) {
+    parts.push(`ปลูกองุ่น ${payload.placements.length} ใบ (แปลง ${payload.placements.map((pl) => player.fields[pl.fieldId]?.maxVal ?? pl.fieldId).join(', ')})`);
+  }
+  if (Array.isArray(payload.fieldIds) && payload.fieldIds.length > 0) {
+    parts.push(`เก็บเกี่ยวแปลง ${payload.fieldIds.map((id) => player.fields[id]?.maxVal ?? id).join(', ')}`);
+  } else if (payload.fieldId !== undefined) {
+    parts.push(`แปลง ${player.fields[payload.fieldId]?.maxVal ?? payload.fieldId}`);
+  }
+  if (Array.isArray(payload.recipes) && payload.recipes.length > 0) {
+    parts.push(`ทำไวน์ ${payload.recipes.length} ขวด`);
+  }
+  if (payload.order || (payload.cardId && Array.isArray(payload.bottles))) {
+    parts.push('ส่งออเดอร์ไวน์');
+  }
+  const w = payload.wine || payload.ageWine;
+  if (w && w.color) {
+    parts.push(`${formatWineLabelTh(w.color)} ค่า ${w.value}`);
+  }
+  if (payload.grape && payload.grape.color) {
+    parts.push(`${payload.grape.color === 'red' ? 'องุ่นแดง' : 'องุ่นขาว'} ค่า ${payload.grape.value}`);
+  }
+  if (Array.isArray(payload.grapes) && payload.grapes.length > 0) {
+    parts.push(`องุ่น ${payload.grapes.length} ลูก`);
+  }
+  if (Array.isArray(payload.cardIds) && payload.cardIds.length > 0) {
+    parts.push(`ทิ้งการ์ด ${payload.cardIds.length} ใบ`);
+  }
+  if (Array.isArray(payload.discardCardIds) && payload.discardCardIds.length > 0) {
+    parts.push(`ทิ้งการ์ด ${payload.discardCardIds.length} ใบ`);
+  }
+  if (Array.isArray(payload.targets) && payload.targets.length > 0) {
+    parts.push(`เลือกเป้าหมาย ${payload.targets.length} คน`);
+  }
+  if (card.id === 'sv_37' && payload.count !== undefined) {
+    parts.push(`จ่ายให้ผู้เล่นอื่น ${payload.count} คน`);
+  }
+  if (payload.drawDeck) {
+    parts.push(`จั่ว${payload.drawDeck === 'summerVisitor' ? 'ผู้มาเยือนร้อน' : 'ต้นองุ่น'}`);
+  }
+  if (payload.visitorType) {
+    parts.push(`เลือกผู้มาเยือน${payload.visitorType === 'winter' ? 'หนาว' : 'ร้อน'}`);
+  }
+  if (parts.length === 0) {
+    if (card.id === 'sv_32') parts.push('รับ 4 ลีรา');
+    else if (card.id === 'sv_38') parts.push('จั่วผู้มาเยือนหนาว 2 ใบ');
+    else if (card.id === 'wv_35') parts.push('ฝึกคนงาน (2 ลีรา)');
+  }
+  return parts.join(', ');
+}
+
+function formatVisitorLogMessage(player, card, payload, bonusMode = '') {
+  const rolePrefix = bonusMode === 'bonus' ? 'การ์ดโบนัส ' : '';
+  const slotSuffix = bonusMode === 'slot' ? ' (ช่องโบนัส)' : '';
+  const chosen = formatVisitorChoiceSummary(player, card, payload);
+  return `${player.name} เล่น${rolePrefix}${card.name}${slotSuffix} — เอฟเฟกต์: ${card.desc}${chosen ? ` | เลือก: ${chosen}` : ''}`;
 }
 
 function resolveVisitorCard(state, player, deckKey, payload, { bonusPending = false } = {}) {
@@ -1038,13 +1130,21 @@ function resolveVisitorCard(state, player, deckKey, payload, { bonusPending = fa
       break;
     }
     case 'sv_31': {
+      const eligibleIds = [];
       for (const op of opponents) {
-        if (op.lira >= 2) {
-          op.lira -= 2;
-          player.lira += 2;
-        } else {
+        if (op.lira < 2) {
           player.vp += 1;
+          addLog(state, `${op.name} มีเงินไม่ถึง 2 ลีรา → ${player.name} รับ +1 VP (นักต้มตุ๋น)`);
+        } else {
+          eligibleIds.push(op.id);
         }
+      }
+      if (eligibleIds.length > 0) {
+        state.pendingSwindler = {
+          swindlerId: player.id,
+          pendingOpponentIds: eligibleIds,
+          grantBonusVisitorAfter: Boolean(bonusPending),
+        };
       }
       break;
     }
@@ -1545,7 +1645,7 @@ function resolveVisitorCard(state, player, deckKey, payload, { bonusPending = fa
 
 export function canPlaceWorker(state, player, actionId, slotIndex, workerType) {
   if (state.phase !== 'summer' && state.phase !== 'winter') return { ok: false, error: 'ไม่ใช่ฤดูวางคนงาน' };
-  if (state.pendingBonusVisitor || state.pendingCaravan) {
+  if (state.pendingBonusVisitor || state.pendingCaravan || state.pendingSwindler) {
     return { ok: false, error: 'กรุณาทำรายการการ์ดต่อเนื่องให้เสร็จก่อน' };
   }
   if (player.passed) return { ok: false, error: 'คุณผ่านฤดูนี้ไปแล้ว' };
@@ -1630,9 +1730,9 @@ function executeWorkerAction(state, player, actionId, hasBonus, payload) {
     }
     case 'play_summer_visitor': {
       if (!payload?.cardId) throw new Error('กรุณาเลือกการ์ดผู้มาเยือนฤดูร้อน');
-      const card = resolveVisitorCard(state, player, 'summerVisitor', payload);
-      addLog(state, `${player.name} เล่น ${card.name}${hasBonus ? ' (ช่องโบนัส)' : ''}`);
-      if (hasBonus && !player.passed && player.hand.summerVisitor.length > 0) {
+      const card = resolveVisitorCard(state, player, 'summerVisitor', payload, { bonusPending: hasBonus });
+      addLog(state, formatVisitorLogMessage(player, card, payload, hasBonus ? 'slot' : ''));
+      if (hasBonus && !state.pendingSwindler && !player.passed && player.hand.summerVisitor.length > 0) {
         state.pendingBonusVisitor = { playerId: player.id, season: 'summer' };
       }
       break;
@@ -1704,7 +1804,7 @@ function executeWorkerAction(state, player, actionId, hasBonus, payload) {
     case 'play_winter_visitor': {
       if (!payload?.cardId) throw new Error('กรุณาเลือกการ์ดผู้มาเยือนฤดูหนาว');
       const card = resolveVisitorCard(state, player, 'winterVisitor', payload, { bonusPending: hasBonus });
-      addLog(state, `${player.name} เล่น ${card.name}${hasBonus ? ' (ช่องโบนัส)' : ''}`);
+      addLog(state, formatVisitorLogMessage(player, card, payload, hasBonus ? 'slot' : ''));
       if (hasBonus && !state.pendingCaravan && !player.passed && player.hand.winterVisitor.length > 0) {
         state.pendingBonusVisitor = { playerId: player.id, season: 'winter' };
       }
@@ -1767,6 +1867,35 @@ export function applyAction(state, playerId, action) {
     return state;
   }
 
+  if (action.type === 'respond_swindler') {
+    if (!state.pendingSwindler || !state.pendingSwindler.pendingOpponentIds.includes(playerId)) {
+      throw new Error('ไม่มีรายการนักต้มตุ๋นที่ต้องตอบรับ');
+    }
+    const swindler = getPlayer(state, state.pendingSwindler.swindlerId);
+    if (action.choice === 'pay') {
+      if (player.lira < 2) throw new Error('เงินไม่พอจ่าย 2 ลีรา');
+      player.lira -= 2;
+      swindler.lira += 2;
+      addLog(state, `${player.name} เลือกจ่าย 2 ลีรา ให้ ${swindler.name} (นักต้มตุ๋น)`);
+    } else if (action.choice === 'refuse') {
+      swindler.vp += 1;
+      addLog(state, `${player.name} เลือกไม่จ่ายเงิน → ${swindler.name} รับ +1 VP (นักต้มตุ๋น)`);
+    } else {
+      throw new Error('กรุณาเลือกจ่าย 2 ลีรา หรือไม่จ่าย');
+    }
+    state.pendingSwindler.pendingOpponentIds = state.pendingSwindler.pendingOpponentIds.filter((id) => id !== playerId);
+    if (state.pendingSwindler.pendingOpponentIds.length === 0) {
+      const grantBonusAfter = state.pendingSwindler.grantBonusVisitorAfter;
+      state.pendingSwindler = null;
+      if (grantBonusAfter && !swindler.passed && swindler.hand.summerVisitor.length > 0) {
+        state.pendingBonusVisitor = { playerId: swindler.id, season: 'summer' };
+        return state;
+      }
+      finishTurnOrSeason(state);
+    }
+    return state;
+  }
+
   if (action.type === 'play_bonus_visitor') {
     if (!state.pendingBonusVisitor || state.pendingBonusVisitor.playerId !== playerId) {
       throw new Error('ไม่ได้อยู่ในช่วงเล่นการ์ดผู้มาเยือนโบนัส');
@@ -1774,8 +1903,8 @@ export function applyAction(state, playerId, action) {
     const deckKey = state.pendingBonusVisitor.season === 'summer' ? 'summerVisitor' : 'winterVisitor';
     const card = resolveVisitorCard(state, player, deckKey, action.payload || {}, { bonusPending: false });
     state.pendingBonusVisitor = null;
-    addLog(state, `${player.name} เล่นการ์ดโบนัส ${card.name}`);
-    if (!state.pendingCaravan) finishTurnOrSeason(state);
+    addLog(state, formatVisitorLogMessage(player, card, action.payload || {}, 'bonus'));
+    if (!state.pendingCaravan && !state.pendingSwindler) finishTurnOrSeason(state);
     return state;
   }
 
@@ -1839,7 +1968,7 @@ export function applyAction(state, playerId, action) {
       else state.boardSlots[actionId].slots[slotIndex] = token;
     }
 
-    if (state.pendingBonusVisitor || state.pendingCaravan) return state;
+    if (state.pendingBonusVisitor || state.pendingCaravan || state.pendingSwindler) return state;
     finishTurnOrSeason(state);
     return state;
   }
@@ -1848,7 +1977,7 @@ export function applyAction(state, playerId, action) {
     if (state.phase !== 'summer' && state.phase !== 'winter') {
       throw new Error('ไม่สามารถผ่านในขั้นตอนนี้ได้');
     }
-    if (state.pendingBonusVisitor || state.pendingCaravan) {
+    if (state.pendingBonusVisitor || state.pendingCaravan || state.pendingSwindler) {
       throw new Error('กรุณาทำรายการการ์ดต่อเนื่องให้เสร็จก่อน');
     }
     assertCurrentTurn(state, playerId);
@@ -1906,6 +2035,7 @@ export function sanitizeStateForPlayer(state, viewerPlayerId) {
     boardSlots: state.boardSlots,
     pendingBonusVisitor: state.pendingBonusVisitor,
     pendingCaravan: state.pendingCaravan,
+    pendingSwindler: state.pendingSwindler,
     drawSeq: state.drawSeq || 0,
     recentDraws: state.recentDraws || [],
     deckCounts: {
@@ -2070,6 +2200,12 @@ function pickSlot(state, player, actionId) {
 
 export function computeBotAction(state, playerId) {
   const player = getPlayer(state, playerId);
+
+  if (state.pendingSwindler && state.pendingSwindler.pendingOpponentIds.includes(playerId)) {
+    const swindler = getPlayer(state, state.pendingSwindler.swindlerId);
+    const shouldPay = player.lira >= 4 || (swindler.vp >= 16 && player.lira >= 2);
+    return { type: 'respond_swindler', choice: shouldPay ? 'pay' : 'refuse' };
+  }
 
   if (state.pendingCaravan && state.pendingCaravan.playerId === playerId) {
     const keepIds = state.pendingCaravan.items.slice(0, 2).map((it) => it.card.id);
