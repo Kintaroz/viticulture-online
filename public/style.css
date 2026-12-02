@@ -1318,3 +1318,396 @@ input[type="text"] {
   }
   .physical-card + .physical-card { margin-left: -12px; }
 }
+
+/* MAMA & PAPA INTRO SHOWCASE + FAMILY DYNASTY TREE CHRONICLE */
+.intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1600;
+  background: radial-gradient(circle at center, rgba(45, 22, 14, 0.92), rgba(16, 8, 5, 0.97));
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+.intro-stage {
+  width: 100%;
+  max-width: 940px;
+  margin: auto;
+  background: linear-gradient(165deg, #fbf3e1 0%, #f0dfc0 100%);
+  border: 3px solid #d4a017;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), inset 0 0 0 2px rgba(124, 86, 22, 0.35);
+  border-radius: 18px;
+  padding: 18px 22px;
+  color: #2f1b10;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: introTreeFadeUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.intro-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.intro-step-pill {
+  background: #4b1d1d;
+  color: #fbe6b2;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid #d4a017;
+}
+.intro-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.intro-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(91, 24, 32, 0.25);
+  border: 1px solid rgba(91, 24, 32, 0.45);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.intro-dot.active {
+  background: #9e2a2b;
+  transform: scale(1.25);
+}
+.intro-dot.done {
+  background: #d4a017;
+}
+.intro-player-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: rgba(255, 252, 245, 0.85);
+  border: 1.5px solid #c9972c;
+  border-radius: 12px;
+}
+.intro-player-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.intro-order-badge {
+  background: #370d12;
+  color: #f7d98e;
+  border: 1.5px solid #d4a017;
+  padding: 3px 10px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.84rem;
+}
+.intro-player-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.intro-house-badge {
+  background: #efe2c4;
+  color: #5b2e13;
+  border: 1px solid #cfa35a;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.intro-cards-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+  background: radial-gradient(circle, #5b1820 0%, #370d12 100%);
+  padding: 18px;
+  border-radius: 14px;
+  border: 2px solid #d4a017;
+  color: #fff6e5;
+  overflow: hidden;
+}
+.intro-portrait-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 10px;
+  background: rgba(255, 246, 229, 0.06);
+  border-radius: 12px;
+  border: 1px solid rgba(212, 160, 23, 0.35);
+}
+.intro-portrait-slot.fly-left {
+  animation: cardFlyInLeft 0.68s cubic-bezier(0.22, 1.18, 0.36, 1) both;
+}
+.intro-portrait-slot.fly-right {
+  animation: cardFlyInRight 0.68s cubic-bezier(0.22, 1.18, 0.36, 1) 0.22s both;
+}
+.intro-crest-mid {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #f7d98e 0%, #c98f22 100%);
+  color: #370d12;
+  font-weight: 800;
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff5d6;
+  box-shadow: 0 0 18px rgba(247, 217, 142, 0.65);
+  animation: crestPop 0.45s cubic-bezier(0.22, 1.3, 0.36, 1) 0.45s both;
+}
+.intro-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(91, 24, 32, 0.16);
+  overflow: hidden;
+}
+.intro-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #9e2a2b, #d4a017);
+  width: 0;
+  animation: introProgressFill 3.2s linear forwards;
+}
+.intro-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.intro-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+/* FAMILY TREE MAP */
+.dynasty-tree {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 12px;
+  background: radial-gradient(circle at top, #fff9ec 0%, #f1e1c0 100%);
+  border: 2px solid #cfa35a;
+  border-radius: 14px;
+}
+.tree-root-card {
+  position: relative;
+  text-align: center;
+  max-width: 680px;
+  background: linear-gradient(135deg, #4b181e, #2f0b10);
+  color: #fff6e5;
+  padding: 12px 18px;
+  border-radius: 12px;
+  border: 2px solid #d4a017;
+  box-shadow: 0 10px 24px rgba(55, 13, 18, 0.32);
+}
+.tree-root-card::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 2px;
+  height: 18px;
+  background: #b5842e;
+  transform: translateX(-50%);
+}
+.tree-root-title { font-size: 0.78rem; color: #f7d98e; font-weight: 700; letter-spacing: 0.5px; }
+.tree-root-name { font-size: 1.08rem; font-weight: 700; margin: 2px 0 4px; }
+.tree-root-premise { font-size: 0.8rem; color: #f4e2c2; line-height: 1.45; }
+
+.tree-tier {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  padding-top: 14px;
+}
+.tree-tier::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 14%;
+  right: 14%;
+  height: 2px;
+  background: #b5842e;
+}
+.tree-tier.tier-two::before {
+  background: repeating-linear-gradient(90deg, #b5842e 0 6px, transparent 6px 10px);
+}
+.tree-node-card {
+  position: relative;
+  flex: 1 1 180px;
+  max-width: 255px;
+  background: #fffcf5;
+  border: 1.5px solid #c9972c;
+  border-radius: 11px;
+  padding: 10px 11px;
+  box-shadow: 0 4px 12px rgba(55, 25, 12, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.tree-node-card::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 2px;
+  height: 14px;
+  background: #b5842e;
+  transform: translateX(-50%);
+}
+.tree-node-card.is-self {
+  border-width: 2.5px;
+  border-color: #9e2a2b;
+  box-shadow: 0 0 0 3px rgba(158, 42, 43, 0.16), 0 6px 16px rgba(55, 25, 12, 0.16);
+}
+.tree-node-color {
+  height: 5px;
+  border-radius: 999px;
+  margin-bottom: 2px;
+}
+.tree-node-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tree-node-order {
+  background: #4b1d1d;
+  color: #fbe6b2;
+  border-radius: 6px;
+  padding: 1px 7px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.tree-node-house {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #7c4d19;
+}
+.tree-node-name {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #2c180f;
+}
+.tree-node-parents {
+  font-size: 0.72rem;
+  color: #5b3b28;
+  background: #f5ead4;
+  border-radius: 6px;
+  padding: 4px 6px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.tree-mini-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid #c9972c;
+  flex-shrink: 0;
+}
+.tree-node-parent-link {
+  font-size: 0.7rem;
+  color: #7b4e1d;
+  font-style: italic;
+}
+
+.conflict-scroll {
+  background: rgba(255, 250, 240, 0.9);
+  border: 1.5px solid #b87c4b;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.conflict-header {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #7b1e1e;
+}
+.conflict-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 8px;
+}
+.conflict-card {
+  background: #fff;
+  border: 1px solid #e0c39b;
+  border-left: 4px solid #9e2a2b;
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.conflict-tag {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: #9e2a2b;
+}
+.conflict-text {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #362014;
+}
+
+@keyframes cardFlyInLeft {
+  0% { opacity: 0; transform: translateX(-65vw) rotate(-14deg) scale(0.75); }
+  75% { opacity: 1; transform: translateX(10px) rotate(1.5deg) scale(1.03); }
+  100% { opacity: 1; transform: translateX(0) rotate(0) scale(1); }
+}
+@keyframes cardFlyInRight {
+  0% { opacity: 0; transform: translateX(65vw) rotate(14deg) scale(0.75); }
+  75% { opacity: 1; transform: translateX(-10px) rotate(-1.5deg) scale(1.03); }
+  100% { opacity: 1; transform: translateX(0) rotate(0) scale(1); }
+}
+@keyframes crestPop {
+  0% { opacity: 0; transform: scale(0.2) rotate(-30deg); }
+  70% { opacity: 1; transform: scale(1.16) rotate(4deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+@keyframes introProgressFill {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+@keyframes introTreeFadeUp {
+  0% { opacity: 0; transform: translateY(18px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  .intro-overlay { padding: 6px; align-items: flex-start; }
+  .intro-stage { padding: 10px 14px; gap: 8px; border-radius: 12px; }
+  .intro-cards-stage { padding: 10px; gap: 10px; }
+  .intro-portrait-slot { padding: 6px; gap: 4px; }
+  .intro-crest-mid { width: 32px; height: 32px; font-size: 0.95rem; }
+  .dynasty-tree { gap: 10px; padding: 8px; }
+  .tree-node-card { padding: 6px 8px; flex: 1 1 150px; }
+  .conflict-scroll { padding: 8px 10px; }
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  .intro-cards-stage { grid-template-columns: 1fr; }
+  .intro-crest-mid { margin: 0 auto; }
+}

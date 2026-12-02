@@ -39,7 +39,8 @@ function sendJson(res, status, data) {
   const body = JSON.stringify(data);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
+    'CDN-Cache-Control': 'no-store',
   });
   res.end(body);
 }
@@ -137,6 +138,18 @@ export function createMemoryStore({ persistPath = null } = {}) {
       const raw = rooms.get(String(code || '').toUpperCase());
       return raw ? JSON.parse(raw) : null;
     },
+    async getRaw(code) {
+      const raw = rooms.get(String(code || '').toUpperCase());
+      return raw ? { raw, data: JSON.parse(raw) } : null;
+    },
+    async compareAndSetRaw(code, expectedRaw, data) {
+      const c = String(code || '').toUpperCase();
+      const cur = rooms.get(c) ?? null;
+      if (cur !== expectedRaw) return false;
+      rooms.set(c, JSON.stringify(data));
+      persist();
+      return true;
+    },
     async set(code, data) {
       rooms.set(String(code || '').toUpperCase(), JSON.stringify(data));
       persist();
@@ -173,6 +186,9 @@ export function createMemoryStore({ persistPath = null } = {}) {
   };
 }
 
+const UPSTASH_CAS_SCRIPT =
+  "local cur = redis.call('GET', KEYS[1]); if cur == false then cur = '' end; if cur ~= ARGV[1] then return 0 end; redis.call('SET', KEYS[1], ARGV[2], 'EX', tonumber(ARGV[3])); redis.call('SADD', KEYS[2], ARGV[4]); return 1";
+
 export function createUpstashStore(url, token) {
   const baseUrl = String(url || '').replace(/\/+$/, '');
   const indexKey = 'viti:rooms:index';
@@ -197,6 +213,25 @@ export function createUpstashStore(url, token) {
     async get(code) {
       const raw = await exec(['GET', key(code)]);
       return raw ? JSON.parse(raw) : null;
+    },
+    async getRaw(code) {
+      const raw = await exec(['GET', key(code)]);
+      return raw ? { raw, data: JSON.parse(raw) } : null;
+    },
+    async compareAndSetRaw(code, expectedRaw, data) {
+      const c = String(code || '').toUpperCase();
+      const res = await exec([
+        'EVAL',
+        UPSTASH_CAS_SCRIPT,
+        '2',
+        key(c),
+        indexKey,
+        expectedRaw == null ? '' : String(expectedRaw),
+        JSON.stringify(data),
+        '259200',
+        c,
+      ]);
+      return Number(res) === 1;
     },
     async set(code, data) {
       const c = String(code || '').toUpperCase();
@@ -317,6 +352,7 @@ function makeToken() {
 function buildSnapshot(room, viewerId) {
   return {
     code: room.code,
+    version: room.version || 0,
     hostId: room.hostId,
     viewerId,
     lobby: room.lobby.map(({ id, name, color, isBot }) => ({ id, name, color, isBot })),
@@ -357,6 +393,44 @@ export function createApiHandler({
   const liveClients = new Map();
   const liveBotTimers = new Map();
   let closed = false;
+
+  async function mutateRoom(code, mutator, { maxRetries = 6 } = {}) {
+    const upper = String(code || '').toUpperCase();
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      let prevRaw = null;
+      let room = null;
+      if (typeof roomStore.getRaw === 'function') {
+        const entry = await roomStore.getRaw(upper);
+        if (entry) {
+          prevRaw = entry.raw;
+          room = entry.data;
+        }
+      } else {
+        room = await roomStore.get(upper);
+      }
+      if (!room) throw Object.assign(new Error('ไม่พบห้องนี้'), { status: 404 });
+
+      const outcome = await mutator(room);
+      if (outcome?.skipSave) {
+        return { room, result: outcome.result, saved: false };
+      }
+      if (outcome?.deleteRoom) {
+        await roomStore.delete(upper);
+        return { room, result: outcome.result, deleted: true };
+      }
+
+      room.version = (room.version || 0) + 1;
+      if (typeof roomStore.compareAndSetRaw === 'function') {
+        const ok = await roomStore.compareAndSetRaw(upper, prevRaw, room);
+        if (ok) return { room, result: outcome?.result, saved: true };
+        await new Promise((r) => setTimeout(r, 15 + randomInt(35)));
+        continue;
+      }
+      await roomStore.set(upper, room);
+      return { room, result: outcome?.result, saved: true };
+    }
+    throw Object.assign(new Error('ห้องกำลังอัปเดตพร้อมกันหลายคน กรุณาลองอีกครั้ง'), { status: 409 });
+  }
 
   function resolveRequestIdentity(req) {
     const authHeader = String(req.headers['x-auth-token'] || '').trim();
@@ -400,25 +474,23 @@ export function createApiHandler({
       liveBotTimers.delete(room.code);
       if (closed) return;
       try {
-        const latest = await roomStore.get(room.code);
-        if (!latest || !latest.game) return;
-        const pending = findPendingBotAction(latest.game);
-        if (!pending) return;
-        applyAction(latest.game, pending.playerId, pending.action);
-        latest.version = (latest.version || 0) + 1;
-        await roomStore.set(latest.code, latest);
+        const { room: latest, saved } = await mutateRoom(room.code, (r) => {
+          if (!r.game) return { skipSave: true };
+          const pending = findPendingBotAction(r.game);
+          if (!pending) return { skipSave: true };
+          applyAction(r.game, pending.playerId, pending.action);
+        });
+        if (!saved) return;
         broadcastRoom(latest);
         scheduleBots(latest);
       } catch (err) {
-        console.error('Bot action error:', err);
+        if (err?.status !== 404) console.error('Bot action error:', err);
       }
     }, botDelayMs);
     liveBotTimers.set(room.code, timer);
   }
 
-  async function getRoomAndAuth(code, req, bodyToken = '') {
-    const room = await roomStore.get(code);
-    if (!room) throw Object.assign(new Error('ไม่พบห้องนี้'), { status: 404 });
+  function authenticateMember(room, req, bodyToken = '') {
     const header = req.headers.authorization || '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : bodyToken;
     if (token && room.kickedTokens?.includes(token)) {
@@ -426,6 +498,13 @@ export function createApiHandler({
     }
     const member = room.lobby.find((p) => !p.isBot && p.token === token);
     if (!member) throw Object.assign(new Error('ยืนยันตัวตนไม่สำเร็จ'), { status: 401 });
+    return member;
+  }
+
+  async function getRoomAndAuth(code, req, bodyToken = '') {
+    const room = await roomStore.get(code);
+    if (!room) throw Object.assign(new Error('ไม่พบห้องนี้'), { status: 404 });
+    const member = authenticateMember(room, req, bodyToken);
     return { room, member };
   }
 
@@ -706,12 +785,13 @@ export function createApiHandler({
           const queryToken = url.searchParams.get('token') || '';
           const { room, member } = await getRoomAndAuth(code, req, queryToken);
           const since = url.searchParams.get('since');
-          if (since !== null && String(room.version) === String(since)) {
-            sendJson(res, 200, { unchanged: true, version: room.version });
+          const sinceNum = since !== null && since !== '' ? Number(since) : NaN;
+          if (Number.isFinite(sinceNum) && (room.version || 0) <= sinceNum) {
+            sendJson(res, 200, { unchanged: true, version: room.version || 0 });
           } else {
             sendJson(res, 200, {
               unchanged: false,
-              version: room.version,
+              version: room.version || 0,
               snapshot: buildSnapshot(room, member.id),
             });
           }
@@ -755,91 +835,73 @@ export function createApiHandler({
         }
 
         if (req.method === 'POST' && endpoint === 'join') {
-          const room = await roomStore.get(code);
-          if (!room) {
-            sendJson(res, 404, { error: 'ไม่พบห้องนี้' });
-            return true;
-          }
           const body = await readJsonBody(req);
           const identity = resolveRequestIdentity(req);
+          const { room, result: joined } = await mutateRoom(code, (r) => {
+            if (r.game) {
+              if (!r.fromSave) {
+                throw Object.assign(new Error('เกมในห้องนี้เริ่มเล่นไปแล้ว'), { status: 400 });
+              }
+              const cleanJoinName = String(body.name || '').trim().toLowerCase();
+              const unclaimed = r.lobby.filter((p) => !p.isBot && !p.claimed);
+              const seat =
+                (body.seatPlayerId ? unclaimed.find((p) => p.id === body.seatPlayerId) : null) ||
+                (identity?.uid ? unclaimed.find((p) => p.userId === identity.uid) : null) ||
+                (cleanJoinName ? unclaimed.find((p) => p.name.toLowerCase() === cleanJoinName) : null) ||
+                (unclaimed.length === 1 ? unclaimed[0] : null);
+              if (!seat) {
+                throw Object.assign(new Error('ไม่พบที่นั่งว่างตรงกับชื่อหรือบัญชีนี้ในเกมที่โหลดมา'), { status: 400 });
+              }
+              const token = makeToken();
+              seat.token = token;
+              seat.claimed = true;
+              if (identity?.uid) seat.userId = identity.uid;
+              return { result: { playerId: seat.id, token } };
+            }
 
-          if (room.game) {
-            if (!room.fromSave) {
-              sendJson(res, 400, { error: 'เกมในห้องนี้เริ่มเล่นไปแล้ว' });
-              return true;
+            if (r.lobby.length >= 6) {
+              throw Object.assign(new Error('ห้องเต็มแล้ว (สูงสุด 6 คน)'), { status: 400 });
             }
-            const cleanJoinName = String(body.name || '').trim().toLowerCase();
-            const unclaimed = room.lobby.filter((p) => !p.isBot && !p.claimed);
-            const seat =
-              (body.seatPlayerId ? unclaimed.find((p) => p.id === body.seatPlayerId) : null) ||
-              (identity?.uid ? unclaimed.find((p) => p.userId === identity.uid) : null) ||
-              (cleanJoinName ? unclaimed.find((p) => p.name.toLowerCase() === cleanJoinName) : null) ||
-              (unclaimed.length === 1 ? unclaimed[0] : null);
-            if (!seat) {
-              sendJson(res, 400, { error: 'ไม่พบที่นั่งว่างตรงกับชื่อหรือบัญชีนี้ในเกมที่โหลดมา' });
-              return true;
-            }
+
+            const { cleanName, color } = validatePlayerDetails(body.name, body.color, r.lobby);
+            const playerId = `p_${makeToken().slice(0, 8)}`;
             const token = makeToken();
-            seat.token = token;
-            seat.claimed = true;
-            if (identity?.uid) seat.userId = identity.uid;
-            room.version = (room.version || 0) + 1;
-            await roomStore.set(code, room);
-            broadcastRoom(room);
-            sendJson(res, 200, {
-              code,
-              playerId: seat.id,
-              token,
-              version: room.version,
-              snapshot: buildSnapshot(room, seat.id),
-            });
-            return true;
-          }
-
-          if (room.lobby.length >= 6) {
-            sendJson(res, 400, { error: 'ห้องเต็มแล้ว (สูงสุด 6 คน)' });
-            return true;
-          }
-
-          const { cleanName, color } = validatePlayerDetails(body.name, body.color, room.lobby);
-          const playerId = `p_${makeToken().slice(0, 8)}`;
-          const token = makeToken();
-          room.lobby.push({ id: playerId, name: cleanName, color, isBot: false, token, userId: identity?.uid || null, claimed: true });
-          room.version = (room.version || 0) + 1;
-          await roomStore.set(code, room);
+            r.lobby.push({ id: playerId, name: cleanName, color, isBot: false, token, userId: identity?.uid || null, claimed: true });
+            return { result: { playerId, token } };
+          });
           broadcastRoom(room);
           sendJson(res, 200, {
             code,
-            playerId,
-            token,
+            playerId: joined.playerId,
+            token: joined.token,
             version: room.version,
-            snapshot: buildSnapshot(room, playerId),
+            snapshot: buildSnapshot(room, joined.playerId),
           });
           return true;
         }
 
         if (req.method === 'POST' && endpoint === 'rejoin') {
-          const room = await roomStore.get(code);
-          if (!room) {
-            sendJson(res, 404, { error: 'ไม่พบห้องนี้' });
-            return true;
-          }
           const body = await readJsonBody(req);
           const identity = resolveRequestIdentity(req);
           const header = req.headers.authorization || '';
           const reqToken = header.startsWith('Bearer ') ? header.slice(7) : (body.token || '');
-          if (reqToken && room.kickedTokens?.includes(reqToken)) {
-            throw Object.assign(new Error('คุณถูกหัวหน้าห้องเตะออกจากห้อง'), { status: 403, kicked: true });
-          }
-          const member =
-            (identity?.uid ? room.lobby.find((p) => !p.isBot && p.userId === identity.uid) : null) ||
-            (reqToken ? room.lobby.find((p) => !p.isBot && p.token === reqToken) : null);
-          if (!member) {
-            sendJson(res, 403, { error: 'ไม่พบที่นั่งของคุณในห้องนี้' });
-            return true;
-          }
-          member.claimed = true;
-          await roomStore.set(code, room);
+          const { room, result: member, saved } = await mutateRoom(code, (r) => {
+            if (reqToken && r.kickedTokens?.includes(reqToken)) {
+              throw Object.assign(new Error('คุณถูกหัวหน้าห้องเตะออกจากห้อง'), { status: 403, kicked: true });
+            }
+            const m =
+              (identity?.uid ? r.lobby.find((p) => !p.isBot && p.userId === identity.uid) : null) ||
+              (reqToken ? r.lobby.find((p) => !p.isBot && p.token === reqToken) : null);
+            if (!m) {
+              throw Object.assign(new Error('ไม่พบที่นั่งของคุณในห้องนี้'), { status: 403 });
+            }
+            if (m.claimed) {
+              return { skipSave: true, result: m };
+            }
+            m.claimed = true;
+            return { result: m };
+          });
+          if (saved) broadcastRoom(room);
           sendJson(res, 200, {
             code: room.code,
             playerId: member.id,
@@ -852,92 +914,101 @@ export function createApiHandler({
 
         if (req.method === 'POST') {
           const body = await readJsonBody(req);
-          const { room, member } = await getRoomAndAuth(code, req, body.token);
 
           if (endpoint === 'bot') {
-            if (room.hostId !== member.id) throw Object.assign(new Error('เฉพาะหัวหน้าห้องเท่านั้น'), { status: 403 });
-            if (room.game) throw Object.assign(new Error('เกมเริ่มไปแล้ว'), { status: 400 });
-            if (body.removeId) {
-              room.lobby = room.lobby.filter((p) => !(p.isBot && p.id === body.removeId));
-            } else {
-              if (room.lobby.length >= 6) throw Object.assign(new Error('ห้องเต็มแล้ว (สูงสุด 6 คน)'), { status: 400 });
-              const freeColor = PLAYER_COLORS.find((c) => !room.lobby.some((p) => p.color === c.id))?.id;
-              const botNum = room.lobby.filter((p) => p.isBot).length + 1;
-              room.lobby.push({
-                id: `bot_${makeToken().slice(0, 6)}`,
-                name: `บอท ${botNum}`,
-                color: freeColor,
-                isBot: true,
-              });
-            }
-            room.version = (room.version || 0) + 1;
-            await roomStore.set(code, room);
+            const { room, result: memberId } = await mutateRoom(code, (r) => {
+              const member = authenticateMember(r, req, body.token);
+              if (r.hostId !== member.id) throw Object.assign(new Error('เฉพาะหัวหน้าห้องเท่านั้น'), { status: 403 });
+              if (r.game) throw Object.assign(new Error('เกมเริ่มไปแล้ว'), { status: 400 });
+              if (body.removeId) {
+                r.lobby = r.lobby.filter((p) => !(p.isBot && p.id === body.removeId));
+              } else {
+                if (r.lobby.length >= 6) throw Object.assign(new Error('ห้องเต็มแล้ว (สูงสุด 6 คน)'), { status: 400 });
+                const freeColor = PLAYER_COLORS.find((c) => !r.lobby.some((p) => p.color === c.id))?.id;
+                const botNum = r.lobby.filter((p) => p.isBot).length + 1;
+                r.lobby.push({
+                  id: `bot_${makeToken().slice(0, 6)}`,
+                  name: `บอท ${botNum}`,
+                  color: freeColor,
+                  isBot: true,
+                });
+              }
+              return { result: member.id };
+            });
             broadcastRoom(room);
-            sendJson(res, 200, { ok: true, version: room.version, snapshot: buildSnapshot(room, member.id) });
+            sendJson(res, 200, { ok: true, version: room.version, snapshot: buildSnapshot(room, memberId) });
             return true;
           }
 
           if (endpoint === 'start') {
-            if (room.hostId !== member.id) throw Object.assign(new Error('เฉพาะหัวหน้าห้องเท่านั้นที่เริ่มเกมได้'), { status: 403 });
-            if (room.game) throw Object.assign(new Error('เกมเริ่มไปแล้ว'), { status: 400 });
-            room.game = createGame(room.lobby);
-            room.version = (room.version || 0) + 1;
-            if (serverless) runBotsSync(room);
-            await roomStore.set(code, room);
+            const { room, result: memberId } = await mutateRoom(code, (r) => {
+              const member = authenticateMember(r, req, body.token);
+              if (r.hostId !== member.id) throw Object.assign(new Error('เฉพาะหัวหน้าห้องเท่านั้นที่เริ่มเกมได้'), { status: 403 });
+              if (r.game) throw Object.assign(new Error('เกมเริ่มไปแล้ว'), { status: 400 });
+              r.game = createGame(r.lobby);
+              if (serverless) runBotsSync(r);
+              return { result: member.id };
+            });
             broadcastRoom(room);
             scheduleBots(room);
-            sendJson(res, 200, { ok: true, version: room.version, snapshot: buildSnapshot(room, member.id) });
+            sendJson(res, 200, { ok: true, version: room.version, snapshot: buildSnapshot(room, memberId) });
             return true;
           }
 
           if (endpoint === 'action') {
-            if (!room.game) throw Object.assign(new Error('เกมยังไม่เริ่ม'), { status: 400 });
-            applyAction(room.game, member.id, body.action || {});
-            room.version = (room.version || 0) + 1;
-            if (serverless) runBotsSync(room);
-            await roomStore.set(code, room);
+            const { room, result: memberId } = await mutateRoom(code, (r) => {
+              const member = authenticateMember(r, req, body.token);
+              if (!r.game) throw Object.assign(new Error('เกมยังไม่เริ่ม'), { status: 400 });
+              applyAction(r.game, member.id, body.action || {});
+              if (serverless) runBotsSync(r);
+              return { result: member.id };
+            });
             broadcastRoom(room);
             scheduleBots(room);
-            sendJson(res, 200, { ok: true, version: room.version, snapshot: buildSnapshot(room, member.id) });
+            sendJson(res, 200, { ok: true, version: room.version, snapshot: buildSnapshot(room, memberId) });
             return true;
           }
 
           if (endpoint === 'chat') {
             const text = String(body.text || '').trim().slice(0, 200);
             if (!text) throw Object.assign(new Error('ข้อความว่างเปล่า'), { status: 400 });
-            room.chat.push({
-              id: makeToken().slice(0, 8),
-              name: member.name,
-              color: member.color,
-              text,
-              ts: Date.now(),
+            const { room, result: memberId } = await mutateRoom(code, (r) => {
+              const member = authenticateMember(r, req, body.token);
+              r.chat.push({
+                id: makeToken().slice(0, 8),
+                name: member.name,
+                color: member.color,
+                text,
+                ts: Date.now(),
+              });
+              if (r.chat.length > 50) r.chat.shift();
+              return { result: member.id };
             });
-            if (room.chat.length > 50) room.chat.shift();
-            room.version = (room.version || 0) + 1;
-            await roomStore.set(code, room);
             broadcastRoom(room);
-            sendJson(res, 200, { ok: true, version: room.version, snapshot: buildSnapshot(room, member.id) });
+            sendJson(res, 200, { ok: true, version: room.version, snapshot: buildSnapshot(room, memberId) });
             return true;
           }
 
           if (endpoint === 'kick') {
-            if (room.hostId !== member.id) throw Object.assign(new Error('เฉพาะหัวหน้าห้องเท่านั้น'), { status: 403 });
-            if (room.game) throw Object.assign(new Error('ไม่สามารถเตะผู้เล่นหลังเริ่มเกมได้'), { status: 400 });
-            const targetId = String(body.targetId || '');
-            if (!targetId || targetId === room.hostId) throw Object.assign(new Error('ไม่สามารถเตะตัวเองได้'), { status: 400 });
-            const target = room.lobby.find((p) => p.id === targetId);
-            if (!target) throw Object.assign(new Error('ไม่พบผู้เล่นในห้อง'), { status: 404 });
-            room.lobby = room.lobby.filter((p) => p.id !== targetId);
-            if (target.token) {
-              room.kickedTokens = [...(room.kickedTokens || []), target.token].slice(-20);
-            }
-            room.version = (room.version || 0) + 1;
-            await roomStore.set(code, room);
+            const { room, result } = await mutateRoom(code, (r) => {
+              const member = authenticateMember(r, req, body.token);
+              if (r.hostId !== member.id) throw Object.assign(new Error('เฉพาะหัวหน้าห้องเท่านั้น'), { status: 403 });
+              if (r.game) throw Object.assign(new Error('ไม่สามารถเตะผู้เล่นหลังเริ่มเกมได้'), { status: 400 });
+              const targetId = String(body.targetId || '');
+              if (!targetId || targetId === r.hostId) throw Object.assign(new Error('ไม่สามารถเตะตัวเองได้'), { status: 400 });
+              const target = r.lobby.find((p) => p.id === targetId);
+              if (!target) throw Object.assign(new Error('ไม่พบผู้เล่นในห้อง'), { status: 404 });
+              r.lobby = r.lobby.filter((p) => p.id !== targetId);
+              if (target.token) {
+                r.kickedTokens = [...(r.kickedTokens || []), target.token].slice(-20);
+              }
+              return { result: { memberId: member.id, targetId: target.id } };
+            });
             if (!serverless) {
               const clients = liveClients.get(code);
               if (clients) {
                 for (const c of [...clients]) {
-                  if (c.playerId === target.id && !c.res.writableEnded) {
+                  if (c.playerId === result.targetId && !c.res.writableEnded) {
                     c.res.write(`event: kicked\ndata: ${JSON.stringify({ message: 'คุณถูกหัวหน้าห้องเตะออกจากห้อง' })}\n\n`);
                     c.res.end();
                     clients.delete(c);
@@ -946,17 +1017,26 @@ export function createApiHandler({
               }
             }
             broadcastRoom(room);
-            sendJson(res, 200, { ok: true, version: room.version, snapshot: buildSnapshot(room, member.id) });
+            sendJson(res, 200, { ok: true, version: room.version, snapshot: buildSnapshot(room, result.memberId) });
             return true;
           }
 
           if (endpoint === 'leave') {
-            if (room.game) throw Object.assign(new Error('เกมเริ่มไปแล้ว'), { status: 400 });
-            room.lobby = room.lobby.filter((p) => p.id !== member.id);
-            const remainingHumans = room.lobby.filter((p) => !p.isBot);
-            if (remainingHumans.length === 0) {
+            const { room, deleted } = await mutateRoom(code, (r) => {
+              const member = authenticateMember(r, req, body.token);
+              if (r.game) throw Object.assign(new Error('เกมเริ่มไปแล้ว'), { status: 400 });
+              r.lobby = r.lobby.filter((p) => p.id !== member.id);
+              const remainingHumans = r.lobby.filter((p) => !p.isBot);
+              if (remainingHumans.length === 0) {
+                return { deleteRoom: true };
+              }
+              if (r.hostId === member.id) {
+                r.hostId = remainingHumans[0].id;
+              }
+              return {};
+            });
+            if (deleted) {
               clearBotTimer(code);
-              await roomStore.delete(code);
               const clients = liveClients.get(code);
               if (clients) {
                 for (const c of clients) {
@@ -968,26 +1048,24 @@ export function createApiHandler({
               sendJson(res, 200, { ok: true });
               return true;
             }
-            if (room.hostId === member.id) {
-              room.hostId = remainingHumans[0].id;
-            }
-            room.version = (room.version || 0) + 1;
-            await roomStore.set(code, room);
             broadcastRoom(room);
             sendJson(res, 200, { ok: true });
             return true;
           }
 
           if (endpoint === 'restart') {
-            if (room.hostId !== member.id) throw Object.assign(new Error('เฉพาะหัวหน้าห้องเท่านั้น'), { status: 403 });
             clearBotTimer(code);
-            room.game = body.mode === 'rematch' ? createGame(room.lobby) : null;
-            room.version = (room.version || 0) + 1;
-            if (serverless && room.game) runBotsSync(room);
-            await roomStore.set(code, room);
+            const { room, result: memberId } = await mutateRoom(code, (r) => {
+              const member = authenticateMember(r, req, body.token);
+              if (r.hostId !== member.id) throw Object.assign(new Error('เฉพาะหัวหน้าห้องเท่านั้น'), { status: 403 });
+              r.game = body.mode === 'rematch' ? createGame(r.lobby) : null;
+              if (serverless && r.game) runBotsSync(r);
+              return { result: member.id };
+            });
+            clearBotTimer(code);
             broadcastRoom(room);
             if (room.game) scheduleBots(room);
-            sendJson(res, 200, { ok: true, version: room.version, snapshot: buildSnapshot(room, member.id) });
+            sendJson(res, 200, { ok: true, version: room.version, snapshot: buildSnapshot(room, memberId) });
             return true;
           }
         }

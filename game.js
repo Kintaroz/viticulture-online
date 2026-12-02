@@ -9,6 +9,8 @@ import {
 } from './cards.js';
 
 const MIN_VP = -5;
+export const MAMA_PORTRAIT_COUNT = 5;
+export const PAPA_PORTRAIT_COUNT = 6;
 
 export function shuffle(list) {
   const arr = [...list];
@@ -140,24 +142,165 @@ function discardAnyFromHand(state, player, cardIds) {
   for (const m of found) discardFromHand(state, player, m.dk, m.cid);
 }
 
-export function createGame(lobbyPlayers) {
+const CHRONICLE_FOUNDERS = [
+  {
+    founderName: 'ท่านเคานต์ ลอเรนโซ แห่งเคียนติ',
+    founderTitle: 'ปฐมบรมครูผู้สร้างไร่องุ่นทัสคานี',
+    premise: 'หลังท่านเคานต์จากไปโดยไม่ระบุชื่อทายาทผู้ครองไร่องุ่นทองคำ พินัยกรรมจึงท้าทายให้สายเลือดทั้งปวงประชันฝีมือ — ตระกูลใดแตะ 20 VP ก่อน จะได้สิทธิ์ขาดเหนืออาณาจักรไวน์ทั้งหมด!',
+  },
+  {
+    founderName: 'คุณทวด อิซาเบลลา มอนตาลชิโน',
+    founderTitle: 'ราชินีแห่งห้องบ่มโบราณ',
+    premise: 'คุณทวดเก็บกุญแจห้องบ่มประวัติศาสตร์ไว้เป็นรางวัลแด่ทายาทผู้ยิ่งใหญ่ที่สุด สายตระกูลใดสร้างเกียรติยศครบ 20 VP เมื่อสิ้นปี จะได้สืบทอดตราประจำตระกูลอย่างเป็นทางการ!',
+  },
+  {
+    founderName: 'ดอน มาร์โค วาเลนติโน',
+    founderTitle: 'พ่อค้าไวน์ในตำนานแห่งฟลอเรนซ์',
+    premise: 'อาณาจักรไวน์มูลค่านับพันลีราถูกวางเป็นเดิมพันกลางงานเลี้ยง สายเลือดและเครือญาติทุกแขนงต่างหมายปองตำแหน่งผู้นำ — ใครพิชิต 20 VP ได้ก่อนคือผู้ชนะ!',
+  },
+  {
+    founderName: 'ท่านหญิง บีอาทริซ เดล มอนเต',
+    founderTitle: 'ผู้บุกเบิกดินแดงแห่งซานจีมีญาโน',
+    premise: 'ทันทีที่พินัยกรรมถูกเปิดผนึก รอยร้าวในงานเลี้ยงตระกูลก็ปะทุขึ้น ทุกสายเลือดต้องจับมือกับพ่อแม่คู่ใจสร้างไร่จากศูนย์ เพื่อชิงบัลลังก์ไวน์อันดับ 1 แห่งทัสคานี!',
+  },
+];
+
+const HOUSE_TITLES = [
+  'สายหลัก • ทายาทสายตรง',
+  'สายรอง • ขุนพลห้องบ่ม',
+  'สายลูกพี่ลูกน้อง • ผู้ท้าชิงจากฟลอเรนซ์',
+  'สายเขย/สะใภ้ • คหบดีหน้าใหม่',
+  'สายศิษย์เอก • ผู้กุมสูตรลับ',
+  'สายหวนคืน • ทายาทผู้กลับมาทวงสิทธิ์',
+];
+
+const CONFLICT_TEMPLATES = [
+  {
+    tag: 'ศึกแย่งทางน้ำและที่ดิน',
+    makeText: (a, b) =>
+      `ลำธารหลังเนินเขาเคยหล่อเลี้ยงทั้งสองไร่ แต่ตั้งแต่ ${a.papaName} ปักหมุดขยายแปลงจนชนเขตของ ${b.mamaName} ทั้ง ${a.name} (#${a.order}) และ ${b.name} (#${b.order}) ก็ประกาศไม่ยอมก้มหัวให้กันอีกต่อไป!`,
+  },
+  {
+    tag: 'สูตรหมักลับที่หายไป',
+    makeText: (a, b) =>
+      `สมุดบันทึกสูตรไวน์ในตำนานฉีกขาดออกเป็นสองซีก — ซีกหนึ่งอยู่กับ ${a.mamaName} ส่วนอีกซีกตกอยู่ในมือของ ${b.papaName} ทำให้ ${a.name} กับ ${b.name} ต่างเชื่อว่าอีกฝ่ายแอบขโมยเคล็ดลับประจำตระกูลไป!`,
+  },
+  {
+    tag: 'แผลเก่าโต๊ะชิมไวน์',
+    makeText: (a, b) =>
+      `ในงานเทศกาลเก็บเกี่ยวปีก่อน ไวน์ของบ้าน ${a.name} ถูกวิจารณ์กลางโต๊ะใหญ่ต่อหน้าคณะทูต ทำให้สายเลือดของ ${b.name} (ภายใต้การผลักดันของ ${b.mamaName}) ถูกมองว่าเป็นคู่แข่งตัวฉกาจตั้งแต่นั้นมา`,
+  },
+  {
+    tag: 'ชิงตัวคนงานฝีมือดี',
+    makeText: (a, b) =>
+      `${a.papaName} ยื่นข้อเสนองามเพื่อดึงตัวช่างเถาองุ่นคนเก่งออกจากไร่ของ ${b.name} ส่งผลให้ในฤดูวางคนงานปีนี้ ${a.name} และ ${b.name} ต้องแย่งชิงทุกช่องพื้นที่บนกระดานอย่างดุเดือด!`,
+  },
+  {
+    tag: 'เดิมพันศักดิ์ศรีลำดับตระกูล',
+    makeText: (a, b) => {
+      const [first, later] = a.order < b.order ? [a, b] : [b, a];
+      return `${later.name} (#${later.order}) ไม่พอใจที่ ${first.name} (#${first.order}) ได้จับฉลากเปิดฉากก่อตั้งไร่ก่อน จึงลั่นวาจาต่อหน้า ${later.mamaName} ว่าจะใช้สายตาอันเฉียบคมด้านออเดอร์โค่นให้ได้ภายในปีนี้`;
+    },
+  },
+  {
+    tag: 'ข้อพิพาทออเดอร์หลวง',
+    makeText: (a, b) =>
+      `พ่อค้าไวน์จากโรมเคยสัญญามอบออเดอร์ก้อนโตให้เพียงสายเดียว ระหว่าง ${a.name} กับ ${b.name} ทั้ง ${a.papaName} และ ${b.papaName} จึงทุ่มสุดตัวเพื่อพิสูจน์ว่าห้องบ่มของใครคู่ควรที่สุด!`,
+  },
+];
+
+export function generateFamilyChronicle(players) {
+  const founder = CHRONICLE_FOUNDERS[randomInt(CHRONICLE_FOUNDERS.length)];
+  const houses = shuffle(HOUSE_TITLES);
+  const count = players.length;
+  const tier1Count = count <= 3 ? count : Math.ceil(count / 2);
+
+  const tier1Indices = shuffle(players.map((_, i) => i)).slice(0, tier1Count);
+  const tier1Set = new Set(tier1Indices);
+  const tier1Ids = tier1Indices.map((idx) => players[idx].id);
+  const shuffledParents = shuffle(tier1Ids);
+
+  let tier2Ptr = 0;
+  const nodes = players.map((p, i) => {
+    const isTier1 = tier1Set.has(i);
+    const parentId = isTier1 ? 'root' : shuffledParents[tier2Ptr++ % shuffledParents.length];
+    return {
+      playerId: p.id,
+      name: p.name,
+      color: p.color,
+      order: i + 1,
+      mamaName: p.mama.name,
+      papaName: p.papa.name,
+      mamaArtIndex: p.mama.artIndex || 1,
+      papaArtIndex: p.papa.artIndex || 1,
+      houseTitle: houses[i % houses.length],
+      tier: isTier1 ? 1 : 2,
+      parentId,
+    };
+  });
+
+  const conflicts = [];
+  if (count === 1) {
+    const p = nodes[0];
+    conflicts.push({
+      aId: p.playerId,
+      bId: p.playerId,
+      aName: p.name,
+      bName: '',
+      tag: 'คำสาบานทายาทเดี่ยว',
+      text: `${p.name} (สายเลือด ${p.mamaName} × ${p.papaName}) สาบานว่าจะกอบกู้ไร่องุ่นมรดกของ${founder.founderName} ให้รุ่งเรืองแตะ 20 VP ภายใน 7 ปี ก่อนเจ้าหนี้จะยึดที่ดินทั้งหมด!`,
+    });
+  } else {
+    const templates = shuffle(CONFLICT_TEMPLATES);
+    const ring = shuffle(nodes);
+    const pairCount = count === 2 ? 2 : Math.min(count, 4);
+    for (let k = 0; k < pairCount; k++) {
+      const a = ring[k % count];
+      const b = ring[(k + 1) % count];
+      const tpl = templates[k % templates.length];
+      conflicts.push({
+        aId: a.playerId,
+        bId: b.playerId,
+        aName: a.name,
+        bName: b.name,
+        tag: tpl.tag,
+        text: tpl.makeText(a, b),
+      });
+    }
+  }
+
+  return {
+    id: `chr_${Date.now()}_${randomInt(100000)}`,
+    founderName: founder.founderName,
+    founderTitle: founder.founderTitle,
+    premise: founder.premise,
+    nodes,
+    conflicts,
+  };
+}
+
+export function createGame(lobbyPlayers, { randomizeOrder = true } = {}) {
   if (!Array.isArray(lobbyPlayers) || lobbyPlayers.length < 1 || lobbyPlayers.length > 6) {
     throw new Error('จำนวนผู้เล่นต้องอยู่ระหว่าง 1–6 คน');
   }
+  const orderedPlayers =
+    randomizeOrder && lobbyPlayers.length > 1 ? shuffle(lobbyPlayers) : [...lobbyPlayers];
   const mamas = shuffle(MAMAS);
   const papas = shuffle(PAPAS);
+  const mamaArtPool = shuffle(Array.from({ length: MAMA_PORTRAIT_COUNT }, (_, k) => k + 1));
+  const papaArtPool = shuffle(Array.from({ length: PAPA_PORTRAIT_COUNT }, (_, k) => k + 1));
   const rawDecks = getAllDecks();
 
   const state = {
     year: 1,
     maxSoloYears: 7,
-    solo: lobbyPlayers.length === 1,
+    solo: orderedPlayers.length === 1,
     phase: 'setup',
     firstPlayerIndex: 0,
-    turnOrder: lobbyPlayers.map((p) => p.id),
+    turnOrder: orderedPlayers.map((p) => p.id),
     currentTurnIndex: 0,
     wakeUp: createEmptyWakeUp(),
-    boardSlots: createEmptyBoardSlots(lobbyPlayers.length),
+    boardSlots: createEmptyBoardSlots(orderedPlayers.length),
     decks: {
       vine: shuffle(rawDecks.vine),
       order: shuffle(rawDecks.order),
@@ -171,14 +314,15 @@ export function createGame(lobbyPlayers) {
     pendingBonusVisitor: null,
     pendingCaravan: null,
     pendingSwindler: null,
+    pendingQueen: null,
     drawSeq: 0,
     recentDraws: [],
   };
 
-  for (let i = 0; i < lobbyPlayers.length; i++) {
-    const lp = lobbyPlayers[i];
-    const mama = mamas[i];
-    const papa = papas[i];
+  for (let i = 0; i < orderedPlayers.length; i++) {
+    const lp = orderedPlayers[i];
+    const mama = { ...mamas[i], artIndex: mamaArtPool[i % MAMA_PORTRAIT_COUNT] };
+    const papa = { ...papas[i], artIndex: papaArtPool[i % PAPA_PORTRAIT_COUNT] };
     const player = {
       id: lp.id,
       name: lp.name,
@@ -235,7 +379,15 @@ export function createGame(lobbyPlayers) {
 
   state.recentDraws = [];
   state.drawSeq = 0;
-  addLog(state, 'เริ่มเกมวิถีแห่งไวน์! ผู้เล่นทุกคนเลือกทรัพยากรตั้งต้นจากการ์ด Papa');
+  state.familyChronicle = generateFamilyChronicle(state.players);
+  if (state.players.length > 1) {
+    addLog(
+      state,
+      `เริ่มเกมวิถีแห่งไวน์! สุ่มลำดับการเล่น: ${state.players.map((p, i) => `${i + 1}.${p.name}`).join(' → ')} — ผู้เล่นทุกคนเลือกทรัพยากรตั้งต้นจากการ์ด Papa`
+    );
+  } else {
+    addLog(state, 'เริ่มเกมวิถีแห่งไวน์! ผู้เล่นทุกคนเลือกทรัพยากรตั้งต้นจากการ์ด Papa');
+  }
   return state;
 }
 
@@ -424,6 +576,7 @@ export function endOfYear(state) {
   state.pendingBonusVisitor = null;
   state.pendingCaravan = null;
   state.pendingSwindler = null;
+  state.pendingQueen = null;
   for (const p of state.players) {
     agePlayerGrapes(p, 1);
     agePlayerWines(p, 1);
@@ -1555,21 +1708,17 @@ function resolveVisitorCard(state, player, deckKey, payload, { bonusPending = fa
       break;
     }
     case 'wv_30': {
-      const idx = state.players.findIndex((p) => p.id === player.id);
-      const right = state.players[(idx + state.players.length - 1) % state.players.length];
-      if (right && right.id !== player.id) {
-        if (right.lira >= 3) {
-          right.lira -= 3;
-          player.lira += 3;
-        } else if (right.hand.summerVisitor.length + right.hand.winterVisitor.length >= 2) {
-          for (let k = 0; k < 2; k++) {
-            const dk = right.hand.summerVisitor.length > 0 ? 'summerVisitor' : 'winterVisitor';
-            player.hand[dk].push(right.hand[dk].pop());
-          }
-        } else {
-          right.vp = Math.max(MIN_VP, right.vp - 1);
-        }
+      if (state.players.length <= 1) {
+        throw new Error('ไม่มีผู้เล่นทางขวาในโหมดเล่นคนเดียว');
       }
+      const idx = state.players.findIndex((p) => p.id === player.id);
+      const right = state.players[(idx + 1) % state.players.length];
+      state.pendingQueen = {
+        queenPlayerId: player.id,
+        targetPlayerId: right.id,
+        grantBonusVisitorAfter: Boolean(bonusPending),
+      };
+      addLog(state, `ราชินี: รอ ${right.name} (ผู้เล่นทางขวา) เลือกจ่าย 3 ลีรา, มอบผู้มาเยือน 2 ใบ หรือเสีย 1 VP`);
       break;
     }
     case 'wv_31': {
@@ -1645,7 +1794,7 @@ function resolveVisitorCard(state, player, deckKey, payload, { bonusPending = fa
 
 export function canPlaceWorker(state, player, actionId, slotIndex, workerType) {
   if (state.phase !== 'summer' && state.phase !== 'winter') return { ok: false, error: 'ไม่ใช่ฤดูวางคนงาน' };
-  if (state.pendingBonusVisitor || state.pendingCaravan || state.pendingSwindler) {
+  if (state.pendingBonusVisitor || state.pendingCaravan || state.pendingSwindler || state.pendingQueen) {
     return { ok: false, error: 'กรุณาทำรายการการ์ดต่อเนื่องให้เสร็จก่อน' };
   }
   if (player.passed) return { ok: false, error: 'คุณผ่านฤดูนี้ไปแล้ว' };
@@ -1805,7 +1954,7 @@ function executeWorkerAction(state, player, actionId, hasBonus, payload) {
       if (!payload?.cardId) throw new Error('กรุณาเลือกการ์ดผู้มาเยือนฤดูหนาว');
       const card = resolveVisitorCard(state, player, 'winterVisitor', payload, { bonusPending: hasBonus });
       addLog(state, formatVisitorLogMessage(player, card, payload, hasBonus ? 'slot' : ''));
-      if (hasBonus && !state.pendingCaravan && !player.passed && player.hand.winterVisitor.length > 0) {
+      if (hasBonus && !state.pendingCaravan && !state.pendingQueen && !player.passed && player.hand.winterVisitor.length > 0) {
         state.pendingBonusVisitor = { playerId: player.id, season: 'winter' };
       }
       break;
@@ -1896,6 +2045,50 @@ export function applyAction(state, playerId, action) {
     return state;
   }
 
+  if (action.type === 'respond_queen') {
+    if (!state.pendingQueen || state.pendingQueen.targetPlayerId !== playerId) {
+      throw new Error('ไม่มีรายการการ์ดราชินีที่ต้องตอบรับ');
+    }
+    const queen = getPlayer(state, state.pendingQueen.queenPlayerId);
+    if (action.choice === 'pay') {
+      if (player.lira < 3) throw new Error('เงินไม่พอจ่าย 3 ลีรา');
+      player.lira -= 3;
+      queen.lira += 3;
+      addLog(state, `${player.name} เลือกจ่าย 3 ลีรา ให้ ${queen.name} (ราชินี)`);
+    } else if (action.choice === 'visitors') {
+      const cardIds = Array.isArray(action.cardIds) ? action.cardIds : [];
+      const uniq = new Set(cardIds);
+      if (uniq.size !== 2 || cardIds.length !== 2) {
+        throw new Error('กรุณาเลือกการ์ดผู้มาเยือน 2 ใบ');
+      }
+      const transfers = [];
+      for (const id of cardIds) {
+        const dk = ['summerVisitor', 'winterVisitor'].find((k) => player.hand[k].some((c) => c.id === id));
+        if (!dk) throw new Error('การ์ดผู้มาเยือนที่เลือกไม่ถูกต้อง');
+        transfers.push({ dk, id });
+      }
+      for (const { dk, id } of transfers) {
+        const i = player.hand[dk].findIndex((c) => c.id === id);
+        const [card] = player.hand[dk].splice(i, 1);
+        queen.hand[dk].push(card);
+      }
+      addLog(state, `${player.name} เลือกมอบการ์ดผู้มาเยือน 2 ใบให้ ${queen.name} (ราชินี)`);
+    } else if (action.choice === 'lose_vp') {
+      player.vp = Math.max(MIN_VP, player.vp - 1);
+      addLog(state, `${player.name} เลือกเสีย 1 VP (ราชินี)`);
+    } else {
+      throw new Error('กรุณาเลือกจ่าย 3 ลีรา, มอบผู้มาเยือน 2 ใบ หรือเสีย 1 VP');
+    }
+    const grantBonusAfter = state.pendingQueen.grantBonusVisitorAfter;
+    state.pendingQueen = null;
+    if (grantBonusAfter && !queen.passed && queen.hand.winterVisitor.length > 0) {
+      state.pendingBonusVisitor = { playerId: queen.id, season: 'winter' };
+      return state;
+    }
+    finishTurnOrSeason(state);
+    return state;
+  }
+
   if (action.type === 'play_bonus_visitor') {
     if (!state.pendingBonusVisitor || state.pendingBonusVisitor.playerId !== playerId) {
       throw new Error('ไม่ได้อยู่ในช่วงเล่นการ์ดผู้มาเยือนโบนัส');
@@ -1904,7 +2097,7 @@ export function applyAction(state, playerId, action) {
     const card = resolveVisitorCard(state, player, deckKey, action.payload || {}, { bonusPending: false });
     state.pendingBonusVisitor = null;
     addLog(state, formatVisitorLogMessage(player, card, action.payload || {}, 'bonus'));
-    if (!state.pendingCaravan && !state.pendingSwindler) finishTurnOrSeason(state);
+    if (!state.pendingCaravan && !state.pendingSwindler && !state.pendingQueen) finishTurnOrSeason(state);
     return state;
   }
 
@@ -1968,7 +2161,7 @@ export function applyAction(state, playerId, action) {
       else state.boardSlots[actionId].slots[slotIndex] = token;
     }
 
-    if (state.pendingBonusVisitor || state.pendingCaravan || state.pendingSwindler) return state;
+    if (state.pendingBonusVisitor || state.pendingCaravan || state.pendingSwindler || state.pendingQueen) return state;
     finishTurnOrSeason(state);
     return state;
   }
@@ -1977,7 +2170,7 @@ export function applyAction(state, playerId, action) {
     if (state.phase !== 'summer' && state.phase !== 'winter') {
       throw new Error('ไม่สามารถผ่านในขั้นตอนนี้ได้');
     }
-    if (state.pendingBonusVisitor || state.pendingCaravan || state.pendingSwindler) {
+    if (state.pendingBonusVisitor || state.pendingCaravan || state.pendingSwindler || state.pendingQueen) {
       throw new Error('กรุณาทำรายการการ์ดต่อเนื่องให้เสร็จก่อน');
     }
     assertCurrentTurn(state, playerId);
@@ -2036,6 +2229,8 @@ export function sanitizeStateForPlayer(state, viewerPlayerId) {
     pendingBonusVisitor: state.pendingBonusVisitor,
     pendingCaravan: state.pendingCaravan,
     pendingSwindler: state.pendingSwindler,
+    pendingQueen: state.pendingQueen,
+    familyChronicle: state.familyChronicle || null,
     drawSeq: state.drawSeq || 0,
     recentDraws: state.recentDraws || [],
     deckCounts: {
@@ -2205,6 +2400,19 @@ export function computeBotAction(state, playerId) {
     const swindler = getPlayer(state, state.pendingSwindler.swindlerId);
     const shouldPay = player.lira >= 4 || (swindler.vp >= 16 && player.lira >= 2);
     return { type: 'respond_swindler', choice: shouldPay ? 'pay' : 'refuse' };
+  }
+
+  if (state.pendingQueen && state.pendingQueen.targetPlayerId === playerId) {
+    const allVis = [...player.hand.summerVisitor, ...player.hand.winterVisitor];
+    if (player.lira >= 4) return { type: 'respond_queen', choice: 'pay' };
+    if (allVis.length >= 3) {
+      return { type: 'respond_queen', choice: 'visitors', cardIds: allVis.slice(0, 2).map((c) => c.id) };
+    }
+    if (player.lira >= 3) return { type: 'respond_queen', choice: 'pay' };
+    if (allVis.length >= 2) {
+      return { type: 'respond_queen', choice: 'visitors', cardIds: allVis.slice(0, 2).map((c) => c.id) };
+    }
+    return { type: 'respond_queen', choice: 'lose_vp' };
   }
 
   if (state.pendingCaravan && state.pendingCaravan.playerId === playerId) {

@@ -10,6 +10,8 @@ let PUBLIC_ROOMS_TIMER = null;
 let RECONNECT_TIMER = null;
 let POLL_IN_FLIGHT = false;
 let LAST_ROOM_VERSION = null;
+let ACTION_IN_FLIGHT = false;
+let SYNC_GENERATION = 0;
 let IS_UNLOADING = false;
 let GIS_INITIALIZED = false;
 
@@ -34,6 +36,11 @@ let soundEnabled = true;
 let prevHandCardIds = null;
 let newCardIds = new Set();
 let lastTrackedYear = null;
+let introActive = false;
+let introTimer = null;
+let introSubTimer = null;
+let introStepIndex = 0;
+let introReplayMode = false;
 
 const $ = (id) => document.getElementById(id);
 
@@ -96,6 +103,24 @@ const SFX = {
     this.tone(523.25, 0.16, 'triangle', 0.08, 0);
     this.tone(659.25, 0.18, 'triangle', 0.08, 0.09);
     this.tone(783.99, 0.26, 'sine', 0.09, 0.18);
+  },
+  cardSwoosh() {
+    this.whoosh();
+    this.tone(115, 0.14, 'sine', 0.09, 0.08);
+    this.tone(58, 0.16, 'triangle', 0.07, 0.1);
+  },
+  fanfare() {
+    this.tone(523.25, 0.14, 'triangle', 0.08, 0);
+    this.tone(659.25, 0.14, 'triangle', 0.08, 0.08);
+    this.tone(783.99, 0.16, 'triangle', 0.09, 0.16);
+    this.tone(1046.5, 0.34, 'sine', 0.1, 0.24);
+  },
+  dramaChord() {
+    this.tone(146.83, 0.65, 'triangle', 0.08, 0);
+    this.tone(220.0, 0.6, 'sine', 0.07, 0.04);
+    this.tone(349.23, 0.55, 'triangle', 0.06, 0.08);
+    this.tone(440.0, 0.55, 'sine', 0.06, 0.12);
+    this.tone(73.42, 0.45, 'sine', 0.09, 0);
   },
 };
 
@@ -177,7 +202,7 @@ function authHeaders() {
 
 async function api(path, body = null, method = null) {
   const resolvedMethod = method || (body ? 'POST' : 'GET');
-  const opts = { method: resolvedMethod, headers: authHeaders() };
+  const opts = { method: resolvedMethod, headers: authHeaders(), cache: 'no-store' };
   if (body) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
@@ -356,6 +381,26 @@ function cardArtPath(card) {
   return '/assets/art-wine-order.jpg';
 }
 
+const MAMA_PORTRAIT_COUNT = 5;
+const PAPA_PORTRAIT_COUNT = 6;
+
+function resolvePortraitIndex(card, explicitIndex = null, maxCount = 6) {
+  const idx = Number(explicitIndex || card?.artIndex);
+  if (Number.isInteger(idx) && idx >= 1 && idx <= maxCount) return idx;
+  const num = Number(String(card?.id || '').replace(/\D+/g, ''));
+  return num > 0 ? ((num - 1) % maxCount) + 1 : 1;
+}
+
+function mamaArtPath(card, explicitIndex = null) {
+  const idx = resolvePortraitIndex(card, explicitIndex, MAMA_PORTRAIT_COUNT);
+  return idx === 1 ? '/assets/art-mama.jpg' : `/assets/art-mama-${idx}.jpg`;
+}
+
+function papaArtPath(card, explicitIndex = null) {
+  const idx = resolvePortraitIndex(card, explicitIndex, PAPA_PORTRAIT_COUNT);
+  return idx === 1 ? '/assets/art-papa.jpg' : `/assets/art-papa-${idx}.jpg`;
+}
+
 function closeModal() {
   modalOpen = false;
   modalLockKey = null;
@@ -378,6 +423,7 @@ function openModal(title, renderFn, closable = true) {
 }
 
 function stopRoomSync() {
+  SYNC_GENERATION += 1;
   if (EVENT_SOURCE) {
     EVENT_SOURCE.close();
     EVENT_SOURCE = null;
@@ -393,12 +439,33 @@ function stopRoomSync() {
   POLL_IN_FLIGHT = false;
 }
 
+function applyRoomSnapshot(snapshot, version = null, { force = false } = {}) {
+  if (!snapshot) return false;
+  const rawVer = version !== undefined && version !== null ? version : snapshot.version;
+  const incomingVersion =
+    rawVer !== undefined && rawVer !== null && Number.isFinite(Number(rawVer))
+      ? Number(rawVer)
+      : null;
+  const sameRoom = Boolean(SNAPSHOT && SNAPSHOT.code === snapshot.code);
+  if (!force && sameRoom && incomingVersion !== null && LAST_ROOM_VERSION !== null) {
+    if (incomingVersion <= LAST_ROOM_VERSION) return false;
+  }
+  if (incomingVersion !== null) LAST_ROOM_VERSION = incomingVersion;
+  else if (!sameRoom) LAST_ROOM_VERSION = null;
+  SNAPSHOT = snapshot;
+  render();
+  return true;
+}
+
 function applyApiSnapshot(res) {
   if (!res) return;
-  if (res.version !== undefined) LAST_ROOM_VERSION = res.version;
   if (res.snapshot) {
-    SNAPSHOT = res.snapshot;
-    render();
+    applyRoomSnapshot(res.snapshot, res.version);
+  } else if (res.version !== undefined && res.version !== null) {
+    const v = Number(res.version);
+    if (Number.isFinite(v) && (LAST_ROOM_VERSION === null || v > LAST_ROOM_VERSION)) {
+      LAST_ROOM_VERSION = v;
+    }
   }
 }
 
@@ -421,6 +488,7 @@ function handleKickedFromRoom(msg = 'คุณถูกหัวหน้าห�
   wasMyTurn = false;
   resetHandTracker();
   closeModal();
+  closeIntroOverlay(false);
   showToast(msg, true);
   render();
 }
@@ -436,9 +504,7 @@ async function tryRejoinSessionRoom(code, showErrors = false) {
   try {
     const res = await api(`/api/rooms/${encodeURIComponent(code)}/rejoin`, {});
     saveSession({ code: res.code, playerId: res.playerId, token: res.token });
-    LAST_ROOM_VERSION = res.version ?? null;
-    SNAPSHOT = res.snapshot;
-    render();
+    applyRoomSnapshot(res.snapshot, res.version, { force: true });
     connectSSE();
     showToast(`เชื่อมต่อกลับเข้าห้อง ${res.code} แล้ว!`);
     return true;
@@ -462,25 +528,29 @@ async function tryRejoinSessionRoom(code, showErrors = false) {
 }
 
 async function verifyAndReconnectRoom() {
-  if (!SESSION || IS_UNLOADING) return;
+  if (!SESSION || IS_UNLOADING || ACTION_IN_FLIGHT) return;
+  const targetCode = SESSION.code;
+  const gen = SYNC_GENERATION;
   try {
-    const res = await fetch(`/api/rooms/${encodeURIComponent(SESSION.code)}/state`, {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(targetCode)}/state`, {
       headers: authHeaders(),
+      cache: 'no-store',
     });
+    if (!SESSION || SESSION.code !== targetCode || gen !== SYNC_GENERATION || ACTION_IN_FLIGHT) return;
     if (res.status === 403) {
       const errData = await res.json().catch(() => ({}));
       if (errData.kicked) return handleKickedFromRoom(errData.error);
     }
     if (res.status === 401 || res.status === 404) {
-      await tryRejoinSessionRoom(SESSION.code, true);
+      await tryRejoinSessionRoom(targetCode, true);
       return;
     }
     if (res.ok) {
       const data = await res.json();
-      if (data.version !== undefined) LAST_ROOM_VERSION = data.version;
-      if (data.snapshot) {
-        SNAPSHOT = data.snapshot;
-        render();
+      if (!SESSION || SESSION.code !== targetCode || gen !== SYNC_GENERATION || ACTION_IN_FLIGHT) return;
+      if (data.snapshot) applyRoomSnapshot(data.snapshot, data.version);
+      else if (data.version !== undefined && Number(data.version) > (LAST_ROOM_VERSION ?? -1)) {
+        LAST_ROOM_VERSION = Number(data.version);
       }
       connectSSE();
       return;
@@ -499,28 +569,38 @@ async function verifyAndReconnectRoom() {
 }
 
 async function pollOnce() {
-  if (!SESSION || POLL_IN_FLIGHT || document.hidden) return;
+  if (!SESSION || POLL_IN_FLIGHT || ACTION_IN_FLIGHT || document.hidden) return;
   POLL_IN_FLIGHT = true;
+  const targetCode = SESSION.code;
+  const gen = SYNC_GENERATION;
   try {
     const sinceParam = LAST_ROOM_VERSION !== null ? `?since=${encodeURIComponent(LAST_ROOM_VERSION)}` : '';
-    const res = await fetch(`/api/rooms/${encodeURIComponent(SESSION.code)}/state${sinceParam}`, {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(targetCode)}/state${sinceParam}`, {
       headers: authHeaders(),
+      cache: 'no-store',
     });
+    if (!SESSION || SESSION.code !== targetCode || gen !== SYNC_GENERATION || ACTION_IN_FLIGHT) return;
     if (res.status === 403) {
       const errData = await res.json().catch(() => ({}));
       if (errData.kicked) return handleKickedFromRoom(errData.error);
     }
     if (res.status === 401 || res.status === 404) {
       stopRoomSync();
-      await tryRejoinSessionRoom(SESSION.code, true);
+      await tryRejoinSessionRoom(targetCode, true);
       return;
     }
     if (res.ok) {
       const data = await res.json();
-      if (data.version !== undefined) LAST_ROOM_VERSION = data.version;
-      if (!data.unchanged && data.snapshot) {
-        SNAPSHOT = data.snapshot;
-        render();
+      if (!SESSION || SESSION.code !== targetCode || gen !== SYNC_GENERATION || ACTION_IN_FLIGHT) return;
+      if (data.unchanged) {
+        if (data.version !== undefined) {
+          const v = Number(data.version);
+          if (Number.isFinite(v) && (LAST_ROOM_VERSION === null || v > LAST_ROOM_VERSION)) {
+            LAST_ROOM_VERSION = v;
+          }
+        }
+      } else if (data.snapshot) {
+        applyRoomSnapshot(data.snapshot, data.version);
       }
     }
   } catch {
@@ -544,8 +624,9 @@ function connectSSE() {
     `/api/rooms/${encodeURIComponent(SESSION.code)}/events?token=${encodeURIComponent(SESSION.token)}`
   );
   EVENT_SOURCE.addEventListener('state', (ev) => {
-    SNAPSHOT = JSON.parse(ev.data);
-    render();
+    if (ACTION_IN_FLIGHT) return;
+    const snap = JSON.parse(ev.data);
+    applyRoomSnapshot(snap, snap.version);
   });
   EVENT_SOURCE.addEventListener('kicked', (ev) => {
     const d = JSON.parse(ev.data || '{}');
@@ -561,16 +642,28 @@ function connectSSE() {
 }
 
 async function sendAction(action) {
+  if (ACTION_IN_FLIGHT || !SNAPSHOT) return;
+  ACTION_IN_FLIGHT = true;
+  SYNC_GENERATION += 1;
   const beforeSeq = modalSeq;
+  let needsResync = false;
   try {
     heldWorkerType = null;
     selectedWorkerType = 'regular';
     SFX.coin();
     const res = await api(`/api/rooms/${SNAPSHOT.code}/action`, { action });
+    SYNC_GENERATION += 1;
     if (modalSeq === beforeSeq) closeModal();
     applyApiSnapshot(res);
   } catch (err) {
+    needsResync = true;
     showToast(err.message, true);
+  } finally {
+    ACTION_IN_FLIGHT = false;
+    if (needsResync && SESSION) {
+      if (CONFIG?.realtime === 'poll') pollOnce();
+      else verifyAndReconnectRoom();
+    }
   }
 }
 
@@ -658,9 +751,7 @@ async function joinRoomByCode(code) {
   }
   const res = await api(`/api/rooms/${encodeURIComponent(code)}/join`, { name, color: selectedColor });
   saveSession({ code: res.code, playerId: res.playerId, token: res.token });
-  LAST_ROOM_VERSION = res.version ?? null;
-  SNAPSHOT = res.snapshot;
-  render();
+  applyRoomSnapshot(res.snapshot, res.version, { force: true });
   connectSSE();
 }
 
@@ -847,9 +938,7 @@ function renderAccountUi() {
           try {
             const res = await api(`/api/saves/${encodeURIComponent(s.id)}/load`, {});
             saveSession({ code: res.code, playerId: res.playerId, token: res.token });
-            LAST_ROOM_VERSION = res.version ?? null;
-            SNAPSHOT = res.snapshot;
-            render();
+            applyRoomSnapshot(res.snapshot, res.version, { force: true });
             connectSSE();
             showToast(`โหลดเซฟเข้าห้อง ${res.code} แล้ว! ส่งรหัสให้เพื่อนเข้าที่นั่งเดิมได้เลย`);
           } catch (err) {
@@ -1081,6 +1170,15 @@ function renderTurnHero(game, self) {
     focusPlayer = isMyAction ? self : swindler;
     title = isMyAction ? '✨ ตาของคุณ: นักต้มตุ๋น!' : '⏳ รอผู้เล่นตอบรับนักต้มตุ๋น';
     objective = isMyAction ? `เลือกว่าจะจ่าย ${swindler.name} 2 ลีรา หรือปล่อยให้ได้ +1 VP` : `${swindler.name} เล่นการ์ดนักต้มตุ๋น`;
+  } else if (game.pendingQueen) {
+    const queen = game.players.find((p) => p.id === game.pendingQueen.queenPlayerId) || self;
+    const target = game.players.find((p) => p.id === game.pendingQueen.targetPlayerId) || self;
+    isMyAction = target.id === self.id;
+    focusPlayer = isMyAction ? self : queen;
+    title = isMyAction ? '✨ ตาของคุณ: ราชินี!' : '⏳ รอผู้เล่นตอบรับราชินี';
+    objective = isMyAction
+      ? `คุณอยู่ทางขวาของ ${queen.name}: เลือกจ่าย 3 ลีรา, มอบผู้มาเยือน 2 ใบ หรือเสีย 1 VP`
+      : `รอ ${target.name} ตอบรับราชินีจาก ${queen.name}`;
   } else if (game.pendingCaravan) {
     focusPlayer = game.players.find((p) => p.id === game.pendingCaravan.playerId) || self;
     isMyAction = focusPlayer.id === self.id;
@@ -1163,9 +1261,258 @@ function updateToggleHandLabel() {
   $('btn-toggle-hand').innerHTML = handCollapsed ? `🃏 กางไพ่${newPill} ▴` : 'พับลง ▾';
 }
 
+function getSeenIntroIds() {
+  try {
+    return JSON.parse(sessionStorage.getItem('viticulture_seen_intros_v1') || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function hasSeenIntro(chronicleId) {
+  return Boolean(chronicleId && getSeenIntroIds().includes(chronicleId));
+}
+
+function markIntroSeen(chronicleId) {
+  if (!chronicleId) return;
+  try {
+    const next = [...new Set([...getSeenIntroIds(), chronicleId])].slice(-20);
+    sessionStorage.setItem('viticulture_seen_intros_v1', JSON.stringify(next));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function stopIntroTimers() {
+  if (introTimer) {
+    clearTimeout(introTimer);
+    introTimer = null;
+  }
+  if (introSubTimer) {
+    clearTimeout(introSubTimer);
+    introSubTimer = null;
+  }
+}
+
+function closeIntroOverlay(rerender = true) {
+  stopIntroTimers();
+  introActive = false;
+  introReplayMode = false;
+  $('intro-overlay')?.classList.add('hidden');
+  if (rerender && SNAPSHOT?.game) render();
+}
+
+function renderFamilyTreeHtml(chronicle, selfId) {
+  const nodes = chronicle.nodes || [];
+  const nodeById = Object.fromEntries(nodes.map((n) => [n.playerId, n]));
+  const tier1 = nodes.filter((n) => n.tier === 1);
+  const tier2 = nodes.filter((n) => n.tier === 2);
+
+  const renderNodeCard = (n) => {
+    const c = colorInfo(n.color);
+    const parent = n.parentId !== 'root' ? nodeById[n.parentId] : null;
+    const isSelf = n.playerId === selfId;
+    return `
+      <div class="tree-node-card ${isSelf ? 'is-self' : ''}">
+        <div class="tree-node-color" style="background:${c.hex}"></div>
+        <div class="tree-node-head">
+          <span class="tree-node-order">ลำดับที่ #${n.order}</span>
+          <span class="tree-node-house">${escapeHtml(n.houseTitle)}</span>
+        </div>
+        <div class="tree-node-name">${escapeHtml(n.name)}${isSelf ? ' (คุณ)' : ''}</div>
+        <div class="tree-node-parents">
+          <img class="tree-mini-avatar" src="${mamaArtPath(null, n.mamaArtIndex)}" alt="Mama" />
+          <span>${escapeHtml(n.mamaName)}</span>
+          <span>×</span>
+          <img class="tree-mini-avatar" src="${papaArtPath(null, n.papaArtIndex)}" alt="Papa" />
+          <span>${escapeHtml(n.papaName)}</span>
+        </div>
+        ${parent ? `<div class="tree-node-parent-link">↳ สืบสายจาก ${escapeHtml(parent.name)} (#${parent.order})</div>` : ''}
+      </div>
+    `;
+  };
+
+  const conflictsHtml = (chronicle.conflicts || [])
+    .map(
+      (cf) => `
+        <div class="conflict-card">
+          <div class="conflict-tag">🔥 ${escapeHtml(cf.tag)}</div>
+          <div class="conflict-text">${escapeHtml(cf.text)}</div>
+        </div>
+      `
+    )
+    .join('');
+
+  return `
+    <div class="dynasty-tree">
+      <div class="tree-root-card">
+        <div class="tree-root-title">🏛️ ${escapeHtml(chronicle.founderTitle)}</div>
+        <div class="tree-root-name">${escapeHtml(chronicle.founderName)}</div>
+        <div class="tree-root-premise">${escapeHtml(chronicle.premise)}</div>
+      </div>
+      <div class="tree-tier">${tier1.map(renderNodeCard).join('')}</div>
+      ${tier2.length > 0 ? `<div class="tree-tier tier-two">${tier2.map(renderNodeCard).join('')}</div>` : ''}
+    </div>
+    <div class="conflict-scroll">
+      <div class="conflict-header">⚔️ เรื่องราวความขัดแย้งระหว่างสายตระกูล</div>
+      <div class="conflict-grid">${conflictsHtml}</div>
+    </div>
+  `;
+}
+
+function startGameIntro(game, { startAtTree = false } = {}) {
+  const overlay = $('intro-overlay');
+  const chronicle = game?.familyChronicle;
+  if (!overlay || !chronicle || !game.players?.length) return;
+
+  stopIntroTimers();
+  closeModal();
+  introActive = true;
+  introReplayMode = startAtTree || game.phase !== 'setup' || Boolean(getSelf(game)?.papaChosen);
+  introStepIndex = startAtTree ? game.players.length : 0;
+  overlay.classList.remove('hidden');
+
+  const renderIntroStep = () => {
+    stopIntroTimers();
+    overlay.scrollTop = 0;
+    const curGame = SNAPSHOT?.game || game;
+    const players = curGame.players || [];
+    const curChronicle = curGame.familyChronicle || chronicle;
+    const self = getSelf(curGame);
+    const total = players.length;
+
+    const dotsHtml = [
+      ...players.map(
+        (_, i) =>
+          `<span class="intro-dot ${i < introStepIndex ? 'done' : i === introStepIndex ? 'active' : ''}"></span>`
+      ),
+      `<span class="intro-dot ${introStepIndex >= total ? 'active' : ''}"></span>`,
+    ].join('');
+
+    if (introStepIndex < total) {
+      const p = players[introStepIndex];
+      const node = curChronicle.nodes?.find((n) => n.playerId === p.id);
+      const icons = mamaPapaIconsHtml(p);
+      const c = colorInfo(p.color);
+      const isLastPlayer = introStepIndex === total - 1;
+
+      SFX.cardSwoosh();
+      introSubTimer = setTimeout(() => {
+        SFX.cardSwoosh();
+        SFX.coin();
+      }, 220);
+
+      overlay.innerHTML = `
+        <div class="intro-stage">
+          <div class="intro-topbar">
+            <span class="intro-step-pill">🎭 เปิดตัวพ่อแม่ผู้ก่อตั้งไร่ (${introStepIndex + 1}/${total})</span>
+            <div class="intro-dots">${dotsHtml}</div>
+            <button id="intro-btn-skip-all" class="btn btn-sm btn-ghost" type="button">ข้ามทั้งหมด ✕</button>
+          </div>
+
+          <div class="intro-player-banner">
+            <div class="intro-player-left">
+              <span class="intro-order-badge">ลำดับที่ #${introStepIndex + 1}</span>
+              <span class="color-dot" style="background:${c.hex};width:14px;height:14px"></span>
+              <span class="intro-player-name">${escapeHtml(p.name)}${p.id === self?.id ? ' (คุณ)' : ''}</span>
+            </div>
+            <span class="intro-house-badge">${escapeHtml(node?.houseTitle || '')}</span>
+          </div>
+
+          <div class="intro-cards-stage" key="${introStepIndex}">
+            <div class="intro-portrait-slot fly-left">
+              <div class="portrait-oval"><img src="${mamaArtPath(p.mama)}" alt="Mama" /></div>
+              <div class="ribbon-banner">MAMA ${escapeHtml(p.mama.name)}</div>
+              <div class="portrait-icons">${icons.mamaIcons}</div>
+              <div class="portrait-desc">${escapeHtml(p.mama.desc)}</div>
+            </div>
+            <div class="intro-crest-mid">&amp;</div>
+            <div class="intro-portrait-slot fly-right">
+              <div class="portrait-oval"><img src="${papaArtPath(p.papa)}" alt="Papa" /></div>
+              <div class="ribbon-banner">PAPA ${escapeHtml(p.papa.name)}</div>
+              <div class="portrait-icons">${icons.papaIcons}</div>
+              <div class="portrait-desc">${escapeHtml(p.papa.desc)}</div>
+            </div>
+          </div>
+
+          <div class="intro-progress-track"><div class="intro-progress-fill"></div></div>
+
+          <div class="intro-footer">
+            <button id="intro-btn-to-tree" class="btn btn-sm btn-outline" type="button">🌳 ข้ามไปดูผังตระกูล</button>
+            <div class="intro-footer-actions">
+              <button id="intro-btn-next" class="btn btn-primary" type="button">${isLastPlayer ? '🌳 ดูผังตระกูล ➔' : 'คนถัดไป ➔'}</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      overlay.querySelector('#intro-btn-skip-all').onclick = () => {
+        SFX.click();
+        closeIntroOverlay(true);
+      };
+      overlay.querySelector('#intro-btn-to-tree').onclick = () => {
+        SFX.click();
+        introStepIndex = total;
+        renderIntroStep();
+      };
+      overlay.querySelector('#intro-btn-next').onclick = () => {
+        SFX.click();
+        introStepIndex += 1;
+        renderIntroStep();
+      };
+
+      introTimer = setTimeout(() => {
+        introStepIndex += 1;
+        renderIntroStep();
+      }, 3200);
+      return;
+    }
+
+    SFX.dramaChord();
+    SFX.fanfare();
+    const canChoosePapa = !introReplayMode && curGame.phase === 'setup' && !self?.papaChosen;
+
+    overlay.innerHTML = `
+      <div class="intro-stage">
+        <div class="intro-topbar">
+          <span class="intro-step-pill">🌳 แผนผังลำดับตระกูล &amp; ปมความขัดแย้ง</span>
+          <div class="intro-dots">${dotsHtml}</div>
+          <button id="intro-btn-close-top" class="btn btn-sm btn-ghost" type="button">✕</button>
+        </div>
+
+        ${renderFamilyTreeHtml(curChronicle, self?.id)}
+
+        <div class="intro-footer">
+          <button id="intro-btn-replay" class="btn btn-outline" type="button">🎬 ดูเปิดตัวพ่อแม่อีกครั้ง</button>
+          <div class="intro-footer-actions">
+            <button id="intro-btn-enter" class="btn btn-primary btn-lg" type="button">${canChoosePapa ? '🍷 เข้าสู่เกม (เลือกการ์ด Papa)' : '✓ ปิดหน้าต่าง'}</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    overlay.querySelector('#intro-btn-close-top').onclick = () => {
+      SFX.click();
+      closeIntroOverlay(true);
+    };
+    overlay.querySelector('#intro-btn-replay').onclick = () => {
+      SFX.click();
+      introStepIndex = 0;
+      renderIntroStep();
+    };
+    overlay.querySelector('#intro-btn-enter').onclick = () => {
+      SFX.coin();
+      closeIntroOverlay(true);
+    };
+  };
+
+  renderIntroStep();
+}
+
 function render() {
   if (!CONFIG) return;
   if (!SNAPSHOT || !SNAPSHOT.started || !SNAPSHOT.game) {
+    closeIntroOverlay(false);
     renderLobby();
     return;
   }
@@ -1202,6 +1549,16 @@ function render() {
   renderHandDock(self);
   renderSidebar(game);
   triggerFlyingDraws(game, self);
+  if (
+    !introActive &&
+    game.phase === 'setup' &&
+    !self.papaChosen &&
+    game.familyChronicle?.id &&
+    !hasSeenIntro(game.familyChronicle.id)
+  ) {
+    markIntroSeen(game.familyChronicle.id);
+    startGameIntro(game);
+  }
   handleAutomaticModals(game, self);
 }
 
@@ -1397,7 +1754,7 @@ function renderWorkerSlotVisual(token, game) {
 function renderSpatialSeasonActions(game, self, isMyTurn) {
   const activeWt = getActiveWorkerType();
   const totalWorkers = self.workersAvailable.regular + self.workersAvailable.grande + self.workersAvailable.gray;
-  const blockedByPending = Boolean(game.pendingBonusVisitor || game.pendingCaravan || game.pendingSwindler);
+  const blockedByPending = Boolean(game.pendingBonusVisitor || game.pendingCaravan || game.pendingSwindler || game.pendingQueen);
   const clusters = getSpatialClusters();
 
   for (const season of ['summer', 'winter']) {
@@ -1667,7 +2024,7 @@ function renderHandCenterStatus(game, self, isMyTurn) {
     wrap.appendChild(chip);
   }
 
-  const inActionSeason = (game.phase === 'summer' || game.phase === 'winter') && isMyTurn && !self.passed && !game.pendingBonusVisitor && !game.pendingCaravan && !game.pendingSwindler;
+  const inActionSeason = (game.phase === 'summer' || game.phase === 'winter') && isMyTurn && !self.passed && !game.pendingBonusVisitor && !game.pendingCaravan && !game.pendingSwindler && !game.pendingQueen;
   $('btn-pass-season').disabled = !inActionSeason;
 }
 
@@ -1718,6 +2075,7 @@ function renderVineyardMat(game, self) {
     !game.pendingBonusVisitor &&
     !game.pendingCaravan &&
     !game.pendingSwindler &&
+    !game.pendingQueen &&
     self.workersAvailable.regular + self.workersAvailable.grande + self.workersAvailable.gray > 0;
 
   for (const sid of CONFIG.STRUCTURE_ORDER) {
@@ -1924,6 +2282,7 @@ function mamaPapaIconsHtml(self) {
 }
 
 function handleAutomaticModals(game, self) {
+  if (introActive) return;
   if (game.phase === 'setup' && !self.papaChosen) {
     const key = `setup_${game.year}`;
     if (!modalOpen || modalLockKey !== key) {
@@ -1934,13 +2293,13 @@ function handleAutomaticModals(game, self) {
         stage.className = 'mama-papa-stage';
         stage.innerHTML = `
           <div class="portrait-card">
-            <div class="portrait-oval"><img src="/assets/art-mama.jpg" alt="Mama" /></div>
+            <div class="portrait-oval"><img src="${mamaArtPath(self.mama)}" alt="Mama" /></div>
             <div class="ribbon-banner">MAMA ${escapeHtml(self.mama.name)}</div>
             <div class="portrait-icons">${icons.mamaIcons}</div>
             <div class="portrait-desc">${escapeHtml(self.mama.desc)}</div>
           </div>
           <div class="portrait-card">
-            <div class="portrait-oval"><img src="/assets/art-papa.jpg" alt="Papa" /></div>
+            <div class="portrait-oval"><img src="${papaArtPath(self.papa)}" alt="Papa" /></div>
             <div class="ribbon-banner">PAPA ${escapeHtml(self.papa.name)}</div>
             <div class="portrait-icons">${icons.papaIcons}</div>
             <div class="portrait-desc">${escapeHtml(self.papa.desc)}</div>
@@ -1994,6 +2353,15 @@ function handleAutomaticModals(game, self) {
 
         body.append(payBtn, refuseBtn);
       }, false);
+    }
+    return;
+  }
+
+  if (game.pendingQueen && game.pendingQueen.targetPlayerId === self.id) {
+    const key = `queen_${game.year}_${game.pendingQueen.queenPlayerId}_${game.pendingQueen.targetPlayerId}`;
+    if (!modalOpen || modalLockKey !== key) {
+      modalLockKey = key;
+      openQueenModal(game, self);
     }
     return;
   }
@@ -2069,6 +2437,102 @@ function cardSummaryHtml(c) {
   if (c.desc) return `${deriveVisitorIconsHtml(c)} <span>${escapeHtml(c.desc)}</span>`;
   if (c.wines) return `${formatOrderReqsHtml(c)} ${vpIcon(c.vp)} ${residualIcon(c.residual)}`;
   return formatVineSummaryHtml(c);
+}
+
+function openQueenModal(game, self) {
+  const queen = game.players.find((p) => p.id === game.pendingQueen?.queenPlayerId);
+  const allVisitors = [
+    ...self.hand.summerVisitor.map((c) => ({ ...c, dk: 'summerVisitor' })),
+    ...self.hand.winterVisitor.map((c) => ({ ...c, dk: 'winterVisitor' })),
+  ];
+
+  openModal('👑 ราชินี (Queen)', (body, footer) => {
+    const buildHeader = () => {
+      const hdr = document.createElement('div');
+      hdr.className = 'visitor-modal-header';
+      hdr.innerHTML = `
+        <img src="/assets/art-visitor-winter.jpg" alt="Queen" />
+        <div>
+          <strong>${escapeHtml(queen?.name || 'ผู้เล่น')} เล่นการ์ด ราชินี (Queen)</strong>
+          <div class="hand-card-meta">คุณคือผู้เล่นทางขวา กรุณาเลือก 1 อย่าง • เงิน: ${liraIcon(self.lira)} | ผู้มาเยือน: ${allVisitors.length} ใบ | VP: ${vpIcon(self.vp)}</div>
+        </div>
+      `;
+      return hdr;
+    };
+
+    const renderVisitorPicker = () => {
+      const chosen = new Set();
+      body.innerHTML = '';
+      footer.innerHTML = '';
+      body.appendChild(buildHeader());
+
+      const hint = document.createElement('div');
+      hint.className = 'muted-label';
+      hint.textContent = `เลือกการ์ดผู้มาเยือน 2 ใบเพื่อมอบให้ ${queen?.name || 'ผู้เล่น'}:`;
+      body.appendChild(hint);
+
+      const submit = document.createElement('button');
+      submit.className = 'btn btn-primary';
+      submit.disabled = true;
+      submit.textContent = 'ยืนยันมอบ 2 ใบ (0/2)';
+      submit.onclick = () => sendAction({ type: 'respond_queen', choice: 'visitors', cardIds: [...chosen] });
+
+      const back = document.createElement('button');
+      back.className = 'btn btn-outline';
+      back.textContent = '← ย้อนกลับ';
+      back.onclick = () => {
+        SFX.click();
+        renderMainChoices();
+      };
+
+      for (const c of allVisitors) {
+        const btn = document.createElement('button');
+        btn.className = 'choice-card';
+        btn.innerHTML = `${cardIcon(c.dk, '', true)} <strong>${escapeHtml(c.name)}</strong><div class="hand-card-meta">${cardSummaryHtml(c)}</div>`;
+        btn.onclick = () => {
+          SFX.click();
+          if (chosen.has(c.id)) chosen.delete(c.id);
+          else if (chosen.size < 2) chosen.add(c.id);
+          btn.classList.toggle('selected', chosen.has(c.id));
+          submit.textContent = `ยืนยันมอบ 2 ใบ (${chosen.size}/2)`;
+          submit.disabled = chosen.size !== 2;
+        };
+        body.appendChild(btn);
+      }
+
+      footer.append(back, submit);
+    };
+
+    const renderMainChoices = () => {
+      body.innerHTML = '';
+      footer.innerHTML = '';
+      body.appendChild(buildHeader());
+
+      const payBtn = document.createElement('button');
+      payBtn.className = 'choice-card';
+      payBtn.disabled = self.lira < 3;
+      payBtn.innerHTML = `💰 จ่าย ${liraIcon(3)} ให้ ${escapeHtml(queen?.name || 'ผู้เล่น')}`;
+      payBtn.onclick = () => sendAction({ type: 'respond_queen', choice: 'pay' });
+
+      const visBtn = document.createElement('button');
+      visBtn.className = 'choice-card';
+      visBtn.disabled = allVisitors.length < 2;
+      visBtn.innerHTML = `🃏 มอบการ์ดผู้มาเยือน 2 ใบให้ ${escapeHtml(queen?.name || 'ผู้เล่น')} <span class="muted-label">(มี ${allVisitors.length} ใบ)</span>`;
+      visBtn.onclick = () => {
+        SFX.click();
+        renderVisitorPicker();
+      };
+
+      const vpBtn = document.createElement('button');
+      vpBtn.className = 'choice-card';
+      vpBtn.innerHTML = `⭐ เสีย ${vpIcon(1)}`;
+      vpBtn.onclick = () => sendAction({ type: 'respond_queen', choice: 'lose_vp' });
+
+      body.append(payBtn, visBtn, vpBtn);
+    };
+
+    renderMainChoices();
+  }, false);
 }
 
 function openCaravanModal(items) {
@@ -3479,9 +3943,7 @@ async function init() {
       const name = $('player-name').value.trim();
       const res = await api('/api/rooms', { name, color: selectedColor });
       saveSession({ code: res.code, playerId: res.playerId, token: res.token });
-      LAST_ROOM_VERSION = res.version ?? null;
-      SNAPSHOT = res.snapshot;
-      render();
+      applyRoomSnapshot(res.snapshot, res.version, { force: true });
       connectSSE();
     } catch (err) {
       showToast(err.message, true);
@@ -3496,9 +3958,7 @@ async function init() {
       if (!code) return showToast('กรุณากรอกรหัสห้อง', true);
       const res = await api(`/api/rooms/${code}/join`, { name, color: selectedColor });
       saveSession({ code: res.code, playerId: res.playerId, token: res.token });
-      LAST_ROOM_VERSION = res.version ?? null;
-      SNAPSHOT = res.snapshot;
-      render();
+      applyRoomSnapshot(res.snapshot, res.version, { force: true });
       connectSSE();
     } catch (err) {
       showToast(err.message, true);
@@ -3540,6 +4000,7 @@ async function init() {
     wasMyTurn = false;
     resetHandTracker();
     closeModal();
+    closeIntroOverlay(false);
     render();
   };
   $('btn-leave-room').onclick = () =>
@@ -3580,6 +4041,14 @@ async function init() {
         closeModal();
       };
 
+      const treeBtn = document.createElement('button');
+      treeBtn.className = 'choice-card';
+      treeBtn.innerHTML = '<strong>🌳 ผังตระกูล &amp; ปมขัดแย้ง</strong><div class="muted-label">ดูลำดับสายเลือด พ่อแม่ของแต่ละคน และเรื่องราวความขัดแย้งประจำเกม</div>';
+      treeBtn.onclick = () => {
+        closeModal();
+        if (SNAPSHOT?.game) startGameIntro(SNAPSHOT.game, { startAtTree: true });
+      };
+
       const soundBtn = document.createElement('button');
       soundBtn.className = 'choice-card';
       soundBtn.innerHTML = `<strong>${soundEnabled ? '🔇 ปิดเสียงเอฟเฟกต์' : '🔊 เปิดเสียงเอฟเฟกต์'}</strong>`;
@@ -3596,7 +4065,7 @@ async function init() {
         $('rules-backdrop').classList.remove('hidden');
       };
 
-      sec.append(saveBtn, copyBtn, soundBtn, rulesBtn);
+      sec.append(saveBtn, copyBtn, treeBtn, soundBtn, rulesBtn);
 
       const dangerZone = document.createElement('div');
       dangerZone.className = 'menu-danger-zone';

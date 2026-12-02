@@ -9,6 +9,8 @@ import {
   getAllDecks,
 } from './cards.js';
 import {
+  MAMA_PORTRAIT_COUNT,
+  PAPA_PORTRAIT_COUNT,
   applyAction,
   computeBotAction,
   createGame,
@@ -17,6 +19,7 @@ import {
   getHandCount,
   getPlayer,
   getSlotCount,
+  sanitizeStateForPlayer,
 } from './game.js';
 import { createAppServer, createUpstashStore } from './server.js';
 
@@ -49,7 +52,7 @@ function testDeckTotalsAndMetadata() {
 }
 
 function testSetupAndMamaPapa() {
-  const g = createGame(makeLobby(3));
+  const g = createGame(makeLobby(3), { randomizeOrder: false });
   assert.equal(g.phase, 'setup');
   assert.equal(g.year, 1);
   assert.equal(g.players.length, 3);
@@ -69,7 +72,7 @@ function testSetupAndMamaPapa() {
 }
 
 function testSpringWakeUpAndOrder() {
-  const g = createGame(makeLobby(3));
+  const g = createGame(makeLobby(3), { randomizeOrder: false });
   for (const p of g.players) applyAction(g, p.id, { type: 'choose_papa', choice: 'lira' });
 
   const prevWinterCounts = g.players.map((p) => p.hand.winterVisitor.length);
@@ -90,7 +93,7 @@ function testSummerActionsMultiGrapeAndBonusVisitor() {
   assert.equal(getSlotCount(3), 2);
   assert.equal(getSlotCount(5), 3);
 
-  const g = createGame(makeLobby(3));
+  const g = createGame(makeLobby(3), { randomizeOrder: false });
   for (const p of g.players) applyAction(g, p.id, { type: 'choose_papa', choice: 'lira' });
   applyAction(g, 'p1', { type: 'choose_wakeup', row: 1 });
   applyAction(g, 'p2', { type: 'choose_wakeup', row: 2 });
@@ -206,7 +209,7 @@ function testSummerActionsMultiGrapeAndBonusVisitor() {
 }
 
 function testWinterVisitorsCaravanZymologistInnkeeperBottlerAssessor() {
-  const g = createGame(makeLobby(2));
+  const g = createGame(makeLobby(2), { randomizeOrder: false });
   for (const p of g.players) applyAction(g, p.id, { type: 'choose_papa', choice: 'lira' });
   applyAction(g, 'p1', { type: 'choose_wakeup', row: 1 });
   applyAction(g, 'p2', { type: 'choose_wakeup', row: 2 });
@@ -300,7 +303,7 @@ function testWinterVisitorsCaravanZymologistInnkeeperBottlerAssessor() {
 }
 
 function testEndOfYearAgingDiscardAndRotation() {
-  const g = createGame(makeLobby(2));
+  const g = createGame(makeLobby(2), { randomizeOrder: false });
   for (const p of g.players) applyAction(g, p.id, { type: 'choose_papa', choice: 'lira' });
   const p1 = getPlayer(g, 'p1');
 
@@ -339,7 +342,7 @@ function testFullThreeBotSimulation() {
   while (g.phase !== 'gameover') {
     assert(steps++ < 5000, `Bot simulation exceeded step limit at year ${g.year} phase ${g.phase}`);
     let acted = false;
-    if (['setup', 'autumn', 'discard'].includes(g.phase) || g.pendingBonusVisitor || g.pendingCaravan || g.pendingSwindler) {
+    if (['setup', 'autumn', 'discard'].includes(g.phase) || g.pendingBonusVisitor || g.pendingCaravan || g.pendingSwindler || g.pendingQueen) {
       for (const p of g.players) {
         const act = computeBotAction(g, p.id);
         if (act) {
@@ -423,7 +426,9 @@ async function testLiveHttpSseAndAssets() {
       '/assets/vineyard-mat-bg.jpg',
       '/assets/card-back-vine.jpg',
       '/assets/art-mama.jpg',
+      ...Array.from({ length: MAMA_PORTRAIT_COUNT - 1 }, (_, i) => `/assets/art-mama-${i + 2}.jpg`),
       '/assets/art-papa.jpg',
+      ...Array.from({ length: PAPA_PORTRAIT_COUNT - 1 }, (_, i) => `/assets/art-papa-${i + 2}.jpg`),
     ]) {
       const r = await fetch(`${baseUrl}${asset}`);
       assert.equal(r.status, 200, asset);
@@ -468,7 +473,7 @@ async function testLiveHttpSseAndAssets() {
   }
 }
 
-async function testVercelServerlessPollingAndUpstashStore() {
+function createMockUpstashServer({ delayMs = 0 } = {}) {
   const kv = new Map();
   const sets = new Map();
   const upstashServer = http.createServer((req, res) => {
@@ -481,31 +486,58 @@ async function testVercelServerlessPollingAndUpstashStore() {
     req.on('data', (c) => chunks.push(c));
     req.on('end', () => {
       const cmd = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      const [op, key, val] = cmd;
-      let result = null;
-      if (op === 'GET') result = kv.has(key) ? kv.get(key) : null;
-      else if (op === 'SET') {
-        kv.set(key, val);
-        result = 'OK';
-      } else if (op === 'EXISTS') {
-        result = kv.has(key) ? 1 : 0;
-      } else if (op === 'DEL') {
-        result = kv.delete(key) ? 1 : 0;
-      } else if (op === 'SADD') {
-        if (!sets.has(key)) sets.set(key, new Set());
-        sets.get(key).add(val);
-        result = 1;
-      } else if (op === 'SREM') {
-        result = sets.get(key)?.delete(val) ? 1 : 0;
-      } else if (op === 'SMEMBERS') {
-        result = sets.has(key) ? [...sets.get(key)] : [];
-      } else if (op === 'MGET') {
-        result = cmd.slice(1).map((k) => (kv.has(k) ? kv.get(k) : null));
+      const respond = () => {
+        const [op, key, val] = cmd;
+        let result = null;
+        if (op === 'GET') result = kv.has(key) ? kv.get(key) : null;
+        else if (op === 'SET') {
+          kv.set(key, val);
+          result = 'OK';
+        } else if (op === 'EXISTS') {
+          result = kv.has(key) ? 1 : 0;
+        } else if (op === 'DEL') {
+          result = kv.delete(key) ? 1 : 0;
+        } else if (op === 'SADD') {
+          if (!sets.has(key)) sets.set(key, new Set());
+          sets.get(key).add(val);
+          result = 1;
+        } else if (op === 'SREM') {
+          result = sets.get(key)?.delete(val) ? 1 : 0;
+        } else if (op === 'SMEMBERS') {
+          result = sets.has(key) ? [...sets.get(key)] : [];
+        } else if (op === 'MGET') {
+          result = cmd.slice(1).map((k) => (kv.has(k) ? kv.get(k) : null));
+        } else if (op === 'EVAL') {
+          const numKeys = Number(cmd[2]);
+          const keys = cmd.slice(3, 3 + numKeys);
+          const args = cmd.slice(3 + numKeys);
+          const cur = kv.has(keys[0]) ? kv.get(keys[0]) : '';
+          if (cur === args[0]) {
+            kv.set(keys[0], args[1]);
+            if (keys[1] && args[3]) {
+              if (!sets.has(keys[1])) sets.set(keys[1], new Set());
+              sets.get(keys[1]).add(args[3]);
+            }
+            result = 1;
+          } else {
+            result = 0;
+          }
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ result }));
+      };
+      if (delayMs > 0 && (cmd[0] === 'GET' || cmd[0] === 'EVAL')) {
+        setTimeout(respond, delayMs);
+      } else {
+        respond();
       }
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ result }));
     });
   });
+  return { upstashServer, kv, sets };
+}
+
+async function testVercelServerlessPollingAndUpstashStore() {
+  const { upstashServer, kv } = createMockUpstashServer();
 
   await new Promise((r) => upstashServer.listen(0, '127.0.0.1', r));
   const upstashUrl = `http://127.0.0.1:${upstashServer.address().port}`;
@@ -804,9 +836,323 @@ async function testGoogleAuthRejoinAndSaveResume() {
   }
 }
 
+async function testConcurrencyCasAndVersionSync() {
+  const { upstashServer } = createMockUpstashServer({ delayMs: 25 });
+  await new Promise((r) => upstashServer.listen(0, '127.0.0.1', r));
+  const upstashUrl = `http://127.0.0.1:${upstashServer.address().port}`;
+  const upstashStore = createUpstashStore(upstashUrl, 'test-token');
+  const server = createAppServer({ serverless: true, store: upstashStore });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    const p1 = await reqJson(baseUrl, 'POST', '/api/rooms', { name: 'Host1', color: 'red' });
+    const p2 = await reqJson(baseUrl, 'POST', `/api/rooms/${p1.code}/join`, { name: 'Guest2', color: 'gold' });
+    const started = await reqJson(baseUrl, 'POST', `/api/rooms/${p1.code}/start`, {}, p1.token);
+
+    // Every snapshot carries its version, and state?since=futureVersion stays unchanged
+    assert.equal(started.snapshot.version, started.version);
+    const futurePoll = await reqJson(baseUrl, 'GET', `/api/rooms/${p1.code}/state?since=9999`, null, p1.token);
+    assert.equal(futurePoll.unchanged, true);
+
+    // 1. Simultaneous setup Papa choices must both persist cleanly into spring
+    await Promise.all([
+      reqJson(baseUrl, 'POST', `/api/rooms/${p1.code}/action`, { action: { type: 'choose_papa', choice: 'lira' } }, p1.token),
+      reqJson(baseUrl, 'POST', `/api/rooms/${p1.code}/action`, { action: { type: 'choose_papa', choice: 'lira' } }, p2.token),
+    ]);
+
+    const tokenById = { [p1.playerId]: p1.token, [p2.playerId]: p2.token };
+    let springState = await reqJson(baseUrl, 'GET', `/api/rooms/${p1.code}/state`, null, p1.token);
+    assert.equal(springState.snapshot.game.phase, 'spring');
+    assert.equal(springState.snapshot.game.players.every((pl) => pl.papaChosen), true);
+
+    const springFirstId = springState.snapshot.game.currentTurnPlayerId;
+    const springSecondId = springFirstId === p1.playerId ? p2.playerId : p1.playerId;
+    await reqJson(baseUrl, 'POST', `/api/rooms/${p1.code}/action`, { action: { type: 'choose_wakeup', row: 1 } }, tokenById[springFirstId]);
+    const summerInit = await reqJson(baseUrl, 'POST', `/api/rooms/${p1.code}/action`, { action: { type: 'choose_wakeup', row: 2 } }, tokenById[springSecondId]);
+    assert.equal(summerInit.snapshot.game.phase, 'summer');
+
+    // 2. Simultaneous draw_vine action + rejoin + chat must keep drawn card, deducted worker, board slot, and chat
+    const mover1Id = summerInit.snapshot.game.currentTurnPlayerId;
+    const mover2Id = mover1Id === p1.playerId ? p2.playerId : p1.playerId;
+    const mover1Before = (await reqJson(baseUrl, 'GET', `/api/rooms/${p1.code}/state`, null, tokenById[mover1Id]))
+      .snapshot.game.players.find((pl) => pl.id === mover1Id);
+    const vineBefore = mover1Before.hand.vine.length;
+    const regBefore1 = mover1Before.workersAvailable.regular;
+
+    await Promise.all([
+      reqJson(
+        baseUrl,
+        'POST',
+        `/api/rooms/${p1.code}/action`,
+        { action: { type: 'place_worker', actionId: 'draw_vine', slotIndex: 0, workerType: 'regular', payload: {} } },
+        tokenById[mover1Id]
+      ),
+      reqJson(baseUrl, 'POST', `/api/rooms/${p1.code}/rejoin`, {}, tokenById[mover2Id]),
+      reqJson(baseUrl, 'POST', `/api/rooms/${p1.code}/chat`, { text: 'hello concurrent' }, tokenById[mover2Id]),
+    ]);
+
+    const afterConcurrent = await reqJson(baseUrl, 'GET', `/api/rooms/${p1.code}/state`, null, tokenById[mover1Id]);
+    const mover1After = afterConcurrent.snapshot.game.players.find((pl) => pl.id === mover1Id);
+    assert.equal(mover1After.hand.vine.length, vineBefore + 1);
+    assert.equal(mover1After.workersAvailable.regular, regBefore1 - 1);
+    assert.equal(afterConcurrent.snapshot.game.boardSlots.draw_vine.slots[0].playerId, mover1Id);
+    assert.equal(afterConcurrent.snapshot.chat.at(-1).text, 'hello concurrent');
+
+    // 3. Double-click identical place_worker simultaneously -> exactly 1 succeeds (200) and 1 fails (400)
+    const mover2StateBefore = await reqJson(baseUrl, 'GET', `/api/rooms/${p1.code}/state`, null, tokenById[mover2Id]);
+    const regBefore2 = mover2StateBefore.snapshot.game.players.find((pl) => pl.id === mover2Id).workersAvailable.regular;
+    const dblBody = JSON.stringify({
+      action: { type: 'place_worker', actionId: 'tour', slotIndex: 0, workerType: 'regular', payload: {} },
+    });
+    const dblHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenById[mover2Id]}` };
+    const [r1, r2] = await Promise.all([
+      fetch(`${baseUrl}/api/rooms/${p1.code}/action`, { method: 'POST', headers: dblHeaders, body: dblBody }),
+      fetch(`${baseUrl}/api/rooms/${p1.code}/action`, { method: 'POST', headers: dblHeaders, body: dblBody }),
+    ]);
+    await r1.text();
+    await r2.text();
+    const statuses = [r1.status, r2.status].sort((a, b) => a - b);
+    assert.deepEqual(statuses, [200, 400]);
+
+    const mover2StateAfter = await reqJson(baseUrl, 'GET', `/api/rooms/${p1.code}/state`, null, tokenById[mover2Id]);
+    const mover2After = mover2StateAfter.snapshot.game.players.find((pl) => pl.id === mover2Id);
+    assert.equal(mover2After.workersAvailable.regular, regBefore2 - 1);
+
+    // 4. Pass both players to enter autumn, then draw autumn cards simultaneously
+    let curGame = mover2StateAfter.snapshot.game;
+    while (curGame.phase === 'summer') {
+      const curId = curGame.currentTurnPlayerId;
+      const passRes = await reqJson(baseUrl, 'POST', `/api/rooms/${p1.code}/action`, { action: { type: 'pass' } }, tokenById[curId]);
+      curGame = passRes.snapshot.game;
+    }
+    assert.equal(curGame.phase, 'autumn');
+
+    const p1AutBefore = (await reqJson(baseUrl, 'GET', `/api/rooms/${p1.code}/state`, null, p1.token))
+      .snapshot.game.players.find((pl) => pl.id === p1.playerId).hand.summerVisitor.length;
+    const p2AutBefore = (await reqJson(baseUrl, 'GET', `/api/rooms/${p1.code}/state`, null, p2.token))
+      .snapshot.game.players.find((pl) => pl.id === p2.playerId).hand.summerVisitor.length;
+
+    await Promise.all([
+      reqJson(baseUrl, 'POST', `/api/rooms/${p1.code}/action`, { action: { type: 'draw_autumn', deck: 'summerVisitor' } }, p1.token),
+      reqJson(baseUrl, 'POST', `/api/rooms/${p1.code}/action`, { action: { type: 'draw_autumn', deck: 'summerVisitor' } }, p2.token),
+    ]);
+
+    const p1Winter = await reqJson(baseUrl, 'GET', `/api/rooms/${p1.code}/state`, null, p1.token);
+    const p2Winter = await reqJson(baseUrl, 'GET', `/api/rooms/${p1.code}/state`, null, p2.token);
+    assert.equal(p1Winter.snapshot.game.phase, 'winter');
+    assert.equal(p1Winter.snapshot.game.players.find((pl) => pl.id === p1.playerId).hand.summerVisitor.length, p1AutBefore + 1);
+    assert.equal(p2Winter.snapshot.game.players.find((pl) => pl.id === p2.playerId).hand.summerVisitor.length, p2AutBefore + 1);
+  } finally {
+    await new Promise((r) => setTimeout(r, 15));
+    server.closeAllConnections();
+    upstashServer.closeAllConnections();
+    await new Promise((r) => server.close(r));
+    await new Promise((r) => upstashServer.close(r));
+  }
+}
+
+function testQueenInteractiveRightNeighbor() {
+  const g = createGame(makeLobby(3), { randomizeOrder: false });
+  for (const p of g.players) {
+    applyAction(g, p.id, { type: 'choose_papa', choice: 'lira' });
+  }
+  for (let i = 0; i < 3; i++) {
+    const cur = getCurrentPlayer(g);
+    applyAction(g, cur.id, { type: 'choose_wakeup', row: i + 1 });
+  }
+  while (g.phase === 'summer') {
+    applyAction(g, getCurrentPlayer(g).id, { type: 'pass' });
+  }
+  for (const p of g.players) {
+    applyAction(g, p.id, { type: 'draw_autumn', deck: 'summerVisitor' });
+  }
+  assert.equal(g.phase, 'winter');
+
+  const p1 = g.players[0];
+  const p2 = g.players[1];
+  const p3 = g.players[2];
+  const wv30 = WINTER_VISITORS.find((c) => c.id === 'wv_30');
+  const wv27 = WINTER_VISITORS.find((c) => c.id === 'wv_27');
+  const wv01 = WINTER_VISITORS.find((c) => c.id === 'wv_01');
+  const sv01 = SUMMER_VISITORS.find((c) => c.id === 'sv_01');
+
+  // 1. Leftmost player (index 0) plays Queen on bonus slot -> targets right neighbor p2 (index 1)
+  p1.hand.winterVisitor = [structuredClone(wv30)];
+  p1.hand.summerVisitor = [];
+  p2.hand.summerVisitor = [structuredClone(sv01)];
+  p2.hand.winterVisitor = [structuredClone(wv01)];
+  p2.lira = 5;
+
+  applyAction(g, p1.id, {
+    type: 'place_worker',
+    actionId: 'play_winter_visitor',
+    slotIndex: 1,
+    workerType: 'regular',
+    payload: { cardId: 'wv_30' },
+  });
+
+  assert(g.pendingQueen, 'Queen must open pendingQueen for right neighbor');
+  assert.equal(g.pendingQueen.queenPlayerId, p1.id);
+  assert.equal(g.pendingQueen.targetPlayerId, p2.id);
+  assert.equal(g.pendingQueen.grantBonusVisitorAfter, true);
+  assert(g.log.some((e) => e.text.includes('ราชินี') && e.text.includes(p2.name)));
+  assert.throws(() => applyAction(g, p1.id, { type: 'pass' }), /กรุณาทำรายการการ์ดต่อเนื่อง/);
+
+  // Bot AI suggestion check & p2 choosing to give 2 visitors
+  const botActRich = computeBotAction(g, p2.id);
+  assert.equal(botActRich.type, 'respond_queen');
+  assert.equal(botActRich.choice, 'pay');
+
+  applyAction(g, p2.id, { type: 'respond_queen', choice: 'visitors', cardIds: ['sv_01', 'wv_01'] });
+  assert.equal(g.pendingQueen, null);
+  assert.equal(p2.hand.summerVisitor.length, 0);
+  assert.equal(p2.hand.winterVisitor.length, 0);
+  assert.equal(p1.hand.summerVisitor.some((c) => c.id === 'sv_01'), true);
+  assert.equal(p1.hand.winterVisitor.some((c) => c.id === 'wv_01'), true);
+  assert.equal(g.pendingBonusVisitor?.playerId, p1.id, 'Bonus visitor follow-up resumes after Queen');
+
+  applyAction(g, p1.id, { type: 'skip_bonus_visitor' });
+  assert.equal(getCurrentPlayer(g).id, p2.id);
+
+  // 2. Rightmost player (index 2) wraps around to index 0 (p1) & pays 3 Lira
+  applyAction(g, p2.id, { type: 'place_worker', actionId: 'gain_lira', slotIndex: 0, workerType: 'regular', payload: {} });
+  assert.equal(getCurrentPlayer(g).id, p3.id);
+
+  p3.hand.winterVisitor = [structuredClone(wv30)];
+  p1.lira = 5;
+  const p3LiraBefore = p3.lira;
+  applyAction(g, p3.id, {
+    type: 'place_worker',
+    actionId: 'play_winter_visitor',
+    slotIndex: 0,
+    workerType: 'regular',
+    payload: { cardId: 'wv_30' },
+  });
+  assert.equal(g.pendingQueen?.targetPlayerId, p1.id);
+  applyAction(g, p1.id, { type: 'respond_queen', choice: 'pay' });
+  assert.equal(p1.lira, 2);
+  assert.equal(p3.lira, p3LiraBefore + 3);
+  assert.equal(g.pendingQueen, null);
+
+  // 3. Queen played as a 2nd bonus visitor card (`play_bonus_visitor`) + lose_vp choice + bot lose_vp fallback
+  const g2 = createGame(makeLobby(3));
+  for (const p of g2.players) applyAction(g2, p.id, { type: 'choose_papa', choice: 'lira' });
+  for (let i = 0; i < 3; i++) applyAction(g2, getCurrentPlayer(g2).id, { type: 'choose_wakeup', row: i + 1 });
+  while (g2.phase === 'summer') applyAction(g2, getCurrentPlayer(g2).id, { type: 'pass' });
+  for (const p of g2.players) applyAction(g2, p.id, { type: 'draw_autumn', deck: 'summerVisitor' });
+
+  const q2p1 = g2.players[0];
+  const q2p2 = g2.players[1];
+  const q2p3 = g2.players[2];
+  applyAction(g2, q2p1.id, { type: 'pass' });
+  applyAction(g2, q2p2.id, { type: 'pass' });
+  assert.equal(getCurrentPlayer(g2).id, q2p3.id);
+
+  q2p3.hand.winterVisitor = [structuredClone(wv27), structuredClone(wv30)];
+  q2p1.vp = 2;
+  q2p1.lira = 1;
+  q2p1.hand.summerVisitor = [];
+  q2p1.hand.winterVisitor = [];
+  applyAction(g2, q2p3.id, {
+    type: 'place_worker',
+    actionId: 'play_winter_visitor',
+    slotIndex: 1,
+    workerType: 'regular',
+    payload: { cardId: 'wv_27' },
+  });
+  assert.equal(g2.pendingBonusVisitor?.playerId, q2p3.id);
+  applyAction(g2, q2p3.id, { type: 'play_bonus_visitor', payload: { cardId: 'wv_30' } });
+  assert.equal(g2.pendingQueen?.targetPlayerId, q2p1.id);
+  assert.deepEqual(computeBotAction(g2, q2p1.id), { type: 'respond_queen', choice: 'lose_vp' });
+  applyAction(g2, q2p1.id, { type: 'respond_queen', choice: 'lose_vp' });
+  assert.equal(q2p1.vp, 1);
+  assert.equal(g2.pendingQueen, null);
+
+  // 4. Solo mode safely rejects Queen without consuming the card
+  const solo = createGame(makeLobby(1));
+  applyAction(solo, solo.players[0].id, { type: 'choose_papa', choice: 'lira' });
+  applyAction(solo, solo.players[0].id, { type: 'choose_wakeup', row: 1 });
+  applyAction(solo, solo.players[0].id, { type: 'pass' });
+  applyAction(solo, solo.players[0].id, { type: 'draw_autumn', deck: 'summerVisitor' });
+  solo.players[0].hand.winterVisitor = [structuredClone(wv30)];
+  assert.throws(
+    () =>
+      applyAction(solo, solo.players[0].id, {
+        type: 'place_worker',
+        actionId: 'play_winter_visitor',
+        slotIndex: 0,
+        workerType: 'regular',
+        payload: { cardId: 'wv_30' },
+      }),
+    /ไม่มีผู้เล่นทางขวาในโหมดเล่นคนเดียว/
+  );
+  assert.equal(solo.players[0].hand.winterVisitor.length, 1);
+}
+
+function testRandomInitialTurnOrder() {
+  const lobby = makeLobby(4);
+  const firstPlayers = new Set();
+  const orders = new Set();
+
+  for (let i = 0; i < 40; i++) {
+    const g = createGame(lobby);
+    const ids = g.players.map((p) => p.id);
+    assert.deepEqual([...ids].sort(), ['p1', 'p2', 'p3', 'p4']);
+    assert.deepEqual(g.turnOrder, ids);
+    assert(g.log[0]?.text.includes('สุ่มลำดับการเล่น:'));
+    firstPlayers.add(ids[0]);
+    orders.add(ids.join(','));
+  }
+
+  assert(firstPlayers.size >= 2, `Expected multiple starting players, got ${[...firstPlayers].join(',')}`);
+  assert(orders.size >= 3, `Expected varied randomized orders, got ${orders.size}`);
+}
+
+function testFamilyChronicleGeneration() {
+  for (const count of [1, 2, 4, 6]) {
+    const g = createGame(makeLobby(count));
+    const snap = sanitizeStateForPlayer(g, g.players[0].id);
+    const ch = snap.familyChronicle;
+    assert(ch && typeof ch.id === 'string' && ch.founderName && ch.premise);
+    assert.equal(ch.nodes.length, count);
+
+    const tier1Ids = new Set(ch.nodes.filter((n) => n.tier === 1).map((n) => n.playerId));
+    for (let i = 0; i < count; i++) {
+      const node = ch.nodes[i];
+      const player = g.players[i];
+      assert.equal(node.order, i + 1);
+      assert.equal(node.playerId, player.id);
+      assert.equal(node.mamaName, player.mama.name);
+      assert.equal(node.papaName, player.papa.name);
+      assert(node.mamaArtIndex >= 1 && node.mamaArtIndex <= MAMA_PORTRAIT_COUNT);
+      assert(node.papaArtIndex >= 1 && node.papaArtIndex <= PAPA_PORTRAIT_COUNT);
+      assert(node.houseTitle.length > 0);
+      if (count >= 4 && node.tier === 2) {
+        assert(tier1Ids.has(node.parentId), `Tier 2 node must reference valid Tier 1 parent, got ${node.parentId}`);
+      } else {
+        assert.equal(node.tier, 1);
+        assert.equal(node.parentId, 'root');
+      }
+    }
+
+    assert.equal(new Set(ch.nodes.map((n) => n.mamaArtIndex)).size, Math.min(count, MAMA_PORTRAIT_COUNT));
+    assert.equal(new Set(ch.nodes.map((n) => n.papaArtIndex)).size, Math.min(count, PAPA_PORTRAIT_COUNT));
+    assert(ch.conflicts.length >= 1);
+    for (const cf of ch.conflicts) {
+      assert(cf.text.includes(cf.aName));
+      if (count >= 2) assert(cf.text.includes(cf.bName));
+    }
+  }
+}
+
 async function run() {
   testDeckTotalsAndMetadata();
   console.log('✓ testDeckTotalsAndMetadata');
+  testRandomInitialTurnOrder();
+  console.log('✓ testRandomInitialTurnOrder');
+  testFamilyChronicleGeneration();
+  console.log('✓ testFamilyChronicleGeneration');
   testSetupAndMamaPapa();
   console.log('✓ testSetupAndMamaPapa');
   testSpringWakeUpAndOrder();
@@ -825,10 +1171,14 @@ async function run() {
   console.log('✓ testVercelServerlessPollingAndUpstashStore');
   testSwindlerInteractiveAndVisitorLogs();
   console.log('✓ testSwindlerInteractiveAndVisitorLogs');
+  testQueenInteractiveRightNeighbor();
+  console.log('✓ testQueenInteractiveRightNeighbor');
   await testPublicRoomsListAndHostKick();
   console.log('✓ testPublicRoomsListAndHostKick');
   await testGoogleAuthRejoinAndSaveResume();
   console.log('✓ testGoogleAuthRejoinAndSaveResume');
+  await testConcurrencyCasAndVersionSync();
+  console.log('✓ testConcurrencyCasAndVersionSync');
   console.log('All Viticulture tests passed!');
 }
 
