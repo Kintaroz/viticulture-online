@@ -1146,6 +1146,122 @@ function testFamilyChronicleGeneration() {
   }
 }
 
+async function testAdminCloseIdleTimeoutAndHumanBotNames() {
+  const server = createAppServer({
+    botDelayMs: 10,
+    serverless: true,
+    roomIdleTimeoutMs: 180,
+    googleClientId: 'mock-cid',
+    authSecret: 'test-admin-secret',
+    verifyGoogleToken: async (cred, cid) => {
+      assert.equal(cid, 'mock-cid');
+      if (cred === 'admin-jwt') {
+        return { sub: 'adm1', email: 'kaeosookkong@gmail.com', name: 'KongAdmin', picture: '' };
+      }
+      if (cred === 'user-jwt') {
+        return { sub: 'usr1', email: 'normal@example.com', name: 'NormalUser', picture: '' };
+      }
+      throw Object.assign(new Error('Invalid token'), { status: 401 });
+    },
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    const guestMe = await reqWithHeaders(baseUrl, 'GET', '/api/auth/me');
+    assert.equal(guestMe.isAdmin, false);
+
+    const userAuth = await reqWithHeaders(baseUrl, 'POST', '/api/auth/google', { credential: 'user-jwt' });
+    assert.equal(userAuth.isAdmin, false);
+    const userMe = await reqWithHeaders(baseUrl, 'GET', '/api/auth/me', null, { 'X-Auth-Token': userAuth.authToken });
+    assert.equal(userMe.isAdmin, false);
+
+    const adminAuth = await reqWithHeaders(baseUrl, 'POST', '/api/auth/google', { credential: 'admin-jwt' });
+    assert.equal(adminAuth.isAdmin, true);
+    const adminMe = await reqWithHeaders(baseUrl, 'GET', '/api/auth/me', null, { 'X-Auth-Token': adminAuth.authToken });
+    assert.equal(adminMe.isAdmin, true);
+
+    // 1. Bots receive distinct realistic human names (never "บอท 1") while keeping isBot: true
+    const room1 = await reqWithHeaders(baseUrl, 'POST', '/api/rooms', { name: 'KongHost', color: 'red' });
+    await reqWithHeaders(baseUrl, 'POST', `/api/rooms/${room1.code}/bot`, {}, { Authorization: `Bearer ${room1.token}` });
+    await reqWithHeaders(baseUrl, 'POST', `/api/rooms/${room1.code}/bot`, {}, { Authorization: `Bearer ${room1.token}` });
+    const botRoomState = await reqWithHeaders(baseUrl, 'GET', `/api/rooms/${room1.code}/state`, null, {
+      Authorization: `Bearer ${room1.token}`,
+    });
+    const bots = botRoomState.snapshot.lobby.filter((p) => p.isBot);
+    assert.equal(bots.length, 2);
+    for (const bot of bots) {
+      assert.equal(bot.isBot, true);
+      assert.equal(/^บอท\s*\d+$/.test(bot.name), false, `Expected human bot name, got ${bot.name}`);
+    }
+    assert.notEqual(bots[0].name, bots[1].name, 'Bots in same room must have distinct names');
+
+    // 2. Non-admin cannot close room (403); admin kaeosookkong@gmail.com can close any room (200)
+    const forbidClose = await fetch(`${baseUrl}/api/rooms/${room1.code}/close`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Token': userAuth.authToken },
+      body: '{}',
+    });
+    assert.equal(forbidClose.status, 403);
+
+    const listStillOpen = await reqWithHeaders(baseUrl, 'GET', '/api/rooms');
+    assert.equal(listStillOpen.rooms.some((r) => r.code === room1.code), true);
+
+    const adminClose = await reqWithHeaders(
+      baseUrl,
+      'POST',
+      `/api/rooms/${room1.code}/close`,
+      {},
+      { 'X-Auth-Token': adminAuth.authToken }
+    );
+    assert.equal(adminClose.ok, true);
+
+    const listAfterAdminClose = await reqWithHeaders(baseUrl, 'GET', '/api/rooms');
+    assert.equal(listAfterAdminClose.rooms.some((r) => r.code === room1.code), false);
+    const closedState = await fetch(`${baseUrl}/api/rooms/${room1.code}/state`, {
+      headers: { Authorization: `Bearer ${room1.token}` },
+    });
+    assert.equal(closedState.status, 404);
+
+    // 3. Idle timeout auto-closes inactive room while active mutation keeps other room alive, and GET /state does not extend timeout
+    const idleRoom = await reqWithHeaders(baseUrl, 'POST', '/api/rooms', { name: 'IdleHost', color: 'gold' });
+    const activeRoom = await reqWithHeaders(baseUrl, 'POST', '/api/rooms', { name: 'ActiveHost', color: 'green' });
+    await new Promise((r) => setTimeout(r, 100));
+    await reqWithHeaders(
+      baseUrl,
+      'POST',
+      `/api/rooms/${activeRoom.code}/chat`,
+      { text: 'still playing' },
+      { Authorization: `Bearer ${activeRoom.token}` }
+    );
+    await new Promise((r) => setTimeout(r, 110));
+
+    const midRooms = await reqWithHeaders(baseUrl, 'GET', '/api/rooms');
+    assert.equal(midRooms.rooms.some((r) => r.code === idleRoom.code), false, 'Idle room should be auto-closed');
+    assert.equal(midRooms.rooms.some((r) => r.code === activeRoom.code), true, 'Recently mutated room should remain open');
+
+    const passivePoll = await fetch(`${baseUrl}/api/rooms/${activeRoom.code}/state`, {
+      headers: { Authorization: `Bearer ${activeRoom.token}` },
+    });
+    assert.equal(passivePoll.status, 200);
+
+    await new Promise((r) => setTimeout(r, 200));
+    const expiredStateRes = await fetch(`${baseUrl}/api/rooms/${activeRoom.code}/state`, {
+      headers: { Authorization: `Bearer ${activeRoom.token}` },
+    });
+    assert.equal(expiredStateRes.status, 404);
+    const expiredBody = await expiredStateRes.json();
+    assert.equal(expiredBody.expired, true);
+
+    const finalRooms = await reqWithHeaders(baseUrl, 'GET', '/api/rooms');
+    assert.deepEqual(finalRooms.rooms, []);
+  } finally {
+    await new Promise((r) => setTimeout(r, 15));
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
+}
+
 async function run() {
   testDeckTotalsAndMetadata();
   console.log('✓ testDeckTotalsAndMetadata');
@@ -1179,6 +1295,8 @@ async function run() {
   console.log('✓ testGoogleAuthRejoinAndSaveResume');
   await testConcurrencyCasAndVersionSync();
   console.log('✓ testConcurrencyCasAndVersionSync');
+  await testAdminCloseIdleTimeoutAndHumanBotNames();
+  console.log('✓ testAdminCloseIdleTimeoutAndHumanBotNames');
   console.log('All Viticulture tests passed!');
 }
 

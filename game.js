@@ -2333,7 +2333,50 @@ function findValidRecipes(player, maxCount) {
     red: [...player.cellar.red],
     white: [...player.cellar.white],
     blush: [...player.cellar.blush],
+    sparkling: [...player.cellar.sparkling],
   };
+
+  const needsSparkling = player.hand.order.some((o) => o.wines.some((w) => w.color === 'sparkling'));
+  if (needsSparkling && player.structures.large_cellar && recipes.length < maxCount) {
+    const redVals = [];
+    for (let v = 9; v >= 1 && redVals.length < 2; v--) {
+      if (pad.red[v - 1]) redVals.push(v);
+    }
+    const w = pad.white.findLastIndex(Boolean) + 1;
+    if (
+      redVals.length === 2 &&
+      w > 0 &&
+      redVals[0] + redVals[1] + w >= 7 &&
+      placeTokenDevalued(cellar.sparkling, redVals[0] + redVals[1] + w, 7, cap) !== null
+    ) {
+      pad.red[redVals[0] - 1] = false;
+      pad.red[redVals[1] - 1] = false;
+      pad.white[w - 1] = false;
+      recipes.push({
+        type: 'sparkling',
+        grapes: [
+          { color: 'red', value: redVals[0] },
+          { color: 'red', value: redVals[1] },
+          { color: 'white', value: w },
+        ],
+      });
+    }
+  }
+
+  const tryAddBlush = () => {
+    if (!(player.structures.medium_cellar || player.structures.large_cellar) || recipes.length >= maxCount) return;
+    const r = pad.red.findLastIndex(Boolean) + 1;
+    const w = pad.white.findLastIndex(Boolean) + 1;
+    if (r > 0 && w > 0 && r + w >= 4 && placeTokenDevalued(cellar.blush, r + w, 4, cap) !== null) {
+      pad.red[r - 1] = false;
+      pad.white[w - 1] = false;
+      recipes.push({ type: 'blush', grapes: [{ color: 'red', value: r }, { color: 'white', value: w }] });
+    }
+  };
+
+  if (player.hand.order.some((o) => o.wines.some((w) => w.color === 'blush'))) {
+    tryAddBlush();
+  }
 
   for (let v = 9; v >= 1 && recipes.length < maxCount; v--) {
     if (pad.red[v - 1] && placeTokenDevalued(cellar.red, v, 1, cap) !== null) {
@@ -2347,13 +2390,7 @@ function findValidRecipes(player, maxCount) {
       recipes.push({ type: 'white', grapes: [{ color: 'white', value: v }] });
     }
   }
-  if ((player.structures.medium_cellar || player.structures.large_cellar) && recipes.length < maxCount) {
-    const r = pad.red.findLastIndex(Boolean) + 1;
-    const w = pad.white.findLastIndex(Boolean) + 1;
-    if (r > 0 && w > 0 && r + w >= 4 && placeTokenDevalued(cellar.blush, r + w, 4, cap) !== null) {
-      recipes.push({ type: 'blush', grapes: [{ color: 'red', value: r }, { color: 'white', value: w }] });
-    }
-  }
+  tryAddBlush();
   return recipes;
 }
 
@@ -2425,7 +2462,12 @@ export function computeBotAction(state, playerId) {
   }
 
   if (state.phase === 'setup' && !player.papaChosen) {
-    return { type: 'choose_papa', choice: 'structure' };
+    const structId = player.papa?.choiceStructure;
+    const preferStruct =
+      structId &&
+      !player.structures[structId] &&
+      (player.papa.choiceLira <= 3 || ['cottage', 'trellis', 'irrigation', 'medium_cellar', 'windmill'].includes(structId));
+    return { type: 'choose_papa', choice: preferStruct ? 'structure' : 'lira' };
   }
 
   if (state.phase === 'autumn' && player.autumnDrawsRemaining > 0) {
@@ -2452,9 +2494,16 @@ export function computeBotAction(state, playerId) {
   if (!active || active.id !== playerId) return null;
 
   if (state.phase === 'spring') {
-    for (const row of [2, 3, 4, 6, 5, 1, 7]) {
+    const prefs = [];
+    if (player.totalWorkers < 4) prefs.push(7);
+    if (player.hand.vine.length === 0) prefs.push(2);
+    if (player.hand.order.length === 0) prefs.push(3);
+    if (player.lira < 4) prefs.push(4);
+    for (const row of [...prefs, 2, 3, 4, 6, 5, 1, 7]) {
       if (state.wakeUp[row] === null) {
-        return { type: 'choose_wakeup', row, visitorType: 'winter' };
+        const visitorType =
+          player.hand.summerVisitor.length < player.hand.winterVisitor.length ? 'summer' : 'winter';
+        return { type: 'choose_wakeup', row, visitorType };
       }
     }
   }

@@ -335,8 +335,27 @@ input[type="text"] {
   border: 1.5px solid var(--border);
 }
 .public-room-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.public-room-title { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.9rem; }
-.public-room-sub { font-size: 0.76rem; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; }
+.public-room-title { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.9rem; flex-wrap: wrap; }
+.public-room-sub { font-size: 0.76rem; color: var(--ink-muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.public-room-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.badge-admin {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f9e29c 0%, #e1b242 100%);
+  color: #4f1017;
+  border: 1px solid #b88218;
+  font-size: 0.72rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+body.action-busy { cursor: progress; }
+body.action-busy .board-slot,
+body.action-busy .choice-card {
+  pointer-events: none;
+  opacity: 0.72;
+}
 .btn-kick { background: #fbe9e7; color: #b71c1c; border: 1px solid #ef9a9a; font-weight: 600; }
 .btn-kick:hover { background: #ffcdd2; }
 .btn-danger { background: #b71c1c; color: #fff; font-weight: 600; }

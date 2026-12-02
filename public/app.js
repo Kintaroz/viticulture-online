@@ -2,7 +2,7 @@ let CONFIG = null;
 let AUTH = loadAuth();
 let GUEST_ID = getOrCreateGuestId();
 let SESSION = loadSession();
-let ACCOUNT_OVERVIEW = { user: null, activeRooms: [], saves: [] };
+let ACCOUNT_OVERVIEW = { user: null, isAdmin: false, activeRooms: [], saves: [] };
 let SNAPSHOT = null;
 let EVENT_SOURCE = null;
 let POLL_TIMER = null;
@@ -475,7 +475,7 @@ function resetHandTracker() {
   lastTrackedYear = null;
 }
 
-function handleKickedFromRoom(msg = 'คุณถูกหัวหน้าห้องเตะออกจากห้อง') {
+function handleKickedFromRoom(msg = 'คุณถูกหัวหน้าห้องเตะออกจากห้อง', isError = true) {
   stopRoomSync();
   LAST_ROOM_VERSION = null;
   saveSession(null);
@@ -489,7 +489,7 @@ function handleKickedFromRoom(msg = 'คุณถูกหัวหน้าห�
   resetHandTracker();
   closeModal();
   closeIntroOverlay(false);
-  showToast(msg, true);
+  showToast(msg, isError);
   render();
 }
 
@@ -541,8 +541,13 @@ async function verifyAndReconnectRoom() {
       const errData = await res.json().catch(() => ({}));
       if (errData.kicked) return handleKickedFromRoom(errData.error);
     }
-    if (res.status === 401 || res.status === 404) {
+    if (res.status === 401) {
       await tryRejoinSessionRoom(targetCode, true);
+      return;
+    }
+    if (res.status === 404) {
+      const errData = await res.json().catch(() => ({}));
+      handleKickedFromRoom(errData.error || 'ห้องนี้ถูกปิดแล้ว', true);
       return;
     }
     if (res.ok) {
@@ -584,9 +589,14 @@ async function pollOnce() {
       const errData = await res.json().catch(() => ({}));
       if (errData.kicked) return handleKickedFromRoom(errData.error);
     }
-    if (res.status === 401 || res.status === 404) {
+    if (res.status === 401) {
       stopRoomSync();
       await tryRejoinSessionRoom(targetCode, true);
+      return;
+    }
+    if (res.status === 404) {
+      const errData = await res.json().catch(() => ({}));
+      handleKickedFromRoom(errData.error || 'ห้องนี้ถูกปิดแล้ว', true);
       return;
     }
     if (res.ok) {
@@ -645,6 +655,7 @@ async function sendAction(action) {
   if (ACTION_IN_FLIGHT || !SNAPSHOT) return;
   ACTION_IN_FLIGHT = true;
   SYNC_GENERATION += 1;
+  document.body.classList.add('action-busy');
   const beforeSeq = modalSeq;
   let needsResync = false;
   try {
@@ -660,6 +671,7 @@ async function sendAction(action) {
     showToast(err.message, true);
   } finally {
     ACTION_IN_FLIGHT = false;
+    document.body.classList.remove('action-busy');
     if (needsResync && SESSION) {
       if (CONFIG?.realtime === 'poll') pollOnce();
       else verifyAndReconnectRoom();
@@ -844,16 +856,50 @@ function initGoogleSignIn() {
   }
 }
 
+function isAdminUser() {
+  return Boolean(ACCOUNT_OVERVIEW?.isAdmin);
+}
+
+function formatIdleHint(lastActivityAt, idleTimeoutMs = 600000) {
+  if (!lastActivityAt) return 'กำลังเปิดอยู่';
+  const idleMin = Math.max(0, Math.floor((Date.now() - Number(lastActivityAt)) / 60000));
+  const timeoutMin = Math.max(1, Math.round(Number(idleTimeoutMs || 600000) / 60000));
+  if (idleMin <= 0) return 'เพิ่งเคลื่อนไหว';
+  const remainMin = Math.max(1, timeoutMin - idleMin);
+  return `นิ่ง ${idleMin} นาที (ปิดอัตโนมัติใน ${remainMin} นาที)`;
+}
+
+function updatePageTitle(game, isMyAction) {
+  if (!SNAPSHOT) {
+    document.title = 'วิถีแห่งไวน์ — Viticulture Online';
+    return;
+  }
+  if (!game) {
+    document.title = `ห้องรอ ${SNAPSHOT.code} — วิถีแห่งไวน์`;
+    return;
+  }
+  if (isMyAction) {
+    document.title = '🔔 ตาคุณแล้ว! — วิถีแห่งไวน์';
+    return;
+  }
+  if (game.phase === 'gameover') {
+    document.title = '🏆 จบเกม — วิถีแห่งไวน์';
+    return;
+  }
+  document.title = `ปีที่ ${game.year} (${phaseLabel(game.phase)}) — วิถีแห่งไวน์`;
+}
+
 function renderAccountUi() {
   const prof = $('account-profile');
   const logoutBtn = $('btn-google-logout');
   if (prof) {
     if (AUTH?.user) {
+      const adminBadge = isAdminUser() ? '<span class="badge-admin">👑 แอดมิน</span>' : '';
       prof.innerHTML = `
         <div class="account-user">
           ${AUTH.user.picture ? `<img class="account-avatar" referrerpolicy="no-referrer" src="${escapeHtml(AUTH.user.picture)}" alt="" />` : '<span class="badge-passed">G</span>'}
           <div>
-            <strong>${escapeHtml(AUTH.user.name)}</strong>
+            <strong>${escapeHtml(AUTH.user.name)}</strong>${adminBadge}
             <div class="muted-label">${escapeHtml(AUTH.user.email || '')} • ผูกบัญชี Google แล้ว</div>
           </div>
         </div>
@@ -979,6 +1025,7 @@ async function fetchAccountOverview() {
     // Ignore transient account check failures
   }
   renderAccountUi();
+  if (!SNAPSHOT) refreshPublicRooms();
 }
 
 async function refreshPublicRooms() {
@@ -993,10 +1040,12 @@ async function refreshPublicRooms() {
       return;
     }
     list.innerHTML = '';
+    const admin = isAdminUser();
     for (const r of rooms) {
       const c = colorInfo(r.hostColor);
       const hasOpenSaveSeat = Boolean(r.fromSave && r.openSeats?.length > 0);
       const canJoin = (!r.started && r.playerCount < r.maxPlayers) || hasOpenSaveSeat;
+      const idleHint = formatIdleHint(r.lastActivityAt, r.idleTimeoutMs);
       const card = document.createElement('div');
       card.className = 'public-room-card';
       card.innerHTML = `
@@ -1010,9 +1059,14 @@ async function refreshPublicRooms() {
             <span>👥 ${r.playerCount}/${r.maxPlayers} คน</span>
             <span>•</span>
             <span>${hasOpenSaveSeat ? `💾 โหลดเซฟ (ว่าง ${r.openSeats.length} ที่นั่ง)` : r.started ? '🎮 กำลังเล่นอยู่' : r.playerCount >= r.maxPlayers ? '🚫 เต็มแล้ว' : '🟢 รอผู้เล่น'}</span>
+            <span>•</span>
+            <span>🕒 ${escapeHtml(idleHint)}</span>
           </div>
         </div>
       `;
+      const actions = document.createElement('div');
+      actions.className = 'public-room-actions';
+
       const btn = document.createElement('button');
       btn.className = `btn btn-sm ${canJoin ? 'btn-secondary' : 'btn-outline'}`;
       btn.textContent = canJoin ? 'เข้าร่วม' : r.started ? 'เล่นอยู่' : 'เต็ม';
@@ -1023,7 +1077,30 @@ async function refreshPublicRooms() {
           joinRoomByCode(r.code).catch((err) => showToast(err.message, true));
         };
       }
-      card.appendChild(btn);
+      actions.appendChild(btn);
+
+      if (admin) {
+        const closeBtn = document.createElement('button');
+        closeBtn.className = 'btn btn-sm btn-kick';
+        closeBtn.textContent = '🗑️ ปิดห้อง';
+        closeBtn.title = `ปิดห้อง ${r.code} (สิทธิ์แอดมิน)`;
+        closeBtn.onclick = () =>
+          openConfirmModal(
+            '🛡️ ปิดห้องนี้ (แอดมิน)?',
+            `ต้องการปิดห้อง ${r.code} (หัวหน้าห้อง: ${r.hostName}) ทันทีหรือไม่? ผู้เล่นในห้องจะถูกพากลับหน้าแรก`,
+            'ยืนยันปิดห้อง',
+            async () => {
+              await api(`/api/rooms/${encodeURIComponent(r.code)}/close`, {});
+              closeModal();
+              showToast(`ปิดห้อง ${r.code} เรียบร้อยแล้ว`);
+              refreshPublicRooms();
+              fetchAccountOverview();
+            }
+          );
+        actions.appendChild(closeBtn);
+      }
+
+      card.appendChild(actions);
       list.appendChild(card);
     }
   } catch {
@@ -1054,6 +1131,7 @@ function renderLobby() {
   lastPhaseKey = null;
   wasMyTurn = false;
   resetHandTracker();
+  updatePageTitle(null, false);
 
   if (!SNAPSHOT) {
     $('account-bar').classList.remove('hidden');
@@ -1092,7 +1170,7 @@ function renderLobby() {
     left.className = 'waiting-player-left';
     left.innerHTML = `<span class="color-dot" style="background:${c.hex}"></span><strong>${escapeHtml(p.name)}</strong>`;
     if (p.id === SNAPSHOT.hostId) left.innerHTML += ' <span class="badge-passed">หัวหน้าห้อง</span>';
-    if (p.isBot) left.innerHTML += ' <span class="badge-passed">BOT</span>';
+    if (p.isBot) left.innerHTML += ' <span class="badge-passed">🤖 BOT</span>';
     row.appendChild(left);
 
     if (isHost && p.id !== SNAPSHOT.hostId) {
@@ -1535,6 +1613,7 @@ function render() {
   $('board-container').setAttribute('data-phase', game.phase);
 
   const isMyAction = renderTurnHero(game, self);
+  updatePageTitle(game, isMyAction);
   checkSeasonAndTurnFeedback(game, self, isMyAction);
   renderScoreboard(game, self);
   renderHandCenterStatus(game, self, isMyTurn);
@@ -3869,10 +3948,38 @@ async function init() {
   if (urlRoom) $('room-code-input').value = urlRoom.toUpperCase();
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && heldWorkerType && !dragState) {
+    if (e.key !== 'Escape') return;
+    if (!$('rules-backdrop').classList.contains('hidden')) {
+      $('rules-backdrop').classList.add('hidden');
+      return;
+    }
+    if (introActive) {
+      closeIntroOverlay(true);
+      return;
+    }
+    if (modalOpen && !$('modal-close').classList.contains('hidden')) {
+      closeModal();
+      return;
+    }
+    if (heldWorkerType && !dragState) {
       heldWorkerType = null;
       selectedWorkerType = 'regular';
       render();
+    }
+  });
+
+  $('room-code-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      $('btn-join-room').click();
+    }
+  });
+
+  $('player-name').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if ($('room-code-input').value.trim()) $('btn-join-room').click();
+      else $('btn-create-room').click();
     }
   });
 
@@ -3891,6 +3998,7 @@ async function init() {
   $('btn-google-logout').onclick = () => {
     SFX.click();
     saveAuth(null);
+    ACCOUNT_OVERVIEW = { user: null, isAdmin: false, activeRooms: [], saves: [] };
     window.google?.accounts?.id?.disableAutoSelect?.();
     showToast('ออกจากระบบ Google แล้ว (กลับสู่โหมดผู้เยี่ยมชม)');
     fetchAccountOverview();
@@ -4105,6 +4213,25 @@ async function init() {
         dangerZone.append(rematchBtn, lobbyBtn);
       }
 
+      if (isAdminUser()) {
+        const adminCloseBtn = document.createElement('button');
+        adminCloseBtn.className = 'choice-card';
+        adminCloseBtn.style.borderColor = '#e1b242';
+        adminCloseBtn.style.color = '#7c1d26';
+        adminCloseBtn.innerHTML = '<strong>🛡️ ปิดห้องนี้ถาวร (แอดมิน)</strong>';
+        adminCloseBtn.onclick = () =>
+          openConfirmModal(
+            '🛡️ ยืนยันปิดห้องถาวร (แอดมิน)?',
+            `ต้องการปิดห้อง ${SNAPSHOT.code} และนำผู้เล่นทุกคนกลับหน้าแรกทันทีหรือไม่?`,
+            'ยืนยันปิดห้อง',
+            async () => {
+              await api(`/api/rooms/${encodeURIComponent(SNAPSHOT.code)}/close`, {});
+              handleKickedFromRoom(`ปิดห้อง ${SNAPSHOT.code} เรียบร้อยแล้ว (แอดมิน)`, false);
+            }
+          );
+        dangerZone.appendChild(adminCloseBtn);
+      }
+
       const exitBtn = document.createElement('button');
       exitBtn.className = 'choice-card';
       exitBtn.style.borderColor = '#ef9a9a';
@@ -4153,8 +4280,16 @@ async function init() {
   };
 
   $('modal-close').onclick = closeModal;
+  $('modal-backdrop').addEventListener('click', (e) => {
+    if (e.target === $('modal-backdrop') && !$('modal-close').classList.contains('hidden')) {
+      closeModal();
+    }
+  });
   $('btn-hud-rules').onclick = () => $('rules-backdrop').classList.remove('hidden');
   $('rules-close').onclick = () => $('rules-backdrop').classList.add('hidden');
+  $('rules-backdrop').addEventListener('click', (e) => {
+    if (e.target === $('rules-backdrop')) $('rules-backdrop').classList.add('hidden');
+  });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && CONFIG?.realtime === 'poll' && SESSION) pollOnce();
   });

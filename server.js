@@ -22,6 +22,43 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, 'public');
 const MAX_BODY_BYTES = 65536;
 const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const DEFAULT_ADMIN_EMAILS = ['kaeosookkong@gmail.com'];
+const DEFAULT_ROOM_IDLE_TIMEOUT_MS = 10 * 60 * 1000;
+const BOT_HUMAN_NAMES = [
+  'ลอเรนโซ',
+  'โซเฟีย',
+  'มาร์โก',
+  'คามิลลา',
+  'มัตเตโอ',
+  'จูเลีย',
+  'ลูกา',
+  'เอเลนา',
+  'อันเดรีย',
+  'คลารา',
+  'ฟรานเชสโก',
+  'วาเลนตินา',
+  'ก้องเกียรติ',
+  'พิมพ์ชนก',
+  'ธนภัทร',
+  'ณัฐธิดา',
+  'ภานุวัฒน์',
+  'ชลธิชา',
+  'ศิรินทรา',
+  'ปวีณ์',
+  'นิโคลา',
+  'อเลสเซีย',
+  'รินรดา',
+  'ธีรภัทร',
+];
+
+function pickRandomBotName(existingLobby = []) {
+  const used = new Set((existingLobby || []).map((p) => String(p.name || '').trim().toLowerCase()));
+  const candidates = BOT_HUMAN_NAMES.filter((name) => !used.has(name.toLowerCase()));
+  if (candidates.length > 0) {
+    return candidates[randomInt(candidates.length)];
+  }
+  return `${BOT_HUMAN_NAMES[randomInt(BOT_HUMAN_NAMES.length)]} ${randomInt(9) + 2}`;
+}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -252,8 +289,13 @@ export function createUpstashStore(url, token) {
       const keys = codes.map((c) => key(c));
       const values = await exec(['MGET', ...keys]);
       const out = [];
+      const staleCodes = [];
       for (let i = 0; i < codes.length; i++) {
         if (values?.[i]) out.push(JSON.parse(values[i]));
+        else staleCodes.push(codes[i]);
+      }
+      if (staleCodes.length > 0) {
+        await exec(['SREM', indexKey, ...staleCodes]).catch(() => {});
       }
       return out;
     },
@@ -388,11 +430,95 @@ export function createApiHandler({
   googleClientId = process.env.GOOGLE_CLIENT_ID || '',
   authSecret = process.env.AUTH_SECRET || process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || DEFAULT_LOCAL_SECRET,
   verifyGoogleToken = verifyGoogleIdToken,
+  adminEmails = null,
+  roomIdleTimeoutMs = DEFAULT_ROOM_IDLE_TIMEOUT_MS,
 } = {}) {
   const roomStore = store || createMemoryStore();
   const liveClients = new Map();
   const liveBotTimers = new Map();
   let closed = false;
+
+  const rawAdminEmails = Array.isArray(adminEmails)
+    ? adminEmails
+    : [...DEFAULT_ADMIN_EMAILS, ...String(process.env.ADMIN_EMAILS || '').split(',')];
+  const adminEmailSet = new Set(
+    rawAdminEmails.map((email) => String(email || '').trim().toLowerCase()).filter(Boolean)
+  );
+  const idleTimeoutMs = Number.isFinite(Number(roomIdleTimeoutMs)) && Number(roomIdleTimeoutMs) >= 0
+    ? Number(roomIdleTimeoutMs)
+    : DEFAULT_ROOM_IDLE_TIMEOUT_MS;
+
+  function isAdminIdentity(identity) {
+    return Boolean(
+      identity?.isGoogle &&
+      identity.user?.email &&
+      adminEmailSet.has(String(identity.user.email).trim().toLowerCase())
+    );
+  }
+
+  function getRoomLastActivity(room) {
+    return Number(room?.lastActivityAt || room?.createdAt || 0);
+  }
+
+  function isRoomExpired(room, now = Date.now()) {
+    if (idleTimeoutMs <= 0 || !room) return false;
+    const last = getRoomLastActivity(room);
+    return last > 0 && now - last > idleTimeoutMs;
+  }
+
+  function disconnectRoomClients(code, reason = null) {
+    const upper = String(code || '').toUpperCase();
+    clearBotTimer(upper);
+    const clients = liveClients.get(upper);
+    if (clients) {
+      for (const c of clients) {
+        if (!c.res.writableEnded) {
+          if (reason) c.res.write(`event: kicked\ndata: ${JSON.stringify({ message: reason })}\n\n`);
+          c.res.end();
+        }
+      }
+      clients.clear();
+      liveClients.delete(upper);
+    }
+  }
+
+  async function closeRoomInternal(code, reason = 'ห้องนี้ถูกปิดแล้ว') {
+    const upper = String(code || '').toUpperCase();
+    disconnectRoomClients(upper, reason);
+    await roomStore.delete(upper);
+  }
+
+  async function expireIfIdle(room) {
+    if (!isRoomExpired(room)) return false;
+    await closeRoomInternal(room.code, 'ห้องถูกปิดอัตโนมัติเนื่องจากไม่มีการเคลื่อนไหวเกิน 10 นาที');
+    return true;
+  }
+
+  async function listActiveRooms() {
+    const all = await roomStore.list();
+    const now = Date.now();
+    const active = [];
+    const expired = [];
+    for (const r of all || []) {
+      if (!r) continue;
+      if (isRoomExpired(r, now)) expired.push(r);
+      else active.push(r);
+    }
+    if (expired.length > 0) {
+      await Promise.all(
+        expired.map((r) => closeRoomInternal(r.code, 'ห้องถูกปิดอัตโนมัติเนื่องจากไม่มีการเคลื่อนไหวเกิน 10 นาที'))
+      );
+    }
+    return active;
+  }
+
+  const idleSweepTimer =
+    !serverless && idleTimeoutMs > 0
+      ? setInterval(() => {
+          if (!closed) listActiveRooms().catch(() => {});
+        }, Math.min(60000, Math.max(5000, Math.floor(idleTimeoutMs / 2))))
+      : null;
+  if (idleSweepTimer) idleSweepTimer.unref();
 
   async function mutateRoom(code, mutator, { maxRetries = 6 } = {}) {
     const upper = String(code || '').toUpperCase();
@@ -409,6 +535,12 @@ export function createApiHandler({
         room = await roomStore.get(upper);
       }
       if (!room) throw Object.assign(new Error('ไม่พบห้องนี้'), { status: 404 });
+      if (await expireIfIdle(room)) {
+        throw Object.assign(new Error('ห้องถูกปิดอัตโนมัติเนื่องจากไม่มีการเคลื่อนไหวเกิน 10 นาที'), {
+          status: 404,
+          expired: true,
+        });
+      }
 
       const outcome = await mutator(room);
       if (outcome?.skipSave) {
@@ -420,6 +552,7 @@ export function createApiHandler({
       }
 
       room.version = (room.version || 0) + 1;
+      room.lastActivityAt = Date.now();
       if (typeof roomStore.compareAndSetRaw === 'function') {
         const ok = await roomStore.compareAndSetRaw(upper, prevRaw, room);
         if (ok) return { room, result: outcome?.result, saved: true };
@@ -504,6 +637,12 @@ export function createApiHandler({
   async function getRoomAndAuth(code, req, bodyToken = '') {
     const room = await roomStore.get(code);
     if (!room) throw Object.assign(new Error('ไม่พบห้องนี้'), { status: 404 });
+    if (await expireIfIdle(room)) {
+      throw Object.assign(new Error('ห้องถูกปิดอัตโนมัติเนื่องจากไม่มีการเคลื่อนไหวเกิน 10 นาที'), {
+        status: 404,
+        expired: true,
+      });
+    }
     const member = authenticateMember(room, req, bodyToken);
     return { room, member };
   }
@@ -563,17 +702,17 @@ export function createApiHandler({
         };
         await roomStore.setJson(`viti:user:${user.uid}`, user, 90 * 86400);
         const authToken = signAuthToken(user, authSecret);
-        sendJson(res, 200, { authToken, user });
+        sendJson(res, 200, { authToken, user, isAdmin: isAdminIdentity({ isGoogle: true, user }) });
         return true;
       }
 
       if (req.method === 'GET' && pathname === '/api/auth/me') {
         const identity = resolveRequestIdentity(req);
         if (!identity) {
-          sendJson(res, 200, { user: null, uid: null, activeRooms: [], saves: [] });
+          sendJson(res, 200, { user: null, uid: null, isAdmin: false, activeRooms: [], saves: [] });
           return true;
         }
-        const allRooms = await roomStore.list();
+        const allRooms = await listActiveRooms();
         const activeRooms = allRooms
           .filter((r) => r.lobby?.some((p) => !p.isBot && p.userId && p.userId === identity.uid))
           .map((r) => {
@@ -593,6 +732,7 @@ export function createApiHandler({
         sendJson(res, 200, {
           user: identity.user,
           uid: identity.uid,
+          isAdmin: isAdminIdentity(identity),
           activeRooms,
           saves,
         });
@@ -675,6 +815,7 @@ export function createApiHandler({
         loaderSeat.claimed = true;
         loaderSeat.userId = identity.uid;
 
+        const now = Date.now();
         const room = {
           code,
           hostId: loaderSeat.id,
@@ -683,7 +824,8 @@ export function createApiHandler({
           chat: save.chat || [],
           kickedTokens: [],
           fromSave: true,
-          createdAt: Date.now(),
+          createdAt: now,
+          lastActivityAt: now,
           version: 1,
         };
         if (serverless) runBotsSync(room);
@@ -717,7 +859,7 @@ export function createApiHandler({
       }
 
       if (req.method === 'GET' && pathname === '/api/rooms') {
-        const all = await roomStore.list();
+        const all = await listActiveRooms();
         const summaries = all
           .map((r) => {
             const host = r.lobby?.find((p) => p.id === r.hostId) || r.lobby?.[0];
@@ -726,6 +868,7 @@ export function createApiHandler({
                   .filter((p) => !p.isBot && !p.claimed)
                   .map((p) => ({ id: p.id, name: p.name, color: p.color }))
               : [];
+            const lastActivityAt = getRoomLastActivity(r);
             return {
               code: r.code,
               hostName: host?.name || 'Host',
@@ -736,6 +879,8 @@ export function createApiHandler({
               fromSave: Boolean(r.fromSave),
               openSeats,
               createdAt: r.createdAt || 0,
+              lastActivityAt,
+              idleTimeoutMs,
             };
           })
           .sort((a, b) => {
@@ -755,6 +900,7 @@ export function createApiHandler({
         const code = await generateRoomCode(roomStore);
         const playerId = `p_${makeToken().slice(0, 8)}`;
         const token = makeToken();
+        const now = Date.now();
         const room = {
           code,
           hostId: playerId,
@@ -762,7 +908,8 @@ export function createApiHandler({
           game: null,
           chat: [],
           kickedTokens: [],
-          createdAt: Date.now(),
+          createdAt: now,
+          lastActivityAt: now,
           version: 1,
         };
         await roomStore.set(code, room);
@@ -776,7 +923,7 @@ export function createApiHandler({
         return true;
       }
 
-      const match = pathname.match(/^\/api\/rooms\/([A-Za-z0-9]+)\/(join|rejoin|bot|kick|leave|start|action|chat|restart|events|state)$/);
+      const match = pathname.match(/^\/api\/rooms\/([A-Za-z0-9]+)\/(join|rejoin|bot|kick|leave|start|action|chat|restart|close|events|state)$/);
       if (match) {
         const [, rawCode, endpoint] = match;
         const code = rawCode.toUpperCase();
@@ -925,10 +1072,9 @@ export function createApiHandler({
               } else {
                 if (r.lobby.length >= 6) throw Object.assign(new Error('ห้องเต็มแล้ว (สูงสุด 6 คน)'), { status: 400 });
                 const freeColor = PLAYER_COLORS.find((c) => !r.lobby.some((p) => p.color === c.id))?.id;
-                const botNum = r.lobby.filter((p) => p.isBot).length + 1;
                 r.lobby.push({
                   id: `bot_${makeToken().slice(0, 6)}`,
-                  name: `บอท ${botNum}`,
+                  name: pickRandomBotName(r.lobby),
                   color: freeColor,
                   isBot: true,
                 });
@@ -1036,15 +1182,7 @@ export function createApiHandler({
               return {};
             });
             if (deleted) {
-              clearBotTimer(code);
-              const clients = liveClients.get(code);
-              if (clients) {
-                for (const c of clients) {
-                  if (!c.res.writableEnded) c.res.end();
-                }
-                clients.clear();
-                liveClients.delete(code);
-              }
+              disconnectRoomClients(code);
               sendJson(res, 200, { ok: true });
               return true;
             }
@@ -1068,6 +1206,18 @@ export function createApiHandler({
             sendJson(res, 200, { ok: true, version: room.version, snapshot: buildSnapshot(room, memberId) });
             return true;
           }
+
+          if (endpoint === 'close') {
+            const identity = resolveRequestIdentity(req);
+            if (!isAdminIdentity(identity)) {
+              throw Object.assign(new Error('เฉพาะแอดมินเท่านั้นที่ปิดห้องได้'), { status: 403 });
+            }
+            const room = await roomStore.get(code);
+            if (!room) throw Object.assign(new Error('ไม่พบห้องนี้'), { status: 404 });
+            await closeRoomInternal(code, 'ห้องนี้ถูกปิดโดยผู้ดูแลระบบ');
+            sendJson(res, 200, { ok: true, code });
+            return true;
+          }
         }
       }
 
@@ -1075,13 +1225,18 @@ export function createApiHandler({
       return true;
     } catch (err) {
       const status = err.status || 400;
-      sendJson(res, status, { error: err.message || 'เกิดข้อผิดพลาด', ...(err.kicked ? { kicked: true } : {}) });
+      sendJson(res, status, {
+        error: err.message || 'เกิดข้อผิดพลาด',
+        ...(err.kicked ? { kicked: true } : {}),
+        ...(err.expired ? { expired: true } : {}),
+      });
       return true;
     }
   }
 
   handler.close = () => {
     closed = true;
+    if (idleSweepTimer) clearInterval(idleSweepTimer);
     for (const timer of liveBotTimers.values()) clearTimeout(timer);
     liveBotTimers.clear();
     for (const clients of liveClients.values()) {
@@ -1103,8 +1258,26 @@ export function createVercelHandler() {
   return createApiHandler({ serverless: true, store });
 }
 
-export function createAppServer({ botDelayMs = 450, serverless = false, store, googleClientId, authSecret, verifyGoogleToken } = {}) {
-  const apiHandler = createApiHandler({ botDelayMs, serverless, store, googleClientId, authSecret, verifyGoogleToken });
+export function createAppServer({
+  botDelayMs = 450,
+  serverless = false,
+  store,
+  googleClientId,
+  authSecret,
+  verifyGoogleToken,
+  adminEmails,
+  roomIdleTimeoutMs,
+} = {}) {
+  const apiHandler = createApiHandler({
+    botDelayMs,
+    serverless,
+    store,
+    googleClientId,
+    authSecret,
+    verifyGoogleToken,
+    adminEmails,
+    roomIdleTimeoutMs,
+  });
 
   function serveStatic(reqPath, res) {
     const rel = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
