@@ -1730,3 +1730,173 @@ body.action-busy .choice-card {
   .intro-cards-stage { grid-template-columns: 1fr; }
   .intro-crest-mid { margin: 0 auto; }
 }
+
+/* SPECTATOR MODE & DRAW-THEN-ACT VISITOR STEP STYLES */
+.waiting-spectators {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+.waiting-spectators h4 {
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+.spectator-roster-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.spectator-name-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.84rem;
+  color: var(--ink);
+}
+.spectator-name-item.is-self {
+  border-color: var(--gold);
+  background: #fff6dc;
+  font-weight: 600;
+}
+
+.waiting-chat-box {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.waiting-chat-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.waiting-chat-messages {
+  max-height: 140px;
+  min-height: 60px;
+  overflow-y: auto;
+  background: #fbf4e4;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.chat-spectator-tag {
+  display: inline-block;
+  padding: 0 5px;
+  margin-right: 4px;
+  border-radius: 4px;
+  background: #4e5d6c;
+  color: #fffaf0;
+  font-size: 0.68rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.chat-spectator-name {
+  color: #3a4a58;
+}
+
+.hand-dock.spectator-mode {
+  min-height: 50px;
+  height: auto;
+  padding: 8px 14px;
+}
+.spectator-dock-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.spectator-dock-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.spectator-mode-tag {
+  background: #3a4a58;
+  color: #fff7e4;
+  border: 1px solid #c9972c;
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+.spectator-dock-text {
+  color: #f4e6cb;
+  font-size: 0.84rem;
+}
+.spectator-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.spectator-dock-actions .btn-outline,
+.spectator-dock-actions .btn-ghost {
+  color: #fff7e4;
+  border-color: rgba(247, 217, 142, 0.55);
+}
+.spectator-dock-actions .btn-outline:hover,
+.spectator-dock-actions .btn-ghost:hover {
+  background: rgba(255, 250, 240, 0.14);
+}
+
+.drawn-spotlight-box {
+  background: linear-gradient(135deg, #fffaf0 0%, #fef1cf 100%);
+  border: 2px solid #c9972c;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 4px 12px rgba(201, 151, 44, 0.18);
+}
+.drawn-spotlight-box img {
+  width: 68px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1.5px solid #c9972c;
+  flex-shrink: 0;
+}
+.drawn-spotlight-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #7c1d26;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.drawn-spotlight-title {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 2px 0;
+}
+.plant-vine-card.is-drawn-spotlight {
+  border-color: #c9972c;
+  background: #fff9e6;
+  box-shadow: 0 0 0 2px rgba(201, 151, 44, 0.28);
+}
+.drawn-new-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #c9972c;
+  color: #2a1810;
+  font-size: 0.66rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+

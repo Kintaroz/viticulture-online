@@ -65,6 +65,7 @@
           <div class="join-row">
             <input id="room-code-input" type="text" maxlength="6" placeholder="รหัสห้อง (4 ตัว)" />
             <button id="btn-join-room" class="btn btn-secondary">เข้าร่วม</button>
+            <button id="btn-spectate-room" class="btn btn-outline" type="button" title="เข้าชมเกมในโหมดผู้เข้าชม">👁️ เข้าชม</button>
           </div>
         </div>
       </div>
@@ -97,11 +98,25 @@
         <div id="waiting-player-list" class="player-list"></div>
       </div>
 
+      <div id="waiting-spectators-box" class="waiting-spectators hidden">
+        <h4>👁️ ผู้เข้าชมในห้อง (<span id="waiting-spectator-count">0</span>)</h4>
+        <div id="waiting-spectator-list" class="spectator-roster-list"></div>
+      </div>
+
       <div id="host-controls" class="host-controls hidden">
         <button id="btn-add-bot" class="btn btn-outline">+ เพิ่มบอท (Bot)</button>
         <button id="btn-start-game" class="btn btn-primary btn-lg">เริ่มเกมเลย!</button>
       </div>
       <div id="guest-wait-msg" class="guest-wait-msg hidden">รอหัวหน้าห้องกดเริ่มเกม...</div>
+
+      <div class="waiting-chat-box">
+        <div class="waiting-chat-title">💬 แชทในห้องรอ</div>
+        <div id="waiting-chat-messages" class="chat-messages waiting-chat-messages"></div>
+        <form id="waiting-chat-form" class="chat-form">
+          <input id="waiting-chat-input" type="text" maxlength="200" placeholder="พิมพ์ทักทายในห้อง..." />
+          <button type="submit" class="btn btn-sm btn-primary">ส่ง</button>
+        </form>
+      </div>
     </main>
 
     <section id="public-rooms-panel" class="card-panel public-rooms-panel">
@@ -147,6 +162,7 @@
           <div id="held-worker-indicator" class="held-worker-indicator hidden"></div>
         </div>
         <div class="hud-right">
+          <button id="btn-hud-spectators" class="btn btn-sm btn-outline hidden" type="button" title="ดูรายชื่อผู้เข้าชมในห้อง">👁️ ผู้ชม <span id="hud-spectator-count">0</span></button>
           <button id="btn-hud-sound" class="btn btn-sm btn-outline" title="เปิด/ปิดเสียงเอฟเฟกต์">🔊 เสียง</button>
           <button id="btn-hud-copy" class="btn btn-sm btn-outline">ห้อง: <span id="hud-code">----</span></button>
           <button id="btn-hud-rules" class="btn btn-sm btn-outline">กติกา</button>
@@ -246,7 +262,7 @@
 
     <!-- ROW 3: NON-OVERLAPPING BOTTOM HAND DOCK WITH CENTER MONEY & WORKERS -->
     <section id="hand-dock" class="hand-dock">
-      <div class="hand-dock-bar">
+      <div id="hand-dock-bar" class="hand-dock-bar">
         <div class="hand-dock-left">
           <span class="hand-dock-title">🃏 ไพ่มือ (<span id="hand-total-badge">0</span>/7)</span>
           <div id="hand-tabs" class="hand-tabs"></div>
@@ -261,6 +277,18 @@
         <button id="btn-toggle-hand" class="btn btn-sm btn-outline">พับลง ▾</button>
       </div>
       <div id="hand-fan" class="hand-fan"></div>
+
+      <div id="spectator-dock-bar" class="spectator-dock-bar hidden">
+        <div class="spectator-dock-info">
+          <span class="spectator-mode-tag">👁️ โหมดผู้เข้าชม</span>
+          <span id="spectator-dock-text" class="spectator-dock-text">ชมกระดานและไร่องุ่นทุกคนแบบเรียลไทม์ • ซ่อนไพ่ในมือผู้เล่น</span>
+        </div>
+        <div class="spectator-dock-actions">
+          <button id="btn-spectator-roster" class="btn btn-sm btn-outline" type="button">👁️ รายชื่อผู้ชม (<span id="spectator-dock-count">0</span>)</button>
+          <button id="btn-spectator-chat" class="btn btn-sm btn-secondary" type="button">💬 แชทในห้อง</button>
+          <button id="btn-spectator-leave" class="btn btn-sm btn-ghost" type="button">🚪 ออกจากห้อง</button>
+        </div>
+      </div>
     </section>
   </section>
 

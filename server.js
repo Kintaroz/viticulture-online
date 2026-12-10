@@ -391,13 +391,19 @@ function makeToken() {
   return randomBytes(16).toString('hex');
 }
 
+const MAX_SPECTATORS = 20;
+
 function buildSnapshot(room, viewerId) {
+  const spectators = Array.isArray(room.spectators) ? room.spectators : [];
+  const viewerRole = spectators.some((s) => s.id === viewerId) ? 'spectator' : 'player';
   return {
     code: room.code,
     version: room.version || 0,
     hostId: room.hostId,
     viewerId,
+    viewerRole,
     lobby: room.lobby.map(({ id, name, color, isBot }) => ({ id, name, color, isBot })),
+    spectators: spectators.map(({ id, name }) => ({ id, name })),
     started: Boolean(room.game),
     game: room.game ? sanitizeStateForPlayer(room.game, viewerId) : null,
     chat: room.chat,
@@ -623,18 +629,27 @@ export function createApiHandler({
     liveBotTimers.set(room.code, timer);
   }
 
-  function authenticateMember(room, req, bodyToken = '') {
+  function authenticateMember(room, req, bodyToken = '', { allowSpectator = false } = {}) {
     const header = req.headers.authorization || '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : bodyToken;
     if (token && room.kickedTokens?.includes(token)) {
       throw Object.assign(new Error('คุณถูกหัวหน้าห้องเตะออกจากห้อง'), { status: 403, kicked: true });
     }
     const member = room.lobby.find((p) => !p.isBot && p.token === token);
-    if (!member) throw Object.assign(new Error('ยืนยันตัวตนไม่สำเร็จ'), { status: 401 });
-    return member;
+    if (member) {
+      return { id: member.id, name: member.name, color: member.color, token: member.token, role: 'player' };
+    }
+    const spec = (room.spectators || []).find((s) => s.token === token);
+    if (spec) {
+      if (!allowSpectator) {
+        throw Object.assign(new Error('โหมดผู้เข้าชมไม่สามารถทำรายการนี้ได้'), { status: 403 });
+      }
+      return { id: spec.id, name: spec.name, color: null, token: spec.token, role: 'spectator' };
+    }
+    throw Object.assign(new Error('ยืนยันตัวตนไม่สำเร็จ'), { status: 401 });
   }
 
-  async function getRoomAndAuth(code, req, bodyToken = '') {
+  async function getRoomAndAuth(code, req, bodyToken = '', options = {}) {
     const room = await roomStore.get(code);
     if (!room) throw Object.assign(new Error('ไม่พบห้องนี้'), { status: 404 });
     if (await expireIfIdle(room)) {
@@ -643,7 +658,7 @@ export function createApiHandler({
         expired: true,
       });
     }
-    const member = authenticateMember(room, req, bodyToken);
+    const member = authenticateMember(room, req, bodyToken, options);
     return { room, member };
   }
 
@@ -820,6 +835,7 @@ export function createApiHandler({
           code,
           hostId: loaderSeat.id,
           lobby: rebuiltLobby,
+          spectators: [],
           game: save.game,
           chat: save.chat || [],
           kickedTokens: [],
@@ -875,6 +891,9 @@ export function createApiHandler({
               hostColor: host?.color || 'red',
               playerCount: r.lobby?.length || 0,
               maxPlayers: 6,
+              spectatorCount: (r.spectators || []).length,
+              maxSpectators: MAX_SPECTATORS,
+              allowSpectate: true,
               started: Boolean(r.game),
               fromSave: Boolean(r.fromSave),
               openSeats,
@@ -905,6 +924,7 @@ export function createApiHandler({
           code,
           hostId: playerId,
           lobby: [{ id: playerId, name: cleanName, color, isBot: false, token, userId: identity?.uid || null, claimed: true }],
+          spectators: [],
           game: null,
           chat: [],
           kickedTokens: [],
@@ -917,20 +937,21 @@ export function createApiHandler({
           code,
           playerId,
           token,
+          viewerRole: 'player',
           version: room.version,
           snapshot: buildSnapshot(room, playerId),
         });
         return true;
       }
 
-      const match = pathname.match(/^\/api\/rooms\/([A-Za-z0-9]+)\/(join|rejoin|bot|kick|leave|start|action|chat|restart|close|events|state)$/);
+      const match = pathname.match(/^\/api\/rooms\/([A-Za-z0-9]+)\/(join|spectate|rejoin|bot|kick|leave|start|action|chat|restart|close|events|state)$/);
       if (match) {
         const [, rawCode, endpoint] = match;
         const code = rawCode.toUpperCase();
 
         if (req.method === 'GET' && endpoint === 'state') {
           const queryToken = url.searchParams.get('token') || '';
-          const { room, member } = await getRoomAndAuth(code, req, queryToken);
+          const { room, member } = await getRoomAndAuth(code, req, queryToken, { allowSpectator: true });
           const since = url.searchParams.get('since');
           const sinceNum = since !== null && since !== '' ? Number(since) : NaN;
           if (Number.isFinite(sinceNum) && (room.version || 0) <= sinceNum) {
@@ -951,7 +972,7 @@ export function createApiHandler({
             return true;
           }
           const queryToken = url.searchParams.get('token') || '';
-          const { room, member } = await getRoomAndAuth(code, req, queryToken);
+          const { room, member } = await getRoomAndAuth(code, req, queryToken, { allowSpectator: true });
 
           res.writeHead(200, {
             'Content-Type': 'text/event-stream; charset=utf-8',
@@ -1027,6 +1048,54 @@ export function createApiHandler({
           return true;
         }
 
+        if (req.method === 'POST' && endpoint === 'spectate') {
+          const body = await readJsonBody(req);
+          const identity = resolveRequestIdentity(req);
+          const { room, result: joined } = await mutateRoom(code, (r) => {
+            if (!Array.isArray(r.spectators)) r.spectators = [];
+            const rawName = String(body.name || identity?.user?.name || '').trim().slice(0, 20);
+            const existingByUid = identity?.uid ? r.spectators.find((s) => s.userId && s.userId === identity.uid) : null;
+            if (existingByUid) {
+              if (rawName) existingByUid.name = rawName;
+              return { result: { playerId: existingByUid.id, token: existingByUid.token } };
+            }
+            if (r.spectators.length >= MAX_SPECTATORS) {
+              throw Object.assign(new Error(`ผู้เข้าชมในห้องเต็มแล้ว (สูงสุด ${MAX_SPECTATORS} คน)`), { status: 400 });
+            }
+            const usedNames = new Set([
+              ...(r.lobby || []).map((p) => p.name.toLowerCase()),
+              ...r.spectators.map((s) => s.name.toLowerCase()),
+            ]);
+            let cleanName = rawName || `ผู้เข้าชม ${r.spectators.length + 1}`;
+            if (usedNames.has(cleanName.toLowerCase())) {
+              let suffix = 2;
+              const base = cleanName.slice(0, 16);
+              while (usedNames.has(`${base} (${suffix})`.toLowerCase()) && suffix < 99) suffix += 1;
+              cleanName = `${base} (${suffix})`.slice(0, 20);
+            }
+            const specId = `spec_${makeToken().slice(0, 8)}`;
+            const token = makeToken();
+            r.spectators.push({
+              id: specId,
+              name: cleanName,
+              token,
+              userId: identity?.uid || null,
+              joinedAt: Date.now(),
+            });
+            return { result: { playerId: specId, token } };
+          });
+          broadcastRoom(room);
+          sendJson(res, 200, {
+            code,
+            playerId: joined.playerId,
+            token: joined.token,
+            viewerRole: 'spectator',
+            version: room.version,
+            snapshot: buildSnapshot(room, joined.playerId),
+          });
+          return true;
+        }
+
         if (req.method === 'POST' && endpoint === 'rejoin') {
           const body = await readJsonBody(req);
           const identity = resolveRequestIdentity(req);
@@ -1039,20 +1108,27 @@ export function createApiHandler({
             const m =
               (identity?.uid ? r.lobby.find((p) => !p.isBot && p.userId === identity.uid) : null) ||
               (reqToken ? r.lobby.find((p) => !p.isBot && p.token === reqToken) : null);
-            if (!m) {
-              throw Object.assign(new Error('ไม่พบที่นั่งของคุณในห้องนี้'), { status: 403 });
+            if (m) {
+              if (m.claimed) {
+                return { skipSave: true, result: { id: m.id, token: m.token, role: 'player' } };
+              }
+              m.claimed = true;
+              return { result: { id: m.id, token: m.token, role: 'player' } };
             }
-            if (m.claimed) {
-              return { skipSave: true, result: m };
+            const spec =
+              (reqToken ? (r.spectators || []).find((s) => s.token === reqToken) : null) ||
+              (body.asSpectator && identity?.uid ? (r.spectators || []).find((s) => s.userId === identity.uid) : null);
+            if (spec) {
+              return { skipSave: true, result: { id: spec.id, token: spec.token, role: 'spectator' } };
             }
-            m.claimed = true;
-            return { result: m };
+            throw Object.assign(new Error('ไม่พบที่นั่งของคุณในห้องนี้'), { status: 403 });
           });
           if (saved) broadcastRoom(room);
           sendJson(res, 200, {
             code: room.code,
             playerId: member.id,
             token: member.token,
+            viewerRole: member.role,
             version: room.version,
             snapshot: buildSnapshot(room, member.id),
           });
@@ -1119,11 +1195,12 @@ export function createApiHandler({
             const text = String(body.text || '').trim().slice(0, 200);
             if (!text) throw Object.assign(new Error('ข้อความว่างเปล่า'), { status: 400 });
             const { room, result: memberId } = await mutateRoom(code, (r) => {
-              const member = authenticateMember(r, req, body.token);
+              const member = authenticateMember(r, req, body.token, { allowSpectator: true });
               r.chat.push({
                 id: makeToken().slice(0, 8),
                 name: member.name,
-                color: member.color,
+                color: member.role === 'spectator' ? 'spectator' : member.color,
+                isSpectator: member.role === 'spectator',
                 text,
                 ts: Date.now(),
               });
@@ -1168,23 +1245,38 @@ export function createApiHandler({
           }
 
           if (endpoint === 'leave') {
-            const { room, deleted } = await mutateRoom(code, (r) => {
-              const member = authenticateMember(r, req, body.token);
+            const { room, deleted, result: leaveInfo } = await mutateRoom(code, (r) => {
+              const member = authenticateMember(r, req, body.token, { allowSpectator: true });
+              if (member.role === 'spectator') {
+                r.spectators = (r.spectators || []).filter((s) => s.id !== member.id);
+                return { result: { memberId: member.id, role: 'spectator' } };
+              }
               if (r.game) throw Object.assign(new Error('เกมเริ่มไปแล้ว'), { status: 400 });
               r.lobby = r.lobby.filter((p) => p.id !== member.id);
               const remainingHumans = r.lobby.filter((p) => !p.isBot);
               if (remainingHumans.length === 0) {
-                return { deleteRoom: true };
+                return { deleteRoom: true, result: { memberId: member.id, role: 'player' } };
               }
               if (r.hostId === member.id) {
                 r.hostId = remainingHumans[0].id;
               }
-              return {};
+              return { result: { memberId: member.id, role: 'player' } };
             });
             if (deleted) {
               disconnectRoomClients(code);
               sendJson(res, 200, { ok: true });
               return true;
+            }
+            if (!serverless && leaveInfo?.memberId) {
+              const clients = liveClients.get(code);
+              if (clients) {
+                for (const c of [...clients]) {
+                  if (c.playerId === leaveInfo.memberId && !c.res.writableEnded) {
+                    c.res.end();
+                    clients.delete(c);
+                  }
+                }
+              }
             }
             broadcastRoom(room);
             sendJson(res, 200, { ok: true });

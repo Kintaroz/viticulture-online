@@ -315,6 +315,7 @@ export function createGame(lobbyPlayers, { randomizeOrder = true } = {}) {
     pendingCaravan: null,
     pendingSwindler: null,
     pendingQueen: null,
+    pendingVisitorStep: null,
     drawSeq: 0,
     recentDraws: [],
   };
@@ -577,6 +578,7 @@ export function endOfYear(state) {
   state.pendingCaravan = null;
   state.pendingSwindler = null;
   state.pendingQueen = null;
+  state.pendingVisitorStep = null;
   for (const p of state.players) {
     agePlayerGrapes(p, 1);
     agePlayerWines(p, 1);
@@ -860,8 +862,19 @@ function formatVisitorChoiceSummary(player, card, payload = {}) {
       parts.push(payload.mode === 'buy' ? 'จ่าย 2 ลีรา รับองุ่น' : 'ทิ้งองุ่นรับ +2 ลีรา/+1 VP');
     } else if (card.id === 'sv_11' && payload.mode === 'draw') {
       parts.push('จ่าย 4 ลีรา จั่วผู้มาเยือนหนาว 3 ใบ');
+    } else if (card.id === 'sv_17' && payload.mode === 'switch') {
+      parts.push('สลับต้นองุ่น 2 แปลง');
     } else {
-      const modeMap = { build: 'สร้างสิ่งก่อสร้าง', plant: 'ปลูกองุ่น', both: 'ทำทั้ง 2 อย่าง', switch: 'ย้ายคนงาน', harvest: 'เก็บเกี่ยว' };
+      const modeMap = {
+        build: 'สร้างสิ่งก่อสร้าง',
+        plant: 'ปลูกองุ่น',
+        both: 'ทำทั้ง 2 อย่าง',
+        switch: 'ย้ายคนงาน',
+        harvest: 'เก็บเกี่ยว',
+        draw_plant: 'จั่วพันธุ์องุ่น 1 ใบ แล้วเลือกปลูก',
+        order_make_wine: 'จั่วออเดอร์ไวน์ 1 ใบ แล้วทำไวน์',
+        lira_visitor: 'รับ 3 ลีรา + จั่วผู้มาเยือนฤดูร้อน',
+      };
       if (modeMap[payload.mode]) parts.push(modeMap[payload.mode]);
     }
   }
@@ -932,7 +945,7 @@ function formatVisitorLogMessage(player, card, payload, bonusMode = '') {
   return `${player.name} เล่น${rolePrefix}${card.name}${slotSuffix} — เอฟเฟกต์: ${card.desc}${chosen ? ` | เลือก: ${chosen}` : ''}`;
 }
 
-function resolveVisitorCard(state, player, deckKey, payload, { bonusPending = false } = {}) {
+function resolveVisitorCard(state, player, deckKey, payload, { bonusPending = false, placedWorkerType = null } = {}) {
   const { cardId } = payload || {};
   const card = player.hand[deckKey].find((c) => c.id === cardId);
   if (!card) throw new Error('ไม่พบการ์ดผู้มาเยือนในมือ');
@@ -1113,9 +1126,22 @@ function resolveVisitorCard(state, player, deckKey, payload, { bonusPending = fa
         fa.vines[ia] = vb;
         fb.vines[ib] = va;
       } else {
-        drawCards(state, player, 'vine', 1);
-        if ((payload.placements || []).length > 0) {
-          plantVines(state, player, payload.placements.slice(0, 1));
+        const drawn = drawCards(state, player, 'vine', 1);
+        if (Array.isArray(payload.placements)) {
+          if (payload.placements.length > 0) {
+            plantVines(state, player, payload.placements.slice(0, 1));
+          }
+        } else if (player.hand.vine.length > 0) {
+          state.pendingVisitorStep = {
+            type: 'landscaper_plant',
+            playerId: player.id,
+            visitorId: card.id,
+            visitorName: card.name,
+            season: 'summer',
+            drawnCardId: drawn[0]?.id || null,
+            maxCount: 1,
+            grantBonusVisitorAfter: bonusPending,
+          };
         }
       }
       break;
@@ -1179,22 +1205,37 @@ function resolveVisitorCard(state, player, deckKey, payload, { bonusPending = fa
       break;
     }
     case 'sv_24': {
-      // ponytail: executes chosen Winter action immediately in Summer without bonus using 1 available worker
+      // executes chosen Winter action immediately in Summer without bonus using 1 remaining available worker
       const wa = payload.winterAction || {};
       const wt = wa.workerType || 'regular';
-      if (player.workersAvailable[wt] < 1) throw new Error('ไม่มีคนงานเหลือสำหรับนักวางแผน');
+      if (!['regular', 'grande', 'gray'].includes(wt)) {
+        throw new Error('ชนิดคนงานไม่ถูกต้อง');
+      }
+      const remainingOfType = player.workersAvailable[wt] - (wt === placedWorkerType ? 1 : 0);
+      if (remainingOfType < 1) throw new Error('ไม่มีคนงานเหลือสำหรับนักวางแผน');
       const validIds = BOARD_ACTIONS.winter.map((a) => a.id);
       if (!validIds.includes(wa.actionId)) throw new Error('กรุณาเลือกช่องแอ็กชันฤดูหนาว');
       const space = state.boardSlots[wa.actionId];
       const idx = wa.slotIndex ?? space.slots.findIndex((s) => s === null);
+      let useOverflow = false;
       if (idx === -1 || idx === 'overflow') {
         if (wt !== 'grande') throw new Error('ช่องฤดูหนาวนี้เต็มแล้ว (ต้องใช้ Grande)');
+        useOverflow = true;
+      } else {
+        if (typeof idx !== 'number' || idx < 0 || idx >= space.slots.length) {
+          throw new Error('ตำแหน่งช่องฤดูหนาวไม่ถูกต้อง');
+        }
+        if (space.slots[idx] !== null) {
+          if (wt !== 'grande') throw new Error('ช่องนี้มีคนวางอยู่แล้ว');
+          useOverflow = true;
+        }
+      }
+      executeWorkerAction(state, player, wa.actionId, false, wa.subPayload || {}, { placedWorkerType: null });
+      if (useOverflow) {
         space.grandeOverflow.push({ playerId: player.id, workerType: wt });
       } else {
-        if (space.slots[idx] !== null) throw new Error('ช่องนี้มีคนวางอยู่แล้ว');
         space.slots[idx] = { playerId: player.id, workerType: wt };
       }
-      executeWorkerAction(state, player, wa.actionId, false, wa.subPayload || {});
       player.workersAvailable[wt] -= 1;
       break;
     }
@@ -1212,8 +1253,12 @@ function resolveVisitorCard(state, player, deckKey, payload, { bonusPending = fa
       const targets = payload.targets || [];
       if (targets.length === 0 || targets.length > 2) throw new Error('กรุณาเลือกดึงคนงาน 1–2 ตัว');
       if (player.lira < 2) throw new Error('ต้องมีอย่างน้อย 2 ลีรา');
-      // Validate all targets before mutating
+      // Validate all targets (including uniqueness) before mutating
+      const seenTargets = new Set();
       for (const t of targets) {
+        const key = `${t.actionId}:${Boolean(t.isOverflow)}:${t.slotIndex}`;
+        if (seenTargets.has(key)) throw new Error('เลือกคนงานซ้ำกัน');
+        seenTargets.add(key);
         if (t.actionId === 'gain_lira') {
           const tok = state.boardSlots.gain_lira[t.slotIndex];
           if (!tok || tok.playerId !== player.id) throw new Error('ไม่พบคนงานของคุณในช่องนั้น');
@@ -1439,7 +1484,19 @@ function resolveVisitorCard(state, player, deckKey, payload, { bonusPending = fa
       break;
     }
     case 'wv_07': {
-      if (payload.recipes?.length) {
+      if (payload.mode === 'order_make_wine') {
+        const drawn = drawCards(state, player, 'order', 1);
+        state.pendingVisitorStep = {
+          type: 'crusher_make_wine',
+          playerId: player.id,
+          visitorId: card.id,
+          visitorName: card.name,
+          season: 'winter',
+          drawnCardId: drawn[0]?.id || null,
+          maxCount: 2,
+          grantBonusVisitorAfter: bonusPending,
+        };
+      } else if (payload.recipes?.length) {
         drawCards(state, player, 'order', 1);
         makeWines(player, payload.recipes.slice(0, 2));
       } else {
@@ -1794,7 +1851,7 @@ function resolveVisitorCard(state, player, deckKey, payload, { bonusPending = fa
 
 export function canPlaceWorker(state, player, actionId, slotIndex, workerType) {
   if (state.phase !== 'summer' && state.phase !== 'winter') return { ok: false, error: 'ไม่ใช่ฤดูวางคนงาน' };
-  if (state.pendingBonusVisitor || state.pendingCaravan || state.pendingSwindler || state.pendingQueen) {
+  if (state.pendingBonusVisitor || state.pendingCaravan || state.pendingSwindler || state.pendingQueen || state.pendingVisitorStep) {
     return { ok: false, error: 'กรุณาทำรายการการ์ดต่อเนื่องให้เสร็จก่อน' };
   }
   if (player.passed) return { ok: false, error: 'คุณผ่านฤดูนี้ไปแล้ว' };
@@ -1836,7 +1893,7 @@ function uprootToHand(player, fieldId, vineId) {
   return { field, vine };
 }
 
-function executeWorkerAction(state, player, actionId, hasBonus, payload) {
+function executeWorkerAction(state, player, actionId, hasBonus, payload, { placedWorkerType = null } = {}) {
   switch (actionId) {
     case 'gain_lira':
       player.lira += 1;
@@ -1879,9 +1936,9 @@ function executeWorkerAction(state, player, actionId, hasBonus, payload) {
     }
     case 'play_summer_visitor': {
       if (!payload?.cardId) throw new Error('กรุณาเลือกการ์ดผู้มาเยือนฤดูร้อน');
-      const card = resolveVisitorCard(state, player, 'summerVisitor', payload, { bonusPending: hasBonus });
+      const card = resolveVisitorCard(state, player, 'summerVisitor', payload, { bonusPending: hasBonus, placedWorkerType });
       addLog(state, formatVisitorLogMessage(player, card, payload, hasBonus ? 'slot' : ''));
-      if (hasBonus && !state.pendingSwindler && !player.passed && player.hand.summerVisitor.length > 0) {
+      if (hasBonus && !state.pendingSwindler && !state.pendingVisitorStep && !player.passed && player.hand.summerVisitor.length > 0) {
         state.pendingBonusVisitor = { playerId: player.id, season: 'summer' };
       }
       break;
@@ -1952,9 +2009,9 @@ function executeWorkerAction(state, player, actionId, hasBonus, payload) {
     }
     case 'play_winter_visitor': {
       if (!payload?.cardId) throw new Error('กรุณาเลือกการ์ดผู้มาเยือนฤดูหนาว');
-      const card = resolveVisitorCard(state, player, 'winterVisitor', payload, { bonusPending: hasBonus });
+      const card = resolveVisitorCard(state, player, 'winterVisitor', payload, { bonusPending: hasBonus, placedWorkerType });
       addLog(state, formatVisitorLogMessage(player, card, payload, hasBonus ? 'slot' : ''));
-      if (hasBonus && !state.pendingCaravan && !state.pendingQueen && !player.passed && player.hand.winterVisitor.length > 0) {
+      if (hasBonus && !state.pendingCaravan && !state.pendingQueen && !state.pendingVisitorStep && !player.passed && player.hand.winterVisitor.length > 0) {
         state.pendingBonusVisitor = { playerId: player.id, season: 'winter' };
       }
       break;
@@ -2089,6 +2146,42 @@ export function applyAction(state, playerId, action) {
     return state;
   }
 
+  if (action.type === 'resolve_visitor_step') {
+    const step = state.pendingVisitorStep;
+    if (!step || step.playerId !== playerId) {
+      throw new Error('ไม่มีขั้นตอนการ์ดผู้มาเยือนที่รออยู่');
+    }
+    if (step.type === 'landscaper_plant') {
+      const placements = Array.isArray(action.placements) ? action.placements.slice(0, step.maxCount || 1) : [];
+      if (placements.length > 0) {
+        plantVines(state, player, placements);
+        addLog(state, `${player.name} ปลูกต้นองุ่น ${placements.length} ใบ (${step.visitorName})`);
+      } else {
+        addLog(state, `${player.name} ข้ามการปลูกต้นองุ่น (${step.visitorName})`);
+      }
+    } else if (step.type === 'crusher_make_wine') {
+      const recipes = Array.isArray(action.recipes) ? action.recipes.slice(0, step.maxCount || 2) : [];
+      if (recipes.length > 0) {
+        makeWines(player, recipes);
+        addLog(state, `${player.name} ทำไวน์ ${recipes.length} ขวด (${step.visitorName})`);
+      } else {
+        addLog(state, `${player.name} ข้ามการทำไวน์ (${step.visitorName})`);
+      }
+    } else {
+      throw new Error('ประเภทขั้นตอนการ์ดผู้มาเยือนไม่ถูกต้อง');
+    }
+    const grantBonusAfter = step.grantBonusVisitorAfter;
+    const season = step.season;
+    state.pendingVisitorStep = null;
+    const deckKey = season === 'summer' ? 'summerVisitor' : 'winterVisitor';
+    if (grantBonusAfter && !player.passed && player.hand[deckKey].length > 0) {
+      state.pendingBonusVisitor = { playerId: player.id, season };
+      return state;
+    }
+    finishTurnOrSeason(state);
+    return state;
+  }
+
   if (action.type === 'play_bonus_visitor') {
     if (!state.pendingBonusVisitor || state.pendingBonusVisitor.playerId !== playerId) {
       throw new Error('ไม่ได้อยู่ในช่วงเล่นการ์ดผู้มาเยือนโบนัส');
@@ -2097,7 +2190,7 @@ export function applyAction(state, playerId, action) {
     const card = resolveVisitorCard(state, player, deckKey, action.payload || {}, { bonusPending: false });
     state.pendingBonusVisitor = null;
     addLog(state, formatVisitorLogMessage(player, card, action.payload || {}, 'bonus'));
-    if (!state.pendingCaravan && !state.pendingSwindler && !state.pendingQueen) finishTurnOrSeason(state);
+    if (!state.pendingCaravan && !state.pendingSwindler && !state.pendingQueen && !state.pendingVisitorStep) finishTurnOrSeason(state);
     return state;
   }
 
@@ -2151,7 +2244,7 @@ export function applyAction(state, playerId, action) {
     const check = canPlaceWorker(state, player, actionId, slotIndex, workerType);
     if (!check.ok) throw new Error(check.error);
 
-    executeWorkerAction(state, player, actionId, check.hasBonus, payload);
+    executeWorkerAction(state, player, actionId, check.hasBonus, payload, { placedWorkerType: workerType });
 
     player.workersAvailable[workerType] -= 1;
     const token = { playerId, workerType };
@@ -2161,7 +2254,7 @@ export function applyAction(state, playerId, action) {
       else state.boardSlots[actionId].slots[slotIndex] = token;
     }
 
-    if (state.pendingBonusVisitor || state.pendingCaravan || state.pendingSwindler || state.pendingQueen) return state;
+    if (state.pendingBonusVisitor || state.pendingCaravan || state.pendingSwindler || state.pendingQueen || state.pendingVisitorStep) return state;
     finishTurnOrSeason(state);
     return state;
   }
@@ -2170,7 +2263,7 @@ export function applyAction(state, playerId, action) {
     if (state.phase !== 'summer' && state.phase !== 'winter') {
       throw new Error('ไม่สามารถผ่านในขั้นตอนนี้ได้');
     }
-    if (state.pendingBonusVisitor || state.pendingCaravan || state.pendingSwindler || state.pendingQueen) {
+    if (state.pendingBonusVisitor || state.pendingCaravan || state.pendingSwindler || state.pendingQueen || state.pendingVisitorStep) {
       throw new Error('กรุณาทำรายการการ์ดต่อเนื่องให้เสร็จก่อน');
     }
     assertCurrentTurn(state, playerId);
@@ -2227,9 +2320,24 @@ export function sanitizeStateForPlayer(state, viewerPlayerId) {
     wakeUp: state.wakeUp,
     boardSlots: state.boardSlots,
     pendingBonusVisitor: state.pendingBonusVisitor,
-    pendingCaravan: state.pendingCaravan,
+    pendingCaravan: state.pendingCaravan
+      ? state.pendingCaravan.playerId === viewerPlayerId
+        ? state.pendingCaravan
+        : { playerId: state.pendingCaravan.playerId, count: state.pendingCaravan.items?.length || 0 }
+      : null,
     pendingSwindler: state.pendingSwindler,
     pendingQueen: state.pendingQueen,
+    pendingVisitorStep: state.pendingVisitorStep
+      ? state.pendingVisitorStep.playerId === viewerPlayerId
+        ? state.pendingVisitorStep
+        : {
+            type: state.pendingVisitorStep.type,
+            playerId: state.pendingVisitorStep.playerId,
+            visitorId: state.pendingVisitorStep.visitorId,
+            visitorName: state.pendingVisitorStep.visitorName,
+            season: state.pendingVisitorStep.season,
+          }
+      : null,
     familyChronicle: state.familyChronicle || null,
     drawSeq: state.drawSeq || 0,
     recentDraws: state.recentDraws || [],
@@ -2455,6 +2563,29 @@ export function computeBotAction(state, playerId) {
   if (state.pendingCaravan && state.pendingCaravan.playerId === playerId) {
     const keepIds = state.pendingCaravan.items.slice(0, 2).map((it) => it.card.id);
     return { type: 'choose_caravan', keepIds };
+  }
+
+  if (state.pendingVisitorStep && state.pendingVisitorStep.playerId === playerId) {
+    const step = state.pendingVisitorStep;
+    if (step.type === 'landscaper_plant') {
+      const drawnCard = step.drawnCardId ? player.hand.vine.find((c) => c.id === step.drawnCardId) : null;
+      let placements = [];
+      if (drawnCard && !drawnCard.requires.some((r) => !player.structures[r])) {
+        const fit = player.fields.find(
+          (f) => !f.sold && f.vines.reduce((s, v) => s + v.red + v.white, 0) + drawnCard.red + drawnCard.white <= f.maxVal
+        );
+        if (fit) placements = [{ cardId: drawnCard.id, fieldId: fit.id }];
+      }
+      if (placements.length === 0) {
+        placements = findPlantablePlacements(player, step.maxCount || 1);
+      }
+      return { type: 'resolve_visitor_step', placements };
+    }
+    if (step.type === 'crusher_make_wine') {
+      const recipes = findValidRecipes(player, step.maxCount || 2);
+      return { type: 'resolve_visitor_step', recipes };
+    }
+    return { type: 'resolve_visitor_step' };
   }
 
   if (state.pendingBonusVisitor && state.pendingBonusVisitor.playerId === playerId) {

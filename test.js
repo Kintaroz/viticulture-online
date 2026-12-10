@@ -1262,6 +1262,461 @@ async function testAdminCloseIdleTimeoutAndHumanBotNames() {
   }
 }
 
+function testVisitorEdgeCasesPlannerProducerMasterVintner() {
+  const decks = getAllDecks();
+  const g = createGame(makeLobby(2), { randomizeOrder: false });
+  for (const p of g.players) {
+    applyAction(g, p.id, { type: 'choose_papa', choice: 'lira' });
+  }
+  applyAction(g, g.turnOrder[0], { type: 'choose_wakeup', row: 1 });
+  applyAction(g, g.turnOrder[1], { type: 'choose_wakeup', row: 2 });
+  assert.equal(g.phase, 'summer');
+
+  const p1 = getCurrentPlayer(g);
+  const p2 = getPlayer(g, g.turnOrder[1]);
+  const sv24 = SUMMER_VISITORS.find((c) => c.id === 'sv_24');
+  const sv26 = SUMMER_VISITORS.find((c) => c.id === 'sv_26');
+
+  // 1. sv_24 (Planner): cannot spend the worker being placed on play_summer_visitor, no negative workers
+  p1.hand.summerVisitor = [structuredClone(sv24)];
+  p1.workersAvailable = { regular: 1, grande: 0, gray: 0 };
+  assert.throws(
+    () =>
+      applyAction(g, p1.id, {
+        type: 'place_worker',
+        actionId: 'play_summer_visitor',
+        slotIndex: 0,
+        workerType: 'regular',
+        payload: { cardId: 'sv_24', winterAction: { actionId: 'draw_order', workerType: 'regular' } },
+      }),
+    /ไม่มีคนงานเหลือสำหรับนักวางแผน/
+  );
+  assert.equal(p1.workersAvailable.regular, 1);
+  assert.equal(g.boardSlots.draw_order.slots[0], null);
+
+  // 2. sv_24 (Planner): failed winter sub-action leaves no ghost token on the board
+  p1.workersAvailable = { regular: 1, grande: 1, gray: 0 };
+  p1.lira = 1;
+  assert.throws(
+    () =>
+      applyAction(g, p1.id, {
+        type: 'place_worker',
+        actionId: 'play_summer_visitor',
+        slotIndex: 0,
+        workerType: 'regular',
+        payload: { cardId: 'sv_24', winterAction: { actionId: 'train_worker', workerType: 'grande' } },
+      }),
+    /เงินไม่พอ/
+  );
+  assert.equal(g.boardSlots.train_worker.slots[0], null, 'Failed Planner winter action must not leave ghost token');
+  assert.deepEqual(p1.workersAvailable, { regular: 1, grande: 1, gray: 0 });
+
+  // 3. sv_24 (Planner): regular on summer + remaining grande on full winter slot overflows cleanly
+  g.boardSlots.draw_order.slots[0] = { playerId: p2.id, workerType: 'regular' };
+  const orderCountBefore = p1.hand.order.length;
+  applyAction(g, p1.id, {
+    type: 'place_worker',
+    actionId: 'play_summer_visitor',
+    slotIndex: 0,
+    workerType: 'regular',
+    payload: { cardId: 'sv_24', winterAction: { actionId: 'draw_order', workerType: 'grande' } },
+  });
+  assert.equal(p1.hand.order.length, orderCountBefore + 1);
+  assert.equal(g.boardSlots.draw_order.grandeOverflow.length, 1);
+  assert.deepEqual(p1.workersAvailable, { regular: 0, grande: 0, gray: 0 });
+
+  // 4. sv_26 (Producer): reject duplicate target selection without crashing or charging lira
+  assert.equal(getCurrentPlayer(g).id, p2.id);
+  p2.workersAvailable = { regular: 2, grande: 1, gray: 0 };
+  applyAction(g, p2.id, {
+    type: 'place_worker',
+    actionId: 'draw_vine',
+    slotIndex: 0,
+    workerType: 'regular',
+    payload: {},
+  });
+  p2.hand.summerVisitor = [structuredClone(sv26)];
+  p2.lira = 5;
+  assert.throws(
+    () =>
+      applyAction(g, p2.id, {
+        type: 'place_worker',
+        actionId: 'play_summer_visitor',
+        slotIndex: 0,
+        workerType: 'grande',
+        payload: {
+          cardId: 'sv_26',
+          targets: [
+            { actionId: 'draw_vine', slotIndex: 0, isOverflow: false },
+            { actionId: 'draw_vine', slotIndex: 0, isOverflow: false },
+          ],
+        },
+      }),
+    /เลือกคนงานซ้ำกัน/
+  );
+  assert.equal(p2.lira, 5);
+  assert.equal(g.boardSlots.draw_vine.slots[0]?.playerId, p2.id);
+
+  applyAction(g, p2.id, {
+    type: 'place_worker',
+    actionId: 'play_summer_visitor',
+    slotIndex: 0,
+    workerType: 'grande',
+    payload: {
+      cardId: 'sv_26',
+      targets: [{ actionId: 'draw_vine', slotIndex: 0, isOverflow: false }],
+    },
+  });
+  assert.equal(p2.lira, 3);
+  assert.equal(g.boardSlots.draw_vine.slots[0], null);
+  assert.equal(p2.workersAvailable.regular, 2);
+
+  // Pass summer -> autumn -> winter
+  applyAction(g, p2.id, { type: 'pass' });
+  assert.equal(g.phase, 'autumn');
+  applyAction(g, p1.id, { type: 'draw_autumn', deck: 'winterVisitor' });
+  applyAction(g, p2.id, { type: 'draw_autumn', deck: 'winterVisitor' });
+  assert.equal(g.phase, 'winter');
+
+  // Ensure both players have workers in winter
+  p1.passed = false;
+  p2.passed = false;
+  p1.workersAvailable = { regular: 2, grande: 1, gray: 0 };
+  p2.workersAvailable = { regular: 2, grande: 1, gray: 0 };
+  g.currentTurnIndex = 0;
+
+  // 5. wv_21 (Master Vintner): age Red 3 -> Red 4 then immediately fill minVal 4 order
+  const wv21 = WINTER_VISITORS.find((c) => c.id === 'wv_21');
+  const wv16 = WINTER_VISITORS.find((c) => c.id === 'wv_16');
+  const wv18 = WINTER_VISITORS.find((c) => c.id === 'wv_18');
+  const red4Order = decks.order.find((o) => o.wines.length === 1 && o.wines[0].color === 'red' && o.wines[0].minVal === 4);
+  assert(red4Order, 'Expected a 1-bottle red >= 4 order card');
+
+  p1.structures.medium_cellar = true;
+  p1.cellar.red = Array(9).fill(false);
+  p1.cellar.red[2] = true; // value 3
+  p1.hand.order = [structuredClone(red4Order)];
+  p1.hand.winterVisitor = [structuredClone(wv21), structuredClone(wv18)];
+  const vpBeforeMaster = p1.vp;
+  applyAction(g, p1.id, {
+    type: 'place_worker',
+    actionId: 'play_winter_visitor',
+    slotIndex: 0,
+    workerType: 'regular',
+    payload: {
+      cardId: 'wv_21',
+      ageWine: { color: 'red', value: 3 },
+      order: { cardId: red4Order.id, bottles: [{ color: 'red', value: 4 }] },
+    },
+  });
+  assert.equal(p1.cellar.red[2], false);
+  assert.equal(p1.cellar.red[3], false);
+  assert.equal(p1.vp, vpBeforeMaster + red4Order.vp);
+
+  // 6. wv_16 (Jack): harvest field -> make wine in one action
+  const red2Vine = structuredClone(decks.vine.find((v) => v.red === 2 && v.white === 0));
+  p2.fields[0].vines = [red2Vine];
+  p2.fields[0].harvestedThisYear = false;
+  p2.crushPad = { red: Array(9).fill(false), white: Array(9).fill(false) };
+  p2.cellar.red = Array(9).fill(false);
+  p2.hand.winterVisitor = [structuredClone(wv16)];
+  applyAction(g, p2.id, {
+    type: 'place_worker',
+    actionId: 'play_winter_visitor',
+    slotIndex: 0,
+    workerType: 'grande',
+    payload: {
+      cardId: 'wv_16',
+      picks: ['harvest', 'make_wine'],
+      fieldIds: [0],
+      recipes: [{ type: 'red', grapes: [{ color: 'red', value: 2 }] }],
+    },
+  });
+  assert.equal(p2.fields[0].harvestedThisYear, true);
+  assert.equal(p2.crushPad.red[1], false);
+  assert.equal(p2.cellar.red[1], true);
+
+  // 7. wv_18 (Laborer): both harvest -> make wine (-1 VP) in one action
+  const white3Vine = structuredClone(decks.vine.find((v) => v.white === 3 && v.red === 0));
+  p1.fields[1].vines = [white3Vine];
+  p1.fields[1].harvestedThisYear = false;
+  p1.crushPad = { red: Array(9).fill(false), white: Array(9).fill(false) };
+  p1.cellar.white = Array(9).fill(false);
+  const vpBeforeLaborer = p1.vp;
+  applyAction(g, p1.id, {
+    type: 'place_worker',
+    actionId: 'play_winter_visitor',
+    slotIndex: 0,
+    workerType: 'grande',
+    payload: {
+      cardId: 'wv_18',
+      mode: 'both',
+      fieldIds: [1],
+      recipes: [{ type: 'white', grapes: [{ color: 'white', value: 3 }] }],
+    },
+  });
+  assert.equal(p1.vp, vpBeforeLaborer - 1);
+  assert.equal(p1.fields[1].harvestedThisYear, true);
+  assert.equal(p1.cellar.white[2], true);
+}
+
+function testDrawThenActVisitorsAndPrivacySanitization() {
+  const g = createGame(makeLobby(3), { randomizeOrder: false });
+  for (const p of g.players) applyAction(g, p.id, { type: 'choose_papa', choice: 'lira' });
+  applyAction(g, g.players[0].id, { type: 'choose_wakeup', row: 1 });
+  applyAction(g, g.players[1].id, { type: 'choose_wakeup', row: 2 });
+  applyAction(g, g.players[2].id, { type: 'choose_wakeup', row: 3 });
+  assert.equal(g.phase, 'summer');
+
+  const p1 = g.players[0];
+  const p2 = g.players[1];
+  const decks = getAllDecks();
+  const sv17 = SUMMER_VISITORS.find((c) => c.id === 'sv_17');
+  const sv05 = SUMMER_VISITORS.find((c) => c.id === 'sv_05');
+  const wv07 = WINTER_VISITORS.find((c) => c.id === 'wv_07');
+  const wv04 = WINTER_VISITORS.find((c) => c.id === 'wv_04');
+  const wv27 = WINTER_VISITORS.find((c) => c.id === 'wv_27');
+
+  // 1. sv_17 (Landscaper) draw-then-plant on bonus slot: draws vine first, allows planting the drawn vine, then triggers bonus visitor
+  const simpleVine = structuredClone(decks.vine.find((v) => v.requires.length === 0 && v.red + v.white <= 5));
+  simpleVine.id = 'test_drawn_vine_1';
+  g.decks.vine.push(simpleVine);
+  p1.hand.vine = [];
+  p1.hand.summerVisitor = [structuredClone(sv17), structuredClone(sv05)];
+  p1.fields[0].vines = [];
+
+  applyAction(g, p1.id, {
+    type: 'place_worker',
+    actionId: 'play_summer_visitor',
+    slotIndex: 1,
+    workerType: 'regular',
+    payload: { cardId: 'sv_17', mode: 'draw_plant' },
+  });
+
+  assert(g.pendingVisitorStep, 'sv_17 draw_plant must enter pendingVisitorStep');
+  assert.equal(g.pendingVisitorStep.type, 'landscaper_plant');
+  assert.equal(g.pendingVisitorStep.drawnCardId, 'test_drawn_vine_1');
+  assert.equal(g.pendingVisitorStep.grantBonusVisitorAfter, true);
+  assert.equal(p1.hand.vine.some((c) => c.id === 'test_drawn_vine_1'), true, 'Drawn vine must already be in hand before step 2');
+  assert.throws(() => applyAction(g, p1.id, { type: 'pass' }), /กรุณาทำรายการการ์ดต่อเนื่อง/);
+
+  // Privacy check: owner sees drawnCardId, opponent and spectator do NOT
+  const snapOwner = sanitizeStateForPlayer(g, p1.id);
+  const snapOpp = sanitizeStateForPlayer(g, p2.id);
+  const snapSpec = sanitizeStateForPlayer(g, 'spec_viewer');
+  assert.equal(snapOwner.pendingVisitorStep.drawnCardId, 'test_drawn_vine_1');
+  assert.equal(snapOpp.pendingVisitorStep.drawnCardId, undefined);
+  assert.equal(snapSpec.pendingVisitorStep.drawnCardId, undefined);
+  assert.equal(snapSpec.players.every((pl) => pl.hand === null), true);
+
+  // Bot action check for landscaper_plant
+  const botLandscaper = computeBotAction(g, p1.id);
+  assert.equal(botLandscaper.type, 'resolve_visitor_step');
+  assert.equal(botLandscaper.placements.length, 1);
+  assert.equal(botLandscaper.placements[0].cardId, 'test_drawn_vine_1');
+
+  // Plant the newly drawn vine
+  applyAction(g, p1.id, {
+    type: 'resolve_visitor_step',
+    placements: [{ cardId: 'test_drawn_vine_1', fieldId: 0 }],
+  });
+  assert.equal(g.pendingVisitorStep, null);
+  assert.equal(p1.fields[0].vines.some((v) => v.id === 'test_drawn_vine_1'), true);
+  assert.equal(g.pendingBonusVisitor?.playerId, p1.id, 'Bonus visitor should resume after pendingVisitorStep');
+  applyAction(g, p1.id, { type: 'skip_bonus_visitor' });
+
+  // 2. sv_17 skip planting (placements: []) works cleanly
+  const simpleVine2 = structuredClone(simpleVine);
+  simpleVine2.id = 'test_drawn_vine_2';
+  g.decks.vine.push(simpleVine2);
+  p2.hand.summerVisitor = [structuredClone(sv17)];
+  applyAction(g, p2.id, {
+    type: 'place_worker',
+    actionId: 'play_summer_visitor',
+    slotIndex: 0,
+    workerType: 'regular',
+    payload: { cardId: 'sv_17', mode: 'draw_plant' },
+  });
+  assert.equal(g.pendingVisitorStep?.drawnCardId, 'test_drawn_vine_2');
+  applyAction(g, p2.id, { type: 'resolve_visitor_step', placements: [] });
+  assert.equal(g.pendingVisitorStep, null);
+  assert.equal(p2.hand.vine.some((c) => c.id === 'test_drawn_vine_2'), true);
+
+  // Advance to winter for wv_07 (Crusher) & wv_04 (Caravan) privacy test
+  while (g.phase === 'summer') applyAction(g, getCurrentPlayer(g).id, { type: 'pass' });
+  for (const p of g.players) applyAction(g, p.id, { type: 'draw_autumn', deck: 'winterVisitor' });
+  assert.equal(g.phase, 'winter');
+
+  // 3. wv_07 (Crusher) draw-order-then-make-wine on bonus slot
+  const testOrder = structuredClone(decks.order[0]);
+  testOrder.id = 'test_drawn_order_1';
+  g.decks.order.push(testOrder);
+  p1.hand.winterVisitor = [structuredClone(wv07), structuredClone(wv27)];
+  p1.crushPad = { red: Array(9).fill(false), white: Array(9).fill(false) };
+  p1.crushPad.red[2] = true; // Red 3
+  p1.crushPad.white[1] = true; // White 2
+  p1.cellar.red = Array(9).fill(false);
+  p1.cellar.white = Array(9).fill(false);
+
+  applyAction(g, p1.id, {
+    type: 'place_worker',
+    actionId: 'play_winter_visitor',
+    slotIndex: 1,
+    workerType: 'regular',
+    payload: { cardId: 'wv_07', mode: 'order_make_wine' },
+  });
+
+  assert(g.pendingVisitorStep, 'wv_07 order_make_wine must enter pendingVisitorStep');
+  assert.equal(g.pendingVisitorStep.type, 'crusher_make_wine');
+  assert.equal(g.pendingVisitorStep.drawnCardId, 'test_drawn_order_1');
+  assert.equal(p1.hand.order.some((o) => o.id === 'test_drawn_order_1'), true);
+  assert.equal(sanitizeStateForPlayer(g, 'spec_viewer').pendingVisitorStep.drawnCardId, undefined);
+
+  const botCrusher = computeBotAction(g, p1.id);
+  assert.equal(botCrusher.type, 'resolve_visitor_step');
+  assert(botCrusher.recipes.length >= 1);
+
+  applyAction(g, p1.id, {
+    type: 'resolve_visitor_step',
+    recipes: [
+      { type: 'red', grapes: [{ color: 'red', value: 3 }] },
+      { type: 'white', grapes: [{ color: 'white', value: 2 }] },
+    ],
+  });
+  assert.equal(g.pendingVisitorStep, null);
+  assert.equal(p1.cellar.red[2], true);
+  assert.equal(p1.cellar.white[1], true);
+  assert.equal(g.pendingBonusVisitor?.playerId, p1.id);
+  applyAction(g, p1.id, { type: 'skip_bonus_visitor' });
+
+  // 4. pendingCaravan privacy check: items hidden from opponents & spectators
+  p2.hand.winterVisitor = [structuredClone(wv04)];
+  applyAction(g, p2.id, {
+    type: 'place_worker',
+    actionId: 'play_winter_visitor',
+    slotIndex: 0,
+    workerType: 'regular',
+    payload: { cardId: 'wv_04' },
+  });
+  assert(g.pendingCaravan);
+  const caravanOwner = sanitizeStateForPlayer(g, p2.id);
+  const caravanOther = sanitizeStateForPlayer(g, p1.id);
+  const caravanSpec = sanitizeStateForPlayer(g, 'spec_viewer');
+  assert(Array.isArray(caravanOwner.pendingCaravan.items) && caravanOwner.pendingCaravan.items.length > 0);
+  assert.equal(caravanOther.pendingCaravan.items, undefined);
+  assert.equal(caravanSpec.pendingCaravan.items, undefined);
+}
+
+async function testSpectatorModeLiveAndServerless() {
+  const server = createAppServer({ botDelayMs: 25, serverless: false });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    // Host creates room, Player 2 joins
+    const host = await reqJson(baseUrl, 'POST', '/api/rooms', { name: 'HostWinemaker', color: 'red' });
+    const p2 = await reqJson(baseUrl, 'POST', `/api/rooms/${host.code}/join`, { name: 'GuestVintner', color: 'blue' });
+    assert.equal(host.snapshot.viewerRole, 'player');
+    assert.deepEqual(host.snapshot.spectators, []);
+
+    // Spectator 1 joins while room is waiting
+    const spec1 = await reqJson(baseUrl, 'POST', `/api/rooms/${host.code}/spectate`, { name: 'WatcherOne' });
+    assert.equal(spec1.viewerRole, 'spectator');
+    assert.equal(spec1.snapshot.viewerRole, 'spectator');
+    assert.equal(spec1.snapshot.spectators.length, 1);
+    assert.equal(spec1.snapshot.spectators[0].name, 'WatcherOne');
+
+    // Public room list reflects spectatorCount and allowSpectate
+    const roomsList = await reqJson(baseUrl, 'GET', '/api/rooms');
+    const summary = roomsList.rooms.find((r) => r.code === host.code);
+    assert(summary);
+    assert.equal(summary.spectatorCount, 1);
+    assert.equal(summary.allowSpectate, true);
+
+    // Spectator cannot start game, add bot, or kick (403)
+    const forbidStart = await fetch(`${baseUrl}/api/rooms/${host.code}/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${spec1.token}` },
+      body: JSON.stringify({}),
+    });
+    assert.equal(forbidStart.status, 403);
+
+    const forbidBot = await fetch(`${baseUrl}/api/rooms/${host.code}/bot`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${spec1.token}` },
+      body: JSON.stringify({}),
+    });
+    assert.equal(forbidBot.status, 403);
+
+    // Host starts game
+    await reqJson(baseUrl, 'POST', `/api/rooms/${host.code}/start`, {}, host.token);
+
+    // Spectator 2 joins AFTER game has already started (with blank name -> auto-named)
+    const spec2 = await reqJson(baseUrl, 'POST', `/api/rooms/${host.code}/spectate`, { name: '' });
+    assert.equal(spec2.viewerRole, 'spectator');
+    assert.equal(spec2.snapshot.started, true);
+    assert.equal(spec2.snapshot.spectators.length, 2);
+
+    // Spectator sees board & all vineyard mats, but all hands are hidden (null) while handCounts remain visible
+    const specGame = spec2.snapshot.game;
+    assert(specGame);
+    assert.equal(specGame.players.length, 2);
+    for (const pl of specGame.players) {
+      assert.equal(pl.hand, null, 'Spectator must never receive player hands');
+      assert(typeof pl.handCount === 'number' && pl.handCount >= 0);
+      assert(Array.isArray(pl.fields) && pl.fields.length === 3);
+      assert(pl.structures && pl.crushPad && pl.cellar);
+    }
+
+    // Spectator cannot send game action or save game (403)
+    const forbidAction = await fetch(`${baseUrl}/api/rooms/${host.code}/action`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${spec1.token}` },
+      body: JSON.stringify({ action: { type: 'choose_papa', choice: 'lira' } }),
+    });
+    assert.equal(forbidAction.status, 403);
+
+    const forbidSave = await fetch(`${baseUrl}/api/saves`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${spec1.token}`, 'X-Guest-Id': 'specguest123456' },
+      body: JSON.stringify({ roomCode: host.code, title: 'Nope' }),
+    });
+    assert.equal(forbidSave.status, 403);
+
+    // Spectator can chat and message is tagged isSpectator: true
+    const chatRes = await reqJson(baseUrl, 'POST', `/api/rooms/${host.code}/chat`, { text: 'เชียร์ทั้งสองคนครับ!' }, spec1.token);
+    assert.equal(chatRes.ok, true);
+    const lastMsg = chatRes.snapshot.chat.at(-1);
+    assert.equal(lastMsg.name, 'WatcherOne');
+    assert.equal(lastMsg.isSpectator, true);
+    assert.equal(lastMsg.color, 'spectator');
+    assert.equal(lastMsg.text, 'เชียร์ทั้งสองคนครับ!');
+
+    // Host sees the spectator chat & updated spectator roster
+    const hostState = await reqJson(baseUrl, 'GET', `/api/rooms/${host.code}/state`, null, host.token);
+    assert.equal(hostState.snapshot.spectators.length, 2);
+    assert.equal(hostState.snapshot.chat.at(-1).isSpectator, true);
+    assert(hostState.snapshot.game.players.find((pl) => pl.id === host.playerId).hand !== null);
+
+    // Spectator can rejoin with token
+    const rejoinSpec = await reqJson(baseUrl, 'POST', `/api/rooms/${host.code}/rejoin`, { asSpectator: true }, spec1.token);
+    assert.equal(rejoinSpec.viewerRole, 'spectator');
+    assert.equal(rejoinSpec.playerId, spec1.playerId);
+
+    // Spectator can leave even while game is active without closing the room
+    const leaveSpec = await reqJson(baseUrl, 'POST', `/api/rooms/${host.code}/leave`, {}, spec1.token);
+    assert.equal(leaveSpec.ok, true);
+    const afterLeave = await reqJson(baseUrl, 'GET', `/api/rooms/${host.code}/state`, null, p2.token);
+    assert.equal(afterLeave.snapshot.started, true);
+    assert.equal(afterLeave.snapshot.spectators.length, 1);
+    assert.equal(afterLeave.snapshot.spectators[0].id, spec2.playerId);
+  } finally {
+    await new Promise((r) => setTimeout(r, 20));
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
+}
+
 async function run() {
   testDeckTotalsAndMetadata();
   console.log('✓ testDeckTotalsAndMetadata');
@@ -1289,6 +1744,12 @@ async function run() {
   console.log('✓ testSwindlerInteractiveAndVisitorLogs');
   testQueenInteractiveRightNeighbor();
   console.log('✓ testQueenInteractiveRightNeighbor');
+  testVisitorEdgeCasesPlannerProducerMasterVintner();
+  console.log('✓ testVisitorEdgeCasesPlannerProducerMasterVintner');
+  testDrawThenActVisitorsAndPrivacySanitization();
+  console.log('✓ testDrawThenActVisitorsAndPrivacySanitization');
+  await testSpectatorModeLiveAndServerless();
+  console.log('✓ testSpectatorModeLiveAndServerless');
   await testPublicRoomsListAndHostKick();
   console.log('✓ testPublicRoomsListAndHostKick');
   await testGoogleAuthRejoinAndSaveResume();

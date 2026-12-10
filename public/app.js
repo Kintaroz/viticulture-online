@@ -30,6 +30,8 @@ let lastDrawSeq = 0;
 let modalOpen = false;
 let modalLockKey = null;
 let modalSeq = 0;
+let modalOnClose = null;
+let dismissedGameOverKey = null;
 let lastPhaseKey = null;
 let wasMyTurn = false;
 let soundEnabled = true;
@@ -217,6 +219,10 @@ function colorInfo(colorId) {
   return CONFIG.PLAYER_COLORS.find((c) => c.id === colorId) || CONFIG.PLAYER_COLORS[0];
 }
 
+function isSpectatorViewer() {
+  return Boolean(SNAPSHOT && SNAPSHOT.viewerRole === 'spectator');
+}
+
 function getSelf(game) {
   return game.players.find((p) => p.id === SNAPSHOT.viewerId);
 }
@@ -402,16 +408,20 @@ function papaArtPath(card, explicitIndex = null) {
 }
 
 function closeModal() {
+  const onClose = modalOnClose;
+  modalOnClose = null;
   modalOpen = false;
   modalLockKey = null;
   $('modal-backdrop').classList.add('hidden');
   $('modal-body').innerHTML = '';
   $('modal-footer').innerHTML = '';
+  if (onClose) onClose();
 }
 
-function openModal(title, renderFn, closable = true) {
+function openModal(title, renderFn, closable = true, onClose = null) {
   modalSeq += 1;
   modalOpen = true;
+  modalOnClose = onClose;
   $('modal-title').textContent = title;
   $('modal-close').classList.toggle('hidden', !closable);
   const body = $('modal-body');
@@ -485,6 +495,7 @@ function handleKickedFromRoom(msg = 'คุณถูกหัวหน้าห�
   selectedWorkerType = 'regular';
   lastDrawSeq = 0;
   lastPhaseKey = null;
+  dismissedGameOverKey = null;
   wasMyTurn = false;
   resetHandTracker();
   closeModal();
@@ -502,11 +513,13 @@ function stopPublicRoomsPoll() {
 
 async function tryRejoinSessionRoom(code, showErrors = false) {
   try {
-    const res = await api(`/api/rooms/${encodeURIComponent(code)}/rejoin`, {});
-    saveSession({ code: res.code, playerId: res.playerId, token: res.token });
+    const res = await api(`/api/rooms/${encodeURIComponent(code)}/rejoin`, {
+      asSpectator: SESSION?.role === 'spectator',
+    });
+    saveSession({ code: res.code, playerId: res.playerId, token: res.token, role: res.viewerRole || 'player' });
     applyRoomSnapshot(res.snapshot, res.version, { force: true });
     connectSSE();
-    showToast(`เชื่อมต่อกลับเข้าห้อง ${res.code} แล้ว!`);
+    showToast(res.viewerRole === 'spectator' ? `เชื่อมต่อกลับเข้าชมห้อง ${res.code} แล้ว!` : `เชื่อมต่อกลับเข้าห้อง ${res.code} แล้ว!`);
     return true;
   } catch (err) {
     if (err.data?.kicked) {
@@ -682,7 +695,7 @@ async function sendAction(action) {
 // --- Flying Card Animation & Season Splash ---
 
 function triggerFlyingDraws(game, self) {
-  if (!game.recentDraws || game.drawSeq <= lastDrawSeq) {
+  if (!self || !game.recentDraws || game.drawSeq <= lastDrawSeq) {
     lastDrawSeq = game.drawSeq || 0;
     return;
   }
@@ -762,9 +775,81 @@ async function joinRoomByCode(code) {
     return;
   }
   const res = await api(`/api/rooms/${encodeURIComponent(code)}/join`, { name, color: selectedColor });
-  saveSession({ code: res.code, playerId: res.playerId, token: res.token });
+  saveSession({ code: res.code, playerId: res.playerId, token: res.token, role: 'player' });
   applyRoomSnapshot(res.snapshot, res.version, { force: true });
   connectSSE();
+}
+
+async function spectateRoomByCode(code) {
+  const cleanCode = String(code || '').trim().toUpperCase();
+  if (!cleanCode) {
+    showToast('กรุณากรอกรหัสห้องที่ต้องการเข้าชม', true);
+    return;
+  }
+  const name = $('player-name')?.value?.trim() || '';
+  const res = await api(`/api/rooms/${encodeURIComponent(cleanCode)}/spectate`, { name });
+  saveSession({ code: res.code, playerId: res.playerId, token: res.token, role: 'spectator' });
+  applyRoomSnapshot(res.snapshot, res.version, { force: true });
+  connectSSE();
+  showToast(`เข้าชมห้อง ${res.code} ในโหมดผู้เข้าชมแล้ว`);
+}
+
+function formatChatMessagesHtml(chatList) {
+  const list = Array.isArray(chatList) ? chatList : [];
+  if (list.length === 0) {
+    return '<div class="muted-label" style="font-size:0.78rem">ยังไม่มีข้อความแชทในห้องนี้</div>';
+  }
+  return list
+    .map((m) => {
+      if (m.isSpectator || m.color === 'spectator') {
+        return `<div class="chat-msg"><span class="chat-spectator-tag">ผู้เข้าชม</span><strong class="chat-spectator-name">${escapeHtml(m.name)}:</strong> ${escapeHtml(m.text)}</div>`;
+      }
+      return `<div class="chat-msg"><strong style="color:${colorInfo(m.color).hex}">${escapeHtml(m.name)}:</strong> ${escapeHtml(m.text)}</div>`;
+    })
+    .join('');
+}
+
+function openSpectatorRosterModal() {
+  if (!SNAPSHOT) return;
+  const spectators = SNAPSHOT.spectators || [];
+  openModal(`👁️ รายชื่อผู้เข้าชมในห้อง ${SNAPSHOT.code} (${spectators.length})`, (body, footer) => {
+    if (spectators.length === 0) {
+      body.innerHTML = '<div class="muted-label">ยังไม่มีผู้เข้าชมในห้องนี้ขณะนี้</div>';
+    } else {
+      const list = document.createElement('div');
+      list.className = 'spectator-roster-list';
+      for (const s of spectators) {
+        const isMe = s.id === SNAPSHOT.viewerId;
+        const item = document.createElement('div');
+        item.className = `spectator-name-item ${isMe ? 'is-self' : ''}`;
+        item.textContent = `👁️ ${s.name}${isMe ? ' (คุณ)' : ''}`;
+        list.appendChild(item);
+      }
+      body.appendChild(list);
+    }
+
+    const hint = document.createElement('div');
+    hint.className = 'muted-label';
+    hint.style.marginTop = '10px';
+    hint.textContent = 'ผู้เข้าชมสามารถดูบอร์ด ไร่องุ่นของทุกคน และร่วมแชทในห้องได้ (ระบบซ่อนไพ่ในมือผู้เล่นทุกคน)';
+    body.appendChild(hint);
+
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'btn btn-outline';
+    copyBtn.textContent = '🔗 คัดลอกลิงก์เข้าชม';
+    copyBtn.onclick = () => {
+      SFX.click();
+      const url = `${location.origin}/?room=${SNAPSHOT.code}&spectate=1`;
+      navigator.clipboard?.writeText(url).then(() => showToast(`คัดลอกลิงก์เข้าชมห้อง ${SNAPSHOT.code} แล้ว!`))
+        .catch(() => showToast(`รหัสห้อง: ${SNAPSHOT.code}`));
+    };
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'btn btn-primary';
+    closeBtn.textContent = 'ปิด';
+    closeBtn.onclick = closeModal;
+    footer.append(copyBtn, closeBtn);
+  });
 }
 
 function openGoogleSetupHelpModal() {
@@ -1058,6 +1143,8 @@ async function refreshPublicRooms() {
           <div class="public-room-sub">
             <span>👥 ${r.playerCount}/${r.maxPlayers} คน</span>
             <span>•</span>
+            <span>👁️ ผู้ชม ${r.spectatorCount || 0}</span>
+            <span>•</span>
             <span>${hasOpenSaveSeat ? `💾 โหลดเซฟ (ว่าง ${r.openSeats.length} ที่นั่ง)` : r.started ? '🎮 กำลังเล่นอยู่' : r.playerCount >= r.maxPlayers ? '🚫 เต็มแล้ว' : '🟢 รอผู้เล่น'}</span>
             <span>•</span>
             <span>🕒 ${escapeHtml(idleHint)}</span>
@@ -1078,6 +1165,16 @@ async function refreshPublicRooms() {
         };
       }
       actions.appendChild(btn);
+
+      const specBtn = document.createElement('button');
+      specBtn.className = 'btn btn-sm btn-outline';
+      specBtn.textContent = '👁️ เข้าชม';
+      specBtn.title = `เข้าชมห้อง ${r.code} ในโหมดผู้เข้าชม`;
+      specBtn.onclick = () => {
+        SFX.click();
+        spectateRoomByCode(r.code).catch((err) => showToast(err.message, true));
+      };
+      actions.appendChild(specBtn);
 
       if (admin) {
         const closeBtn = document.createElement('button');
@@ -1199,9 +1296,35 @@ function renderLobby() {
     list.appendChild(row);
   }
 
-  $('host-controls').classList.toggle('hidden', !isHost);
-  $('guest-wait-msg').classList.toggle('hidden', isHost);
+  const spectators = SNAPSHOT.spectators || [];
+  const isSpec = isSpectatorViewer();
+  const specBox = $('waiting-spectators-box');
+  if (specBox) {
+    specBox.classList.toggle('hidden', spectators.length === 0 && !isSpec);
+    $('waiting-spectator-count').textContent = spectators.length;
+    const specList = $('waiting-spectator-list');
+    specList.innerHTML = '';
+    for (const s of spectators) {
+      const item = document.createElement('span');
+      item.className = `spectator-name-item ${s.id === SNAPSHOT.viewerId ? 'is-self' : ''}`;
+      item.textContent = `👁️ ${s.name}${s.id === SNAPSHOT.viewerId ? ' (คุณ)' : ''}`;
+      specList.appendChild(item);
+    }
+  }
+
+  $('host-controls').classList.toggle('hidden', !isHost || isSpec);
+  const guestMsg = $('guest-wait-msg');
+  guestMsg.classList.toggle('hidden', isHost && !isSpec);
+  guestMsg.textContent = isSpec
+    ? '👁️ คุณกำลังอยู่ในโหมดผู้เข้าชม — รอหัวหน้าห้องเริ่มเกม หรือพูดคุยในแชทด้านล่างได้เลย'
+    : 'รอหัวหน้าห้องกดเริ่มเกม...';
   $('btn-add-bot').disabled = SNAPSHOT.lobby.length >= 6;
+
+  const waitChat = $('waiting-chat-messages');
+  if (waitChat) {
+    waitChat.innerHTML = formatChatMessagesHtml(SNAPSHOT.chat);
+    waitChat.scrollTop = waitChat.scrollHeight;
+  }
 }
 
 // --- Rendering: Active Game ---
@@ -1232,65 +1355,79 @@ function renderTurnHero(game, self) {
   const objEl = $('turn-hero-objective');
 
   const activePlayer = game.players.find((p) => p.id === game.currentTurnPlayerId);
-  let focusPlayer = activePlayer || self;
+  const fallbackPlayer = activePlayer || self || game.players[0];
+  let focusPlayer = fallbackPlayer;
   let isMyAction = false;
   let title = '';
   let objective = '';
 
   if (game.phase === 'setup') {
-    isMyAction = !self.papaChosen;
-    focusPlayer = self;
-    title = isMyAction ? '✨ ตาของคุณ: เลือก Papa' : '⏳ รอผู้เล่นอื่น';
-    objective = isMyAction ? 'เลือกเงินเพิ่มหรือสิ่งก่อสร้างฟรี' : 'กำลังตั้งค่าเริ่มต้น';
+    isMyAction = Boolean(self && !self.papaChosen);
+    focusPlayer = self || game.players[0];
+    title = !self ? '👁️ กำลังชม: เตรียมตัวเล่น' : isMyAction ? '✨ ตาของคุณ: เลือก Papa' : '⏳ รอผู้เล่นอื่น';
+    objective = !self ? 'ผู้เล่นกำลังเลือกการ์ด Mama & Papa' : isMyAction ? 'เลือกเงินเพิ่มหรือสิ่งก่อสร้างฟรี' : 'กำลังตั้งค่าเริ่มต้น';
   } else if (game.pendingSwindler) {
-    const swindler = game.players.find((p) => p.id === game.pendingSwindler.swindlerId) || self;
-    isMyAction = game.pendingSwindler.pendingOpponentIds.includes(self.id);
+    const swindler = game.players.find((p) => p.id === game.pendingSwindler.swindlerId) || fallbackPlayer;
+    isMyAction = Boolean(self && game.pendingSwindler.pendingOpponentIds.includes(self.id));
     focusPlayer = isMyAction ? self : swindler;
     title = isMyAction ? '✨ ตาของคุณ: นักต้มตุ๋น!' : '⏳ รอผู้เล่นตอบรับนักต้มตุ๋น';
     objective = isMyAction ? `เลือกว่าจะจ่าย ${swindler.name} 2 ลีรา หรือปล่อยให้ได้ +1 VP` : `${swindler.name} เล่นการ์ดนักต้มตุ๋น`;
   } else if (game.pendingQueen) {
-    const queen = game.players.find((p) => p.id === game.pendingQueen.queenPlayerId) || self;
-    const target = game.players.find((p) => p.id === game.pendingQueen.targetPlayerId) || self;
-    isMyAction = target.id === self.id;
+    const queen = game.players.find((p) => p.id === game.pendingQueen.queenPlayerId) || fallbackPlayer;
+    const target = game.players.find((p) => p.id === game.pendingQueen.targetPlayerId) || fallbackPlayer;
+    isMyAction = Boolean(self && target.id === self.id);
     focusPlayer = isMyAction ? self : queen;
     title = isMyAction ? '✨ ตาของคุณ: ราชินี!' : '⏳ รอผู้เล่นตอบรับราชินี';
     objective = isMyAction
       ? `คุณอยู่ทางขวาของ ${queen.name}: เลือกจ่าย 3 ลีรา, มอบผู้มาเยือน 2 ใบ หรือเสีย 1 VP`
       : `รอ ${target.name} ตอบรับราชินีจาก ${queen.name}`;
+  } else if (game.pendingVisitorStep) {
+    focusPlayer = game.players.find((p) => p.id === game.pendingVisitorStep.playerId) || fallbackPlayer;
+    isMyAction = Boolean(self && focusPlayer.id === self.id);
+    const vName = game.pendingVisitorStep.visitorName || 'การ์ดผู้มาเยือน';
+    title = isMyAction ? `✨ ตาของคุณ: ${vName}` : `⏳ ${focusPlayer.name} กำลังทำขั้นที่ 2`;
+    objective =
+      game.pendingVisitorStep.type === 'landscaper_plant'
+        ? isMyAction
+          ? 'จั่วพันธุ์องุ่นแล้ว — เลือกปลูกสูงสุด 1 ใบ หรือกดข้าม'
+          : `${focusPlayer.name} จั่วพันธุ์องุ่นแล้ว กำลังเลือกปลูก (${vName})`
+        : isMyAction
+          ? 'จั่วออเดอร์ไวน์แล้ว — เลือกทำไวน์สูงสุด 2 ขวด หรือกดข้าม'
+          : `${focusPlayer.name} จั่วออเดอร์แล้ว กำลังเลือกทำไวน์ (${vName})`;
   } else if (game.pendingCaravan) {
-    focusPlayer = game.players.find((p) => p.id === game.pendingCaravan.playerId) || self;
-    isMyAction = focusPlayer.id === self.id;
+    focusPlayer = game.players.find((p) => p.id === game.pendingCaravan.playerId) || fallbackPlayer;
+    isMyAction = Boolean(self && focusPlayer.id === self.id);
     title = isMyAction ? '✨ ตาของคุณ: กองคาราวาน' : `⏳ ${focusPlayer.name} เลือกคาราวาน`;
     objective = 'เลือกเก็บ 2 ใบจาก 4 ใบ';
   } else if (game.pendingBonusVisitor) {
-    focusPlayer = game.players.find((p) => p.id === game.pendingBonusVisitor.playerId) || self;
-    isMyAction = focusPlayer.id === self.id;
+    focusPlayer = game.players.find((p) => p.id === game.pendingBonusVisitor.playerId) || fallbackPlayer;
+    isMyAction = Boolean(self && focusPlayer.id === self.id);
     title = isMyAction ? '✨ ตาของคุณ: ผู้มาเยือนใบที่ 2!' : `⏳ ${focusPlayer.name} เล่นใบโบนัส`;
     objective = 'เล่นผู้มาเยือนเพิ่มได้อีก 1 ใบ หรือกดข้าม';
   } else if (game.phase === 'spring') {
-    isMyAction = activePlayer?.id === self.id;
+    isMyAction = Boolean(self && activePlayer?.id === self.id);
     title = isMyAction ? '✨ ตาของคุณ! (ใบไม้ผลิ)' : `⏳ ตาของ ${activePlayer?.name}`;
     objective = isMyAction ? 'คลิกแถวตื่นนอน (1–7) ที่ส่องแสง' : 'กำลังเลือกแถวตื่นนอน';
   } else if (game.phase === 'summer') {
-    isMyAction = activePlayer?.id === self.id;
+    isMyAction = Boolean(self && activePlayer?.id === self.id);
     title = isMyAction ? '✨ ตาของคุณ! (ฤดูร้อน)' : `⏳ ตาของ ${activePlayer?.name}`;
     objective = isMyAction ? 'ลาก/คลิกวางคนงานบนช่องสีเหลืองที่ส่องแสง' : 'กำลังวางคนงานฤดูร้อน';
   } else if (game.phase === 'autumn') {
-    isMyAction = self.autumnDrawsRemaining > 0;
-    focusPlayer = self;
-    title = isMyAction ? `✨ จั่วผู้มาเยือน (${self.autumnDrawsRemaining})` : '⏳ รอจั่วฤดูใบไม้ร่วง';
-    objective = isMyAction ? 'เลือกจั่วผู้มาเยือนร้อนหรือหนาว' : 'ทุกคนกำลังจั่วการ์ด';
+    isMyAction = Boolean(self && self.autumnDrawsRemaining > 0);
+    focusPlayer = self || game.players[0];
+    title = !self ? '👁️ กำลังชม: ฤดูใบไม้ร่วง' : isMyAction ? `✨ จั่วผู้มาเยือน (${self.autumnDrawsRemaining})` : '⏳ รอจั่วฤดูใบไม้ร่วง';
+    objective = isMyAction ? 'เลือกจั่วผู้มาเยือนร้อนหรือหนาว' : 'ทุกคนกำลังจั่วการ์ดผู้มาเยือน';
   } else if (game.phase === 'winter') {
-    isMyAction = activePlayer?.id === self.id;
+    isMyAction = Boolean(self && activePlayer?.id === self.id);
     title = isMyAction ? '✨ ตาของคุณ! (ฤดูหนาว)' : `⏳ ตาของ ${activePlayer?.name}`;
     objective = isMyAction ? 'ลาก/คลิกวางคนงานบนช่องสีน้ำเงินที่ส่องแสง' : 'กำลังวางคนงานฤดูหนาว';
   } else if (game.phase === 'discard') {
-    isMyAction = self.handCount > 7;
-    focusPlayer = self;
-    title = isMyAction ? `✨ ทิ้งการ์ดให้เหลือ 7 ใบ` : '⏳ รอทิ้งการ์ดสิ้นปี';
+    isMyAction = Boolean(self && self.handCount > 7);
+    focusPlayer = self || game.players[0];
+    title = !self ? '👁️ กำลังชม: เคลียร์การ์ดสิ้นปี' : isMyAction ? `✨ ทิ้งการ์ดให้เหลือ 7 ใบ` : '⏳ รอทิ้งการ์ดสิ้นปี';
     objective = isMyAction ? `เกินอยู่ ${self.handCount - 7} ใบ` : 'เคลียร์การ์ดสิ้นปี';
   } else if (game.phase === 'gameover') {
-    focusPlayer = game.players.find((p) => p.id === game.standings?.[0]?.id) || self;
+    focusPlayer = game.players.find((p) => p.id === game.standings?.[0]?.id) || fallbackPlayer;
     title = `🏆 ผู้ชนะ: ${game.standings?.[0]?.name || ''}`;
     objective = `${game.standings?.[0]?.vp || 0} VP`;
   }
@@ -1598,15 +1735,30 @@ function render() {
   stopPublicRoomsPoll();
   $('lobby-view').classList.add('hidden');
   $('game-view').classList.remove('hidden');
-  $('hand-dock').classList.toggle('collapsed', handCollapsed);
 
   const game = SNAPSHOT.game;
-  const self = getSelf(game);
-  ensureValidWorkerSelection(self);
-  updateNewCardTracker(game, self);
-  updateToggleHandLabel();
+  const self = getSelf(game) || null;
+  const isSpec = !self || isSpectatorViewer();
+  const spectators = SNAPSHOT.spectators || [];
 
-  const isMyTurn = game.currentTurnPlayerId === self.id;
+  $('hand-dock').classList.toggle('collapsed', !isSpec && handCollapsed);
+  $('hand-dock').classList.toggle('spectator-mode', isSpec);
+
+  const hudSpecBtn = $('btn-hud-spectators');
+  if (hudSpecBtn) {
+    hudSpecBtn.classList.toggle('hidden', spectators.length === 0 && !isSpec);
+    $('hud-spectator-count').textContent = spectators.length;
+  }
+  const dockSpecCount = $('spectator-dock-count');
+  if (dockSpecCount) dockSpecCount.textContent = spectators.length;
+
+  if (self) {
+    ensureValidWorkerSelection(self);
+    updateNewCardTracker(game, self);
+    updateToggleHandLabel();
+  }
+
+  const isMyTurn = Boolean(self && game.currentTurnPlayerId === self.id);
   $('hud-year').textContent = game.solo ? `ปีที่ ${game.year}/${game.maxSoloYears}` : `ปีที่ ${game.year}`;
   $('hud-phase').textContent = phaseLabel(game.phase);
   $('hud-code').textContent = SNAPSHOT.code;
@@ -1629,6 +1781,7 @@ function render() {
   renderSidebar(game);
   triggerFlyingDraws(game, self);
   if (
+    self &&
     !introActive &&
     game.phase === 'setup' &&
     !self.papaChosen &&
@@ -1644,7 +1797,7 @@ function render() {
 function renderScoreboard(game, self) {
   const strip = $('scoreboard-strip');
   strip.innerHTML = '';
-  const targetId = inspectedPlayerId || self.id;
+  const targetId = inspectedPlayerId || self?.id || game.currentTurnPlayerId || game.players[0]?.id;
 
   for (const p of game.players) {
     const c = colorInfo(p.color);
@@ -1658,7 +1811,7 @@ function renderScoreboard(game, self) {
     const wTotal = p.workersAvailable.regular + p.workersAvailable.grande + p.workersAvailable.gray;
     const hc = p.handCounts || { vine: 0, summerVisitor: 0, order: 0, winterVisitor: 0 };
     card.innerHTML = `
-      <span class="score-name"><span class="color-dot" style="background:${c.hex}"></span>${escapeHtml(p.name)}${p.id === self.id ? ' (คุณ)' : ''}</span>
+      <span class="score-name"><span class="color-dot" style="background:${c.hex}"></span>${escapeHtml(p.name)}${self && p.id === self.id ? ' (คุณ)' : ''}</span>
       <div class="score-metrics">
         ${vpIcon(p.vp)}
         ${liraIcon(p.lira)}
@@ -1670,7 +1823,7 @@ function renderScoreboard(game, self) {
     `;
     card.onclick = () => {
       SFX.click();
-      inspectedPlayerId = p.id === self.id ? null : p.id;
+      inspectedPlayerId = self && p.id === self.id ? null : p.id;
       renderVineyardMat(game, self);
       renderScoreboard(game, self);
     };
@@ -1681,7 +1834,7 @@ function renderScoreboard(game, self) {
 function renderDecksBar(game, self) {
   const bar = $('board-decks-bar');
   bar.innerHTML = '';
-  const autumnPick = game.phase === 'autumn' && self.autumnDrawsRemaining > 0;
+  const autumnPick = Boolean(self && game.phase === 'autumn' && self.autumnDrawsRemaining > 0);
   const defs = [
     { key: 'vine', title: '🌱 ต้นองุ่น' },
     { key: 'summerVisitor', title: '☀️ ร้อน', autumn: true },
@@ -1832,14 +1985,16 @@ function renderWorkerSlotVisual(token, game) {
 
 function renderSpatialSeasonActions(game, self, isMyTurn) {
   const activeWt = getActiveWorkerType();
-  const totalWorkers = self.workersAvailable.regular + self.workersAvailable.grande + self.workersAvailable.gray;
-  const blockedByPending = Boolean(game.pendingBonusVisitor || game.pendingCaravan || game.pendingSwindler || game.pendingQueen);
+  const totalWorkers = self ? self.workersAvailable.regular + self.workersAvailable.grande + self.workersAvailable.gray : 0;
+  const blockedByPending = Boolean(
+    game.pendingBonusVisitor || game.pendingCaravan || game.pendingSwindler || game.pendingQueen || game.pendingVisitorStep
+  );
   const clusters = getSpatialClusters();
 
   for (const season of ['summer', 'winter']) {
     const layer = $(`${season}-actions`);
     layer.innerHTML = '';
-    const activeSeason = game.phase === season && isMyTurn && !self.passed && !blockedByPending && totalWorkers > 0;
+    const activeSeason = Boolean(self && game.phase === season && isMyTurn && !self.passed && !blockedByPending && totalWorkers > 0);
 
     for (const meta of clusters[season]) {
       const actDef = CONFIG.BOARD_ACTIONS[season].find((a) => a.id === meta.id);
@@ -1912,8 +2067,18 @@ function renderSpatialSeasonActions(game, self, isMyTurn) {
 
 function renderOxCart(game, self, isMyTurn) {
   const zone = $('ox-cart-zone');
-  const inActionSeason = (game.phase === 'summer' || game.phase === 'winter') && isMyTurn && !self.passed && !game.pendingBonusVisitor && !game.pendingCaravan && !game.pendingSwindler;
-  const hasAnyWorker = self.workersAvailable.regular + self.workersAvailable.grande + self.workersAvailable.gray > 0;
+  const inActionSeason = Boolean(
+    self &&
+      (game.phase === 'summer' || game.phase === 'winter') &&
+      isMyTurn &&
+      !self.passed &&
+      !game.pendingBonusVisitor &&
+      !game.pendingCaravan &&
+      !game.pendingSwindler &&
+      !game.pendingQueen &&
+      !game.pendingVisitorStep
+  );
+  const hasAnyWorker = self ? self.workersAvailable.regular + self.workersAvailable.grande + self.workersAvailable.gray > 0 : false;
   const active = inActionSeason && hasAnyWorker;
 
   zone.classList.toggle('glow-action', active);
@@ -2083,6 +2248,7 @@ function attachMeepleDrag(el, workerType, self) {
 }
 
 function renderHandCenterStatus(game, self, isMyTurn) {
+  if (!self) return;
   $('my-money-pill').innerHTML = `${liraIcon(self.lira)} ${vpIcon(self.vp)} ${residualIcon(self.residual)}`;
 
   const wrap = $('worker-selector');
@@ -2103,17 +2269,32 @@ function renderHandCenterStatus(game, self, isMyTurn) {
     wrap.appendChild(chip);
   }
 
-  const inActionSeason = (game.phase === 'summer' || game.phase === 'winter') && isMyTurn && !self.passed && !game.pendingBonusVisitor && !game.pendingCaravan && !game.pendingSwindler && !game.pendingQueen;
+  const inActionSeason =
+    (game.phase === 'summer' || game.phase === 'winter') &&
+    isMyTurn &&
+    !self.passed &&
+    !game.pendingBonusVisitor &&
+    !game.pendingCaravan &&
+    !game.pendingSwindler &&
+    !game.pendingQueen &&
+    !game.pendingVisitorStep;
   $('btn-pass-season').disabled = !inActionSeason;
 }
 
 function renderVineyardMat(game, self) {
-  const target = game.players.find((p) => p.id === (inspectedPlayerId || self.id)) || self;
-  const isSelf = target.id === self.id;
+  const defaultTarget = self || game.players.find((p) => p.id === game.currentTurnPlayerId) || game.players[0];
+  const target = game.players.find((p) => p.id === inspectedPlayerId) || defaultTarget;
+  if (!target) return;
+  const isSelf = Boolean(self && target.id === self.id);
+
+  const mobMatTab = $('mob-tab-mat');
+  if (mobMatTab) mobMatTab.textContent = self ? '🌿 ไร่ฉัน' : '🌿 ไร่องุ่น';
 
   $('mat-owner-title').textContent = isSelf ? `ไร่องุ่นของคุณ (${target.name})` : `ไร่องุ่นของ ${target.name}`;
-  $('mat-peek-badge').classList.toggle('hidden', isSelf);
-  $('btn-back-my-mat').classList.toggle('hidden', isSelf);
+  const peekBadge = $('mat-peek-badge');
+  peekBadge.textContent = self ? 'กำลังดูไร่คู่แข่ง' : 'กำลังชมไร่';
+  peekBadge.classList.toggle('hidden', isSelf);
+  $('btn-back-my-mat').classList.toggle('hidden', !self || isSelf);
 
   $('mat-stats').innerHTML = `
     ${vpIcon(target.vp)}
@@ -2143,19 +2324,22 @@ function renderVineyardMat(game, self) {
 
   const structEl = $('mat-structures');
   structEl.innerHTML = '';
-  const isMyTurn = game.currentTurnPlayerId === self.id;
-  const canUseYoke =
-    isSelf &&
-    target.structures.yoke &&
-    !target.usedYokeThisYear &&
-    (game.phase === 'summer' || game.phase === 'winter') &&
-    isMyTurn &&
-    !self.passed &&
-    !game.pendingBonusVisitor &&
-    !game.pendingCaravan &&
-    !game.pendingSwindler &&
-    !game.pendingQueen &&
-    self.workersAvailable.regular + self.workersAvailable.grande + self.workersAvailable.gray > 0;
+  const isMyTurn = Boolean(self && game.currentTurnPlayerId === self.id);
+  const canUseYoke = Boolean(
+    self &&
+      isSelf &&
+      target.structures.yoke &&
+      !target.usedYokeThisYear &&
+      (game.phase === 'summer' || game.phase === 'winter') &&
+      isMyTurn &&
+      !self.passed &&
+      !game.pendingBonusVisitor &&
+      !game.pendingCaravan &&
+      !game.pendingSwindler &&
+      !game.pendingQueen &&
+      !game.pendingVisitorStep &&
+      self.workersAvailable.regular + self.workersAvailable.grande + self.workersAvailable.gray > 0
+  );
 
   for (const sid of CONFIG.STRUCTURE_ORDER) {
     const def = CONFIG.STRUCTURES[sid];
@@ -2227,6 +2411,15 @@ function renderVineyardMat(game, self) {
 }
 
 function renderHandDock(self) {
+  const playerBar = $('hand-dock-bar');
+  const fanEl = $('hand-fan');
+  const specBar = $('spectator-dock-bar');
+  const isSpec = !self || !self.hand;
+  if (playerBar) playerBar.classList.toggle('hidden', isSpec);
+  if (fanEl) fanEl.classList.toggle('hidden', isSpec);
+  if (specBar) specBar.classList.toggle('hidden', !isSpec);
+  if (isSpec) return;
+
   $('hand-total-badge').textContent = self.handCount;
   const tabsEl = $('hand-tabs');
   tabsEl.innerHTML = '';
@@ -2251,7 +2444,6 @@ function renderHandDock(self) {
     tabsEl.appendChild(b);
   }
 
-  const fanEl = $('hand-fan');
   fanEl.innerHTML = '';
   const groups = activeHandTab === 'all' ? ['vine', 'summerVisitor', 'order', 'winterVisitor'] : [activeHandTab];
   const cards = [];
@@ -2329,9 +2521,7 @@ function renderSidebar(game) {
     .join('');
 
   const chatEl = $('chat-messages');
-  chatEl.innerHTML = (SNAPSHOT.chat || [])
-    .map((m) => `<div class="chat-msg"><strong style="color:${colorInfo(m.color).hex}">${escapeHtml(m.name)}:</strong> ${escapeHtml(m.text)}</div>`)
-    .join('');
+  chatEl.innerHTML = formatChatMessagesHtml(SNAPSHOT.chat);
   chatEl.scrollTop = chatEl.scrollHeight;
 }
 
@@ -2362,6 +2552,19 @@ function mamaPapaIconsHtml(self) {
 
 function handleAutomaticModals(game, self) {
   if (introActive) return;
+  if (!self) {
+    if (game.phase === 'gameover') {
+      const key = `gameover_${game.year}`;
+      if (dismissedGameOverKey !== key && (!modalOpen || modalLockKey !== key)) {
+        modalLockKey = key;
+        openGameOverModal(game, key);
+      }
+      return;
+    }
+    dismissedGameOverKey = null;
+    modalLockKey = null;
+    return;
+  }
   if (game.phase === 'setup' && !self.papaChosen) {
     const key = `setup_${game.year}`;
     if (!modalOpen || modalLockKey !== key) {
@@ -2445,6 +2648,42 @@ function handleAutomaticModals(game, self) {
     return;
   }
 
+  if (game.pendingVisitorStep && game.pendingVisitorStep.playerId === self.id) {
+    const step = game.pendingVisitorStep;
+    const key = `vstep_${game.year}_${step.type}_${step.drawnCardId || 'none'}`;
+    if (!modalOpen || modalLockKey !== key) {
+      modalLockKey = key;
+      if (step.type === 'landscaper_plant') {
+        openPlantModal(
+          self,
+          step.maxCount || 1,
+          {
+            optional: true,
+            nonClosable: true,
+            spotlightCardId: step.drawnCardId,
+            title: `🌿 ${step.visitorName || 'นักจัดภูมิทัศน์'} — จั่วพันธุ์องุ่นแล้ว! เลือกปลูกสูงสุด ${step.maxCount || 1} ใบ`,
+            skipLabel: 'ไม่ปลูก (ข้าม)',
+          },
+          (placements) => sendAction({ type: 'resolve_visitor_step', placements })
+        );
+      } else if (step.type === 'crusher_make_wine') {
+        openMakeWineModal(
+          self,
+          step.maxCount || 2,
+          {
+            optional: true,
+            nonClosable: true,
+            spotlightOrderId: step.drawnCardId,
+            title: `🍇 ${step.visitorName || 'ผู้ช่วยบดองุ่น'} — จั่วออเดอร์แล้ว! ทำไวน์สูงสุด ${step.maxCount || 2} ขวด`,
+            skipLabel: 'ข้ามการทำไวน์',
+          },
+          (recipes) => sendAction({ type: 'resolve_visitor_step', recipes })
+        );
+      }
+    }
+    return;
+  }
+
   if (game.pendingCaravan && game.pendingCaravan.playerId === self.id) {
     const key = `caravan_${game.pendingCaravan.items.map((i) => i.card.id).join('_')}`;
     if (!modalOpen || modalLockKey !== key) {
@@ -2502,13 +2741,14 @@ function handleAutomaticModals(game, self) {
 
   if (game.phase === 'gameover') {
     const key = `gameover_${game.year}`;
-    if (!modalOpen || modalLockKey !== key) {
+    if (dismissedGameOverKey !== key && (!modalOpen || modalLockKey !== key)) {
       modalLockKey = key;
-      openGameOverModal(game);
+      openGameOverModal(game, key);
     }
     return;
   }
 
+  dismissedGameOverKey = null;
   modalLockKey = null;
 }
 
@@ -2677,7 +2917,7 @@ function openDiscardModal(self, excess) {
   }, false);
 }
 
-function openGameOverModal(game) {
+function openGameOverModal(game, gameOverKey = `gameover_${game.year}`) {
   openModal('🏆 สรุปผลการแข่งขัน', (body, footer) => {
     const table = document.createElement('table');
     table.className = 'standings-table';
@@ -2702,16 +2942,34 @@ function openGameOverModal(game) {
       const btnLobby = document.createElement('button');
       btnLobby.className = 'btn btn-outline';
       btnLobby.textContent = 'กลับหน้าห้องรอ';
-      btnLobby.onclick = () => api(`/api/rooms/${SNAPSHOT.code}/restart`, { mode: 'lobby' }).then(closeModal);
+      btnLobby.onclick = () =>
+        api(`/api/rooms/${SNAPSHOT.code}/restart`, { mode: 'lobby' })
+          .then((res) => {
+            dismissedGameOverKey = null;
+            modalOnClose = null;
+            closeModal();
+            applyApiSnapshot(res);
+          })
+          .catch((err) => showToast(err.message, true));
 
       const btnRematch = document.createElement('button');
       btnRematch.className = 'btn btn-primary';
       btnRematch.textContent = 'เล่นใหม่อีกครั้ง';
-      btnRematch.onclick = () => api(`/api/rooms/${SNAPSHOT.code}/restart`, { mode: 'rematch' }).then(closeModal);
+      btnRematch.onclick = () =>
+        api(`/api/rooms/${SNAPSHOT.code}/restart`, { mode: 'rematch' })
+          .then((res) => {
+            dismissedGameOverKey = null;
+            modalOnClose = null;
+            closeModal();
+            applyApiSnapshot(res);
+          })
+          .catch((err) => showToast(err.message, true));
 
       footer.append(btnLobby, btnRematch);
     }
-  }, true);
+  }, true, () => {
+    dismissedGameOverKey = gameOverKey;
+  });
 }
 
 // --- Interactive Action Modals ---
@@ -2746,7 +3004,7 @@ function triggerBoardAction(actionId, slotIndex, hasBonus, workerType = getActiv
   }
   if (actionId === 'play_summer_visitor' || actionId === 'play_winter_visitor') {
     const deckKey = actionId === 'play_summer_visitor' ? 'summerVisitor' : 'winterVisitor';
-    return openVisitorSelectModal(self, deckKey, hasBonus, place);
+    return openVisitorSelectModal(self, deckKey, hasBonus, place, null, workerType);
   }
 }
 
@@ -2778,14 +3036,41 @@ function openBuildModal(self, discount, onConfirm, extraBtn = null, filterFn = n
 }
 
 // Visual 3-Field Drag-and-Drop / Click Planting Modal
-function openPlantModal(self, maxPlant, { ignoreReqs = false, ignoreCap = false, optional = false } = {}, onConfirm) {
+function openPlantModal(
+  self,
+  maxPlant,
+  { ignoreReqs = false, ignoreCap = false, optional = false, nonClosable = false, spotlightCardId = null, title = null, skipLabel = null } = {},
+  onConfirm
+) {
   const placements = [];
-  let pickedCardId = null;
+  let pickedCardId = spotlightCardId && self.hand.vine.some((v) => v.id === spotlightCardId) ? spotlightCardId : null;
 
-  openModal(`🌱 ปลูกต้นองุ่น (สูงสุด ${maxPlant} ใบ — ลากต้นองุ่นลงแปลงหรือคลิกเลือก)`, (body, footer) => {
+  openModal(title || `🌱 ปลูกต้นองุ่น (สูงสุด ${maxPlant} ใบ — ลากต้นองุ่นลงแปลงหรือคลิกเลือก)`, (body, footer) => {
     const renderForm = () => {
       body.innerHTML = '';
       footer.innerHTML = '';
+
+      if (spotlightCardId) {
+        const drawnVine = self.hand.vine.find((v) => v.id === spotlightCardId);
+        if (drawnVine) {
+          const reqOk = ignoreReqs || drawnVine.requires.every((r) => self.structures[r]);
+          const spot = document.createElement('div');
+          spot.className = 'drawn-spotlight-box';
+          spot.innerHTML = `
+            <img src="${cardArtPath(drawnVine)}" alt="" />
+            <div>
+              <div class="drawn-spotlight-label">✨ การ์ดพันธุ์องุ่นที่เพิ่งจั่วได้</div>
+              <div class="drawn-spotlight-title">${escapeHtml(drawnVine.name)}</div>
+              <div class="hand-card-meta">${formatVineSummaryHtml(drawnVine)}</div>
+              <div style="font-size:0.74rem;margin-top:3px;color:${reqOk ? '#386641' : '#9e2a2b'}">
+                ${reqOk ? 'สามารถปลูกใบนี้ได้ทันที (เลือกไว้ให้แล้ว — คลิกแปลงด้านล่างเพื่อปลูก)' : 'ยังไม่สามารถปลูกใบนี้ได้ (ขาดสิ่งก่อสร้าง) แต่เลือกปลูกใบอื่นในมือหรือกดข้ามได้'}
+              </div>
+            </div>
+          `;
+          body.appendChild(spot);
+          if (!reqOk && pickedCardId === spotlightCardId) pickedCardId = null;
+        }
+      }
 
       const totals = self.fields.map((f) => f.vines.reduce((s, v) => s + v.red + v.white, 0));
       for (const pl of placements) {
@@ -2878,7 +3163,9 @@ function openPlantModal(self, maxPlant, { ignoreReqs = false, ignoreCap = false,
         hVines.textContent = `2) เลือกหรือลากการ์ดต้นองุ่นจากมือ (${placements.length}/${maxPlant}):`;
         body.appendChild(hVines);
 
-        const remaining = self.hand.vine.filter((c) => !placements.some((p) => p.cardId === c.id));
+        const remaining = self.hand.vine
+          .filter((c) => !placements.some((p) => p.cardId === c.id))
+          .sort((a, b) => (a.id === spotlightCardId ? -1 : b.id === spotlightCardId ? 1 : 0));
         if (remaining.length === 0) {
           body.appendChild(Object.assign(document.createElement('div'), { textContent: 'ไม่มีการ์ดต้นองุ่นเหลือในมือ' }));
         } else {
@@ -2886,15 +3173,16 @@ function openPlantModal(self, maxPlant, { ignoreReqs = false, ignoreCap = false,
           grid.className = 'plant-vines-grid';
           for (const c of remaining) {
             const reqOk = ignoreReqs || c.requires.every((r) => self.structures[r]);
+            const isSpotlight = spotlightCardId && c.id === spotlightCardId;
             const cardBtn = document.createElement('button');
             cardBtn.type = 'button';
-            cardBtn.className = `plant-vine-card ${pickedCardId === c.id ? 'selected' : ''}`;
+            cardBtn.className = `plant-vine-card ${pickedCardId === c.id ? 'selected' : ''} ${isSpotlight ? 'is-drawn-spotlight' : ''}`;
             cardBtn.disabled = !reqOk;
             cardBtn.draggable = reqOk;
             cardBtn.innerHTML = `
               <img src="${cardArtPath(c)}" alt="" />
               <div class="plant-vine-info">
-                <strong>${escapeHtml(c.name)}</strong>
+                <strong>${escapeHtml(c.name)}${isSpotlight ? '<span class="drawn-new-tag">เพิ่งจั่ว</span>' : ''}</strong>
                 <div class="hand-card-meta">${formatVineSummaryHtml(c)}</div>
                 <div style="font-size:0.7rem;margin-top:3px;color:${reqOk ? '#386641' : '#9e2a2b'}">${reqOk ? 'ลากลงแปลง หรือคลิกเลือก' : 'ขาดสิ่งก่อสร้าง'}</div>
               </div>
@@ -2914,15 +3202,26 @@ function openPlantModal(self, maxPlant, { ignoreReqs = false, ignoreCap = false,
         }
       }
 
+      if (optional && skipLabel && placements.length === 0) {
+        const skipBtn = document.createElement('button');
+        skipBtn.className = 'btn btn-outline';
+        skipBtn.textContent = skipLabel;
+        skipBtn.onclick = () => onConfirm([]);
+        footer.appendChild(skipBtn);
+      }
+
       const submit = document.createElement('button');
       submit.className = 'btn btn-primary';
-      submit.textContent = `ยืนยันปลูกองุ่น (${placements.length} ใบ)`;
-      submit.disabled = !optional && placements.length === 0;
+      submit.textContent =
+        optional && placements.length === 0 && !skipLabel
+          ? 'ยืนยัน (ไม่ปลูก)'
+          : `ยืนยันปลูกองุ่น (${placements.length} ใบ)`;
+      submit.disabled = skipLabel ? placements.length === 0 : !optional && placements.length === 0;
       submit.onclick = () => onConfirm(placements);
       footer.appendChild(submit);
     };
     renderForm();
-  });
+  }, !nonClosable);
 }
 
 function openSellBuyModal(self, hasBonus, placeFn) {
@@ -3053,7 +3352,12 @@ function openHarvestModal(self, maxHarvest, onConfirm, extraChoiceFn = null) {
   });
 }
 
-function openMakeWineModal(self, maxBottles, { minValOverride = null, ignoreCellarCap = false } = {}, onConfirm) {
+function openMakeWineModal(
+  self,
+  maxBottles,
+  { minValOverride = null, ignoreCellarCap = false, optional = false, nonClosable = false, spotlightOrderId = null, title = null, skipLabel = null } = {},
+  onConfirm
+) {
   const recipes = [];
   let draftType = 'red';
   let draftGrapes = [];
@@ -3061,10 +3365,27 @@ function openMakeWineModal(self, maxBottles, { minValOverride = null, ignoreCell
   const canBlush = ignoreCellarCap || self.structures.medium_cellar || self.structures.large_cellar;
   const canSparkling = ignoreCellarCap || self.structures.large_cellar;
 
-  openModal(`ทำไวน์ (สูงสุด ${maxBottles} ขวด • เพดานห้องบ่ม ${cap})`, (body, footer) => {
+  openModal(title || `ทำไวน์ (สูงสุด ${maxBottles} ขวด • เพดานห้องบ่ม ${cap})`, (body, footer) => {
     const renderBuilder = () => {
       body.innerHTML = '';
       footer.innerHTML = '';
+
+      if (spotlightOrderId) {
+        const drawnOrder = self.hand.order.find((o) => o.id === spotlightOrderId);
+        if (drawnOrder) {
+          const spot = document.createElement('div');
+          spot.className = 'drawn-spotlight-box';
+          spot.innerHTML = `
+            <img src="${cardArtPath(drawnOrder)}" alt="" />
+            <div>
+              <div class="drawn-spotlight-label">✨ ใบสั่งซื้อไวน์ที่เพิ่งจั่วได้</div>
+              <div class="drawn-spotlight-title">${escapeHtml(drawnOrder.name)} • ${vpIcon(drawnOrder.vp)} ${residualIcon(drawnOrder.residual)}</div>
+              <div class="hand-card-meta" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${formatOrderReqsHtml(drawnOrder)}</div>
+            </div>
+          `;
+          body.appendChild(spot);
+        }
+      }
 
       if (recipes.length > 0) {
         const list = document.createElement('div');
@@ -3150,6 +3471,14 @@ function openMakeWineModal(self, maxBottles, { minValOverride = null, ignoreCell
         body.appendChild(box);
       }
 
+      if (optional) {
+        const skipBtn = document.createElement('button');
+        skipBtn.className = 'btn btn-outline';
+        skipBtn.textContent = skipLabel || 'ข้ามการทำไวน์';
+        skipBtn.onclick = () => onConfirm([]);
+        footer.appendChild(skipBtn);
+      }
+
       const submit = document.createElement('button');
       submit.className = 'btn btn-primary';
       submit.disabled = recipes.length === 0;
@@ -3158,7 +3487,7 @@ function openMakeWineModal(self, maxBottles, { minValOverride = null, ignoreCell
       footer.appendChild(submit);
     };
     renderBuilder();
-  });
+  }, !nonClosable);
 }
 
 function matchOrderAuto(self, order) {
@@ -3317,7 +3646,7 @@ function openGrapeTokenPicker(self, title, onConfirm) {
 }
 
 // Visual 2-Column Illustrated Visitor Picker
-function openVisitorSelectModal(self, deckKey, hasBonus, placeFn, skipFn = null) {
+function openVisitorSelectModal(self, deckKey, hasBonus, placeFn, skipFn = null, placedWorkerType = null) {
   const cards = self.hand[deckKey];
   const title = skipFn
     ? '🌟 โบนัส: เลือกเล่นการ์ดผู้มาเยือนใบที่ 2 หรือข้าม'
@@ -3349,7 +3678,7 @@ function openVisitorSelectModal(self, deckKey, hasBonus, placeFn, skipFn = null)
         `;
         cardBtn.onclick = () => {
           SFX.click();
-          openVisitorInputModal(self, c, placeFn);
+          openVisitorInputModal(self, c, placeFn, placedWorkerType);
         };
         grid.appendChild(cardBtn);
       }
@@ -3380,7 +3709,85 @@ function appendVisitorHeader(body, card) {
   body.appendChild(hdr);
 }
 
-function openVisitorInputModal(self, card, placeFn) {
+function cloneSimPlayer(self) {
+  return {
+    ...self,
+    structures: { ...self.structures },
+    fields: self.fields.map((f) => ({ ...f })),
+    crushPad: { red: [...self.crushPad.red], white: [...self.crushPad.white] },
+    cellar: {
+      red: [...self.cellar.red],
+      white: [...self.cellar.white],
+      blush: [...self.cellar.blush],
+      sparkling: [...self.cellar.sparkling],
+    },
+    hand: {
+      ...self.hand,
+      vine: [...self.hand.vine],
+      order: [...self.hand.order],
+      summerVisitor: [...self.hand.summerVisitor],
+      winterVisitor: [...self.hand.winterVisitor],
+    },
+  };
+}
+
+function simPlaceTokenDevalued(arr, targetVal, minVal, maxVal) {
+  const start = Math.min(targetVal, maxVal);
+  for (let v = start; v >= minVal; v--) {
+    if (!arr[v - 1]) {
+      arr[v - 1] = true;
+      return v;
+    }
+  }
+  return null;
+}
+
+function simulateHarvest(self, fieldIds = []) {
+  const next = cloneSimPlayer(self);
+  for (const fid of fieldIds) {
+    const f = next.fields[fid];
+    if (!f || f.sold || f.harvestedThisYear || f.vines.length === 0) continue;
+    const redTotal = f.vines.reduce((s, v) => s + v.red, 0);
+    const whiteTotal = f.vines.reduce((s, v) => s + v.white, 0);
+    if (redTotal > 0) simPlaceTokenDevalued(next.crushPad.red, redTotal, 1, 9);
+    if (whiteTotal > 0) simPlaceTokenDevalued(next.crushPad.white, whiteTotal, 1, 9);
+    f.harvestedThisYear = true;
+  }
+  return next;
+}
+
+function simulateMakeWine(self, recipes = [], { minValOverride = null, ignoreCellarCap = false } = {}) {
+  const next = cloneSimPlayer(self);
+  const cap = ignoreCellarCap ? 9 : getCellarMax(next);
+  for (const r of recipes) {
+    for (const g of r.grapes || []) {
+      if (next.crushPad[g.color]?.[g.value - 1]) {
+        next.crushPad[g.color][g.value - 1] = false;
+      }
+    }
+    const total = (r.grapes || []).reduce((s, g) => s + g.value, 0);
+    if (r.type === 'red') simPlaceTokenDevalued(next.cellar.red, total, minValOverride || 1, cap);
+    else if (r.type === 'white') simPlaceTokenDevalued(next.cellar.white, total, minValOverride || 1, cap);
+    else if (r.type === 'blush') simPlaceTokenDevalued(next.cellar.blush, total, 4, cap);
+    else if (r.type === 'sparkling') simPlaceTokenDevalued(next.cellar.sparkling, total, 7, 9);
+  }
+  return next;
+}
+
+function simulateAgeWine(self, ageWine) {
+  const next = cloneSimPlayer(self);
+  if (ageWine && next.cellar[ageWine.color]?.[ageWine.value - 1]) {
+    const cap = getCellarMax(next);
+    const nextVal = ageWine.value + 1;
+    if (nextVal <= cap && !next.cellar[ageWine.color][nextVal - 1]) {
+      next.cellar[ageWine.color][ageWine.value - 1] = false;
+      next.cellar[ageWine.color][nextVal - 1] = true;
+    }
+  }
+  return next;
+}
+
+function openVisitorInputModal(self, card, placeFn, placedWorkerType = null) {
   const send = (extra = {}) => placeFn({ cardId: card.id, ...extra });
 
   switch (card.inputType) {
@@ -3527,8 +3934,8 @@ function openVisitorInputModal(self, card, placeFn) {
     case 'landscaper':
       return openModal(card.name, (body) => {
         appendVisitorHeader(body, card);
-        const b1 = Object.assign(document.createElement('button'), { className: 'choice-card', innerHTML: `${cardIcon('vine', '+1', true)} จั่วการ์ดองุ่น 1 ใบ (และปลูกได้สูงสุด 1 ใบ)` });
-        b1.onclick = () => openPlantModal(self, 1, { optional: true }, (placements) => send({ mode: 'draw_plant', placements }));
+        const b1 = Object.assign(document.createElement('button'), { className: 'choice-card', innerHTML: `${cardIcon('vine', '+1', true)} จั่วการ์ดองุ่น 1 ใบก่อน แล้วเลือกปลูกสูงสุด 1 ใบ` });
+        b1.onclick = () => send({ mode: 'draw_plant' });
         const b2 = Object.assign(document.createElement('button'), { className: 'choice-card', textContent: '🔄 สลับตำแหน่งการ์ดองุ่น 2 ใบระหว่างแปลง' });
         b2.onclick = () => {
           const picked = [];
@@ -3539,11 +3946,18 @@ function openVisitorInputModal(self, card, placeFn) {
               for (const v of f.vines) {
                 const cb = Object.assign(document.createElement('button'), { className: 'choice-card', textContent: `${v.name} (แปลง ${f.maxVal})` });
                 cb.onclick = () => {
-                  if (picked.length < 2 && !picked.some((x) => x.fieldId === f.id)) {
+                  SFX.click();
+                  const existIdx = picked.findIndex((x) => x.fieldId === f.id && x.vineId === v.id);
+                  if (existIdx !== -1) {
+                    picked.splice(existIdx, 1);
+                    cb.classList.remove('selected');
+                  } else if (picked.length < 2 && !picked.some((x) => x.fieldId === f.id)) {
                     picked.push({ fieldId: f.id, vineId: v.id });
                     cb.classList.add('selected');
-                    btn.disabled = picked.length !== 2;
+                  } else if (picked.some((x) => x.fieldId === f.id)) {
+                    showToast('กรุณาเลือกต้นองุ่นจากคนละแปลงกัน', true);
                   }
+                  btn.disabled = picked.length !== 2;
                 };
                 sb.appendChild(cb);
               }
@@ -3573,35 +3987,107 @@ function openVisitorInputModal(self, card, placeFn) {
       });
     case 'organizer':
       return openModal(card.name, (body) => {
-        appendVisitorHeader(body, card);
-        const game = SNAPSHOT.game;
-        for (const item of CONFIG.WAKE_UP_CHART) {
-          if (game.wakeUp[item.row] !== null) continue;
-          const b = Object.assign(document.createElement('button'), { className: 'choice-card', textContent: `แถว ${item.row}: ${item.bonusText}` });
-          b.onclick = () => send({ row: item.row, visitorType: 'winter' });
-          body.appendChild(b);
-        }
+        const renderRowList = () => {
+          body.innerHTML = '';
+          appendVisitorHeader(body, card);
+          const game = SNAPSHOT.game;
+          for (const item of CONFIG.WAKE_UP_CHART) {
+            if (game.wakeUp[item.row] !== null) continue;
+            const b = Object.assign(document.createElement('button'), { className: 'choice-card', textContent: `แถว ${item.row}: ${item.bonusText}` });
+            b.onclick = () => {
+              if (item.bonus.type === 'visitor_choice') {
+                body.innerHTML = '';
+                appendVisitorHeader(body, card);
+                const p = document.createElement('p');
+                p.innerHTML = `<strong>เลือกย้ายไปแถวที่ 5:</strong> เลือกจั่วการ์ดผู้มาเยือน 1 ใบ`;
+                body.appendChild(p);
+                for (const opt of [
+                  { type: 'summer', label: `${cardIcon('summerVisitor', '+1', true)} ย้ายไปแถว 5 + จั่วผู้มาเยือนฤดูร้อน 1 ใบ` },
+                  { type: 'winter', label: `${cardIcon('winterVisitor', '+1', true)} ย้ายไปแถว 5 + จั่วผู้มาเยือนฤดูหนาว 1 ใบ` },
+                ]) {
+                  const vb = Object.assign(document.createElement('button'), { className: 'choice-card', innerHTML: opt.label });
+                  vb.onclick = () => send({ row: item.row, visitorType: opt.type });
+                  body.appendChild(vb);
+                }
+                const back = Object.assign(document.createElement('button'), { className: 'btn btn-outline', textContent: '← ย้อนกลับ' });
+                back.onclick = renderRowList;
+                body.appendChild(back);
+              } else {
+                send({ row: item.row });
+              }
+            };
+            body.appendChild(b);
+          }
+        };
+        renderRowList();
       });
     case 'overseer':
       return openBuildModal(self, 0, (structureId) =>
         openPlantModal({ ...self, structures: { ...self.structures, [structureId]: true } }, 1, {}, (placements) => send({ structureId, placements }))
       );
-    case 'planner':
+    case 'planner': {
+      const remWorkers = {
+        regular: Math.max(0, (self.workersAvailable.regular || 0) - (placedWorkerType === 'regular' ? 1 : 0)),
+        grande: Math.max(0, (self.workersAvailable.grande || 0) - (placedWorkerType === 'grande' ? 1 : 0)),
+        gray: Math.max(0, (self.workersAvailable.gray || 0) - (placedWorkerType === 'gray' ? 1 : 0)),
+      };
+      const workerOrder = ['regular', 'gray', 'grande'];
+      let chosenWt = workerOrder.find((wt) => remWorkers[wt] > 0) || null;
       return openModal(`${card.name} — เลือกแอ็กชันฤดูหนาว`, (body) => {
-        appendVisitorHeader(body, card);
-        const winterActs = CONFIG.BOARD_ACTIONS.winter.filter((a) => !a.id.includes('visitor'));
-        for (const act of winterActs) {
-          const b = Object.assign(document.createElement('button'), { className: 'choice-card', textContent: `❄️ ${act.title} (${act.baseDesc})` });
-          b.onclick = () => {
-            const wt = getActiveWorkerType();
-            if (act.id === 'draw_order' || act.id === 'train_worker') return send({ winterAction: { actionId: act.id, workerType: wt } });
-            if (act.id === 'harvest') return openHarvestModal(self, 1, (fieldIds) => send({ winterAction: { actionId: 'harvest', workerType: wt, subPayload: { fieldIds } } }));
-            if (act.id === 'make_wine') return openMakeWineModal(self, 2, {}, (recipes) => send({ winterAction: { actionId: 'make_wine', workerType: wt, subPayload: { recipes } } }));
-            if (act.id === 'fill_order') return openFillOrderModal(self, 0, (op) => send({ winterAction: { actionId: 'fill_order', workerType: wt, subPayload: op } }));
-          };
-          body.appendChild(b);
-        }
+        const renderPlanner = () => {
+          body.innerHTML = '';
+          appendVisitorHeader(body, card);
+          if (!chosenWt) {
+            const warn = document.createElement('div');
+            warn.className = 'muted-label';
+            warn.style.color = '#9e2a2b';
+            warn.textContent = 'ไม่มีคนงานเหลือพอสำหรับส่งไปทำแอ็กชันฤดูหนาว (ต้องมีคนงานเหลืออย่างน้อย 1 ตัว)';
+            body.appendChild(warn);
+            return;
+          }
+          const wtLabelMap = { regular: 'คนงานทั่วไป', gray: 'คนงานเทา', grande: 'Grande Worker' };
+          const wtRow = document.createElement('div');
+          wtRow.className = 'grape-picker';
+          wtRow.style.marginBottom = '8px';
+          for (const wt of workerOrder) {
+            const wb = Object.assign(document.createElement('button'), {
+              className: `grape-btn ${chosenWt === wt ? 'selected' : ''}`,
+              disabled: remWorkers[wt] < 1,
+              textContent: `${wtLabelMap[wt]} (${remWorkers[wt]})`,
+            });
+            wb.onclick = () => {
+              SFX.click();
+              chosenWt = wt;
+              renderPlanner();
+            };
+            wtRow.appendChild(wb);
+          }
+          body.appendChild(wtRow);
+
+          const game = SNAPSHOT.game;
+          const winterActs = CONFIG.BOARD_ACTIONS.winter.filter((a) => !a.id.includes('visitor'));
+          for (const act of winterActs) {
+            const sp = game.boardSlots[act.id];
+            const hasFreeSlot = sp ? sp.slots.some((s) => s === null) : true;
+            const needsGrande = !hasFreeSlot;
+            const b = Object.assign(document.createElement('button'), {
+              className: 'choice-card',
+              disabled: needsGrande && chosenWt !== 'grande',
+              textContent: `❄️ ${act.title} (${act.baseDesc})${needsGrande ? (chosenWt === 'grande' ? ' [Grande ทับช่อง]' : ' [ช่องเต็ม — ต้องใช้ Grande]') : ''}`,
+            });
+            b.onclick = () => {
+              const wt = chosenWt;
+              if (act.id === 'draw_order' || act.id === 'train_worker') return send({ winterAction: { actionId: act.id, workerType: wt } });
+              if (act.id === 'harvest') return openHarvestModal(self, 1, (fieldIds) => send({ winterAction: { actionId: 'harvest', workerType: wt, subPayload: { fieldIds } } }));
+              if (act.id === 'make_wine') return openMakeWineModal(self, 2, {}, (recipes) => send({ winterAction: { actionId: 'make_wine', workerType: wt, subPayload: { recipes } } }));
+              if (act.id === 'fill_order') return openFillOrderModal(self, 0, (op) => send({ winterAction: { actionId: 'fill_order', workerType: wt, subPayload: op } }));
+            };
+            body.appendChild(b);
+          }
+        };
+        renderPlanner();
       });
+    }
     case 'planter':
     case 'sharecropper':
       return openModal(card.name, (body) => {
@@ -3616,40 +4102,116 @@ function openVisitorInputModal(self, card, placeFn) {
     case 'producer':
       return openModal(`${card.name} — จ่าย ${liraIcon(2)} ดึงคนงานคืน (สูงสุด 2 ตัว)`, (body, footer) => {
         appendVisitorHeader(body, card);
+        const actionTitleMap = {};
+        for (const a of [...CONFIG.BOARD_ACTIONS.summer, ...CONFIG.BOARD_ACTIONS.winter]) {
+          actionTitleMap[a.id] = a.title;
+        }
         const game = SNAPSHOT.game;
         const mine = [];
         for (const [aid, sp] of Object.entries(game.boardSlots)) {
           if (aid === 'gain_lira') {
-            sp.forEach((t, i) => { if (t.playerId === self.id) mine.push({ actionId: aid, slotIndex: i, isOverflow: false, label: 'รับจ้าง +1 ลีรา' }); });
+            sp.forEach((t, i) => { if (t.playerId === self.id) mine.push({ actionId: aid, slotIndex: i, isOverflow: false, label: 'รับจ้าง +1 ลีรา', wt: t.workerType }); });
           } else {
-            sp.slots.forEach((t, i) => { if (t && t.playerId === self.id) mine.push({ actionId: aid, slotIndex: i, isOverflow: false, label: aid }); });
-            sp.grandeOverflow.forEach((t, i) => { if (t.playerId === self.id) mine.push({ actionId: aid, slotIndex: i, isOverflow: true, label: `${aid} (G)` }); });
+            const title = actionTitleMap[aid] || aid;
+            sp.slots.forEach((t, i) => { if (t && t.playerId === self.id) mine.push({ actionId: aid, slotIndex: i, isOverflow: false, label: title, wt: t.workerType }); });
+            sp.grandeOverflow.forEach((t, i) => { if (t.playerId === self.id) mine.push({ actionId: aid, slotIndex: i, isOverflow: true, label: `${title} (Grande)`, wt: t.workerType }); });
           }
         }
+        if (self.lira < 2) {
+          const warn = document.createElement('div');
+          warn.className = 'muted-label';
+          warn.style.color = '#9e2a2b';
+          warn.textContent = `เงินไม่พอจ่าย 2 ลีรา (ปัจจุบันมี ₤${self.lira})`;
+          body.appendChild(warn);
+        }
+        if (mine.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'muted-label';
+          empty.textContent = 'ยังไม่มีคนงานของคุณวางอยู่บนกระดาน';
+          body.appendChild(empty);
+        }
         const chosen = [];
-        const submit = Object.assign(document.createElement('button'), { className: 'btn btn-primary', textContent: 'ยืนยันดึงคืน', disabled: true });
+        const submit = Object.assign(document.createElement('button'), { className: 'btn btn-primary', textContent: 'ยืนยันดึงคืน (0/2)', disabled: true });
         submit.onclick = () => send({ targets: chosen });
         for (const m of mine) {
-          const b = Object.assign(document.createElement('button'), { className: 'choice-card', textContent: `👷 ช่อง ${m.label}` });
+          const b = Object.assign(document.createElement('button'), {
+            className: 'choice-card',
+            disabled: self.lira < 2,
+            textContent: `👷 ${m.label} (${m.wt})`,
+          });
           b.onclick = () => {
-            if (chosen.length < 2) {
+            SFX.click();
+            const idx = chosen.findIndex((x) => x.actionId === m.actionId && x.slotIndex === m.slotIndex && Boolean(x.isOverflow) === Boolean(m.isOverflow));
+            if (idx !== -1) {
+              chosen.splice(idx, 1);
+              b.classList.remove('selected');
+            } else if (chosen.length < 2) {
               chosen.push({ actionId: m.actionId, slotIndex: m.slotIndex, isOverflow: m.isOverflow });
               b.classList.add('selected');
-              submit.disabled = false;
             }
+            submit.textContent = `ยืนยันดึงคืน (${chosen.length}/2)`;
+            submit.disabled = self.lira < 2 || chosen.length === 0;
           };
           body.appendChild(b);
         }
         footer.appendChild(submit);
       });
     case 'stonemason': {
-      const picked = [];
-      return openBuildModal(self, 8, (sid1) => {
-        picked.push(sid1);
-        openBuildModal(self, 8, (sid2) => {
-          if (sid2 === picked[0]) return showToast('กรุณาเลือกสิ่งปลูกสร้างที่ต่างกัน', true);
-          send({ structureIds: [picked[0], sid2] });
-        });
+      let sid1 = null;
+      return openModal(`${card.name} — สร้างสิ่งปลูกสร้าง 2 อย่าง (รวม ₤8)`, (body, footer) => {
+        const renderStep = () => {
+          body.innerHTML = '';
+          footer.innerHTML = '';
+          appendVisitorHeader(body, card);
+          if (self.lira < 8) {
+            const warn = document.createElement('div');
+            warn.className = 'muted-label';
+            warn.style.color = '#9e2a2b';
+            warn.textContent = `เงินไม่พอจ่าย 8 ลีรา (ปัจจุบันมี ₤${self.lira})`;
+            body.appendChild(warn);
+          }
+          const h = document.createElement('strong');
+          h.textContent = sid1 ? `เลือกสิ่งปลูกสร้างชิ้นที่ 2 (ชิ้นที่ 1: ${CONFIG.STRUCTURES[sid1].name}):` : 'เลือกสิ่งปลูกสร้างชิ้นที่ 1 (จ่ายรวม ₤8):';
+          body.appendChild(h);
+
+          const simStructs = sid1 ? { ...self.structures, [sid1]: true } : self.structures;
+          for (const sid of CONFIG.STRUCTURE_ORDER) {
+            const def = CONFIG.STRUCTURES[sid];
+            const built = self.structures[sid];
+            const pickedFirst = sid === sid1;
+            const reqOk = !def.requires || simStructs[def.requires];
+            const btn = document.createElement('button');
+            btn.className = 'choice-card';
+            btn.disabled = self.lira < 8 || built || pickedFirst || !reqOk;
+            btn.innerHTML = `
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span>${structureIcon(sid)} ${built ? ' (สร้างแล้ว)' : pickedFirst ? ' (เลือกเป็นชิ้นที่ 1 แล้ว)' : !reqOk ? ` (ต้องมี${CONFIG.STRUCTURES[def.requires].name}ก่อน)` : ''}</span>
+                ${liraIcon(sid1 ? 0 : 8)}
+              </div>
+              <div class="hand-card-meta">${escapeHtml(def.desc)}</div>
+            `;
+            btn.onclick = () => {
+              SFX.click();
+              if (!sid1) {
+                sid1 = sid;
+                renderStep();
+              } else {
+                send({ structureIds: [sid1, sid] });
+              }
+            };
+            body.appendChild(btn);
+          }
+          if (sid1) {
+            const back = Object.assign(document.createElement('button'), { className: 'btn btn-outline', textContent: '← เลือกชิ้นที่ 1 ใหม่' });
+            back.onclick = () => {
+              SFX.click();
+              sid1 = null;
+              renderStep();
+            };
+            footer.appendChild(back);
+          }
+        };
+        renderStep();
       });
     }
     case 'tour_guide':
@@ -3662,7 +4224,28 @@ function openVisitorInputModal(self, card, placeFn) {
         body.append(b1, b2);
       });
     case 'uncertified_architect':
-      return openBuildModal(self, 10, (structureId) => send({ structureId }));
+      return openModal(`${card.name} — สร้างสิ่งปลูกสร้างโดยเสีย VP แทนเงิน`, (body) => {
+        appendVisitorHeader(body, card);
+        for (const sid of CONFIG.STRUCTURE_ORDER) {
+          const def = CONFIG.STRUCTURES[sid];
+          const built = self.structures[sid];
+          const reqOk = !def.requires || self.structures[def.requires];
+          const vpLoss = def.cost <= 3 ? 1 : 2;
+          const canAffordVp = self.vp - vpLoss >= -5;
+          const btn = document.createElement('button');
+          btn.className = 'choice-card';
+          btn.disabled = built || !reqOk || !canAffordVp;
+          btn.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span>${structureIcon(sid)} ${built ? ' (สร้างแล้ว)' : !reqOk ? ` (ต้องมี${CONFIG.STRUCTURES[def.requires].name}ก่อน)` : !canAffordVp ? ' (VP ไม่พอ)' : ''}</span>
+              ${vpIcon(`-${vpLoss}`)}
+            </div>
+            <div class="hand-card-meta">${escapeHtml(def.desc)}</div>
+          `;
+          btn.onclick = () => send({ structureId: sid });
+          body.appendChild(btn);
+        }
+      });
     case 'volunteer_crew':
       return openPlantModal(self, 1, { optional: true }, (placements) => send({ placements }));
     case 'wedding_party':
@@ -3717,9 +4300,9 @@ function openVisitorInputModal(self, card, placeFn) {
       return openModal(card.name, (body) => {
         appendVisitorHeader(body, card);
         const b1 = Object.assign(document.createElement('button'), { className: 'choice-card', innerHTML: `${liraIcon('+3')} + ${cardIcon('summerVisitor', '+1', true)} จั่วผู้มาเยือนร้อน 1 ใบ` });
-        b1.onclick = () => send({});
-        const b2 = Object.assign(document.createElement('button'), { className: 'choice-card', innerHTML: `${cardIcon('order', '+1', true)} จั่วออเดอร์ 1 + ทำไวน์สูงสุด 2 ขวด` });
-        b2.onclick = () => openMakeWineModal(self, 2, {}, (recipes) => send({ recipes }));
+        b1.onclick = () => send({ mode: 'lira_visitor' });
+        const b2 = Object.assign(document.createElement('button'), { className: 'choice-card', innerHTML: `${cardIcon('order', '+1', true)} จั่วออเดอร์ 1 ใบก่อน แล้วทำไวน์สูงสุด 2 ขวด` });
+        b2.onclick = () => send({ mode: 'order_make_wine' });
         body.append(b1, b2);
       });
     case 'exporter':
@@ -3747,7 +4330,7 @@ function openVisitorInputModal(self, card, placeFn) {
         appendVisitorHeader(body, card);
         const game = SNAPSHOT.game;
         const chosen = [];
-        const submit = Object.assign(document.createElement('button'), { className: 'btn btn-primary', textContent: 'ยืนยัน', disabled: true });
+        const submit = Object.assign(document.createElement('button'), { className: 'btn btn-primary', textContent: 'ยืนยัน (0/2)', disabled: true });
         submit.onclick = () => send({ decks: chosen });
         for (const dk of ['vine', 'summerVisitor', 'winterVisitor', 'order']) {
           const top = game.discardTops[dk];
@@ -3757,11 +4340,17 @@ function openVisitorInputModal(self, card, placeFn) {
             innerHTML: `${cardIcon(dk, '', true)} ${top ? escapeHtml(top.name) : '(ว่าง)'}`,
           });
           b.onclick = () => {
-            if (!chosen.includes(dk) && chosen.length < 2) {
+            SFX.click();
+            const idx = chosen.indexOf(dk);
+            if (idx !== -1) {
+              chosen.splice(idx, 1);
+              b.classList.remove('selected');
+            } else if (chosen.length < 2) {
               chosen.push(dk);
               b.classList.add('selected');
-              submit.disabled = chosen.length === 0;
             }
+            submit.textContent = `ยืนยัน (${chosen.length}/2)`;
+            submit.disabled = chosen.length === 0;
           };
           body.appendChild(b);
         }
@@ -3771,9 +4360,9 @@ function openVisitorInputModal(self, card, placeFn) {
       return openModal(`${card.name} — เลือกทำ 2 อย่าง`, (body) => {
         appendVisitorHeader(body, card);
         const b1 = Object.assign(document.createElement('button'), { className: 'choice-card', textContent: '🌾 เก็บเกี่ยว 1 แปลง + 🍾 ทำไวน์' });
-        b1.onclick = () => openHarvestModal(self, 1, (fieldIds) => openMakeWineModal(self, 2, {}, (recipes) => send({ picks: ['harvest', 'make_wine'], fieldIds, recipes })));
+        b1.onclick = () => openHarvestModal(self, 1, (fieldIds) => openMakeWineModal(simulateHarvest(self, fieldIds), 2, {}, (recipes) => send({ picks: ['harvest', 'make_wine'], fieldIds, recipes })));
         const b2 = Object.assign(document.createElement('button'), { className: 'choice-card', textContent: '🍾 ทำไวน์ + 📜 ส่งออเดอร์ 1 ใบ' });
-        b2.onclick = () => openMakeWineModal(self, 2, {}, (recipes) => openFillOrderModal(self, 0, (order) => send({ picks: ['make_wine', 'fill_order'], recipes, order })));
+        b2.onclick = () => openMakeWineModal(self, 2, {}, (recipes) => openFillOrderModal(simulateMakeWine(self, recipes), 0, (order) => send({ picks: ['make_wine', 'fill_order'], recipes, order })));
         const b3 = Object.assign(document.createElement('button'), { className: 'choice-card', textContent: '🌾 เก็บเกี่ยว 1 แปลง + 📜 ส่งออเดอร์ 1 ใบ' });
         b3.onclick = () => openHarvestModal(self, 1, (fieldIds) => openFillOrderModal(self, 0, (order) => send({ picks: ['harvest', 'fill_order'], fieldIds, order })));
         body.append(b1, b2, b3);
@@ -3795,7 +4384,7 @@ function openVisitorInputModal(self, card, placeFn) {
         const b2 = Object.assign(document.createElement('button'), { className: 'choice-card', textContent: '🍾 ทำไวน์สูงสุด 3 ขวด' });
         b2.onclick = () => openMakeWineModal(self, 3, {}, (recipes) => send({ mode: 'make_wine', recipes }));
         const b3 = Object.assign(document.createElement('button'), { className: 'choice-card', innerHTML: `⚡ เสีย ${vpIcon(1)} ทำทั้งสองอย่าง` });
-        b3.onclick = () => openHarvestModal(self, 2, (fieldIds) => openMakeWineModal(self, 3, {}, (recipes) => send({ mode: 'both', fieldIds, recipes })));
+        b3.onclick = () => openHarvestModal(self, 2, (fieldIds) => openMakeWineModal(simulateHarvest(self, fieldIds), 3, {}, (recipes) => send({ mode: 'both', fieldIds, recipes })));
         body.append(b1, b2, b3);
       });
     case 'manager':
@@ -3828,7 +4417,7 @@ function openVisitorInputModal(self, card, placeFn) {
         b1.onclick = () => send({});
         const b2 = Object.assign(document.createElement('button'), { className: 'choice-card', innerHTML: `🍾 บ่มไวน์ 1 ขวด (+1) แล้วส่ง ${cardIcon('order', '1', true)}` });
         b2.onclick = () => openWineTokenPicker(self, 1, 'เลือกไวน์ที่จะบ่ม +1', (ageWine) =>
-          openFillOrderModal(self, 0, (order) => send({ ageWine, order }))
+          openFillOrderModal(simulateAgeWine(self, ageWine), 0, (order) => send({ ageWine, order }))
         );
         body.append(b1, b2);
       });
@@ -3945,6 +4534,7 @@ async function init() {
 
   const params = new URLSearchParams(location.search);
   const urlRoom = params.get('room');
+  const urlSpectate = params.get('spectate') === '1' || params.get('spectate') === 'true';
   if (urlRoom) $('room-code-input').value = urlRoom.toUpperCase();
 
   window.addEventListener('keydown', (e) => {
@@ -4050,7 +4640,7 @@ async function init() {
       SFX.click();
       const name = $('player-name').value.trim();
       const res = await api('/api/rooms', { name, color: selectedColor });
-      saveSession({ code: res.code, playerId: res.playerId, token: res.token });
+      saveSession({ code: res.code, playerId: res.playerId, token: res.token, role: 'player' });
       applyRoomSnapshot(res.snapshot, res.version, { force: true });
       connectSSE();
     } catch (err) {
@@ -4065,9 +4655,19 @@ async function init() {
       const code = $('room-code-input').value.trim().toUpperCase();
       if (!code) return showToast('กรุณากรอกรหัสห้อง', true);
       const res = await api(`/api/rooms/${code}/join`, { name, color: selectedColor });
-      saveSession({ code: res.code, playerId: res.playerId, token: res.token });
+      saveSession({ code: res.code, playerId: res.playerId, token: res.token, role: 'player' });
       applyRoomSnapshot(res.snapshot, res.version, { force: true });
       connectSSE();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  };
+
+  $('btn-spectate-room').onclick = async () => {
+    try {
+      SFX.click();
+      const code = $('room-code-input').value.trim().toUpperCase();
+      await spectateRoomByCode(code);
     } catch (err) {
       showToast(err.message, true);
     }
@@ -4093,7 +4693,7 @@ async function init() {
   $('btn-hud-copy').onclick = copyInvite;
 
   const leaveRoom = async () => {
-    if (SNAPSHOT && !SNAPSHOT.started) {
+    if (SNAPSHOT && (!SNAPSHOT.started || isSpectatorViewer())) {
       await api(`/api/rooms/${SNAPSHOT.code}/leave`, {}).catch(() => {});
     }
     stopRoomSync();
@@ -4105,6 +4705,7 @@ async function init() {
     selectedWorkerType = 'regular';
     lastDrawSeq = 0;
     lastPhaseKey = null;
+    dismissedGameOverKey = null;
     wasMyTurn = false;
     resetHandTracker();
     closeModal();
@@ -4112,40 +4713,82 @@ async function init() {
     render();
   };
   $('btn-leave-room').onclick = () =>
-    openConfirmModal('🚪 ออกจากห้องรอ?', `ต้องการออกจากห้อง ${SNAPSHOT?.code || ''} ใช่หรือไม่?`, 'ยืนยันออกจากห้อง', leaveRoom, true);
+    openConfirmModal(
+      isSpectatorViewer() ? '🚪 ออกจากการเข้าชม?' : '🚪 ออกจากห้องรอ?',
+      `ต้องการออกจากห้อง ${SNAPSHOT?.code || ''} ใช่หรือไม่?`,
+      'ยืนยันออกจากห้อง',
+      leaveRoom,
+      true
+    );
   $('btn-back-my-mat').onclick = () => {
     SFX.click();
     inspectedPlayerId = null;
     render();
   };
 
+  const openSpectatorRosterHandler = () => {
+    SFX.click();
+    openSpectatorRosterModal();
+  };
+  $('btn-hud-spectators').onclick = openSpectatorRosterHandler;
+  $('btn-spectator-roster').onclick = openSpectatorRosterHandler;
+  $('btn-spectator-chat').onclick = () => {
+    SFX.click();
+    switchMobTab('chat');
+    $('tab-feed-chat').click();
+    $('chat-input')?.focus();
+  };
+  $('btn-spectator-leave').onclick = () =>
+    openConfirmModal('🚪 ออกจากการเข้าชม?', `ต้องการหยุดเข้าชมห้อง ${SNAPSHOT?.code || ''} และกลับหน้าแรกหรือไม่?`, 'ยืนยันออกจากห้อง', leaveRoom, true);
+
   const openGameMenuModal = () => {
-    const isHost = SNAPSHOT?.hostId === SNAPSHOT?.viewerId;
-    openModal(`☰ เมนูเกม (ห้อง ${SNAPSHOT?.code || ''})`, (body, footer) => {
+    const isSpec = isSpectatorViewer();
+    const isHost = !isSpec && SNAPSHOT?.hostId === SNAPSHOT?.viewerId;
+    openModal(`☰ เมนูเกม (ห้อง ${SNAPSHOT?.code || ''})${isSpec ? ' • ผู้เข้าชม' : ''}`, (body, footer) => {
       const sec = document.createElement('div');
       sec.className = 'menu-section';
 
-      const saveBtn = document.createElement('button');
-      saveBtn.className = 'choice-card';
-      saveBtn.innerHTML = '<strong>💾 เซฟเกมนี้เก็บไว้</strong><div class="muted-label">บันทึกกระดานและไพ่มือทั้งหมดเพื่อกลับมาเล่นต่อภายหลัง</div>';
-      saveBtn.onclick = async () => {
-        saveBtn.disabled = true;
-        try {
-          const title = `ปีที่ ${SNAPSHOT.game.year} — ${phaseLabel(SNAPSHOT.game.phase)} (${SNAPSHOT.code})`;
-          await api('/api/saves', { roomCode: SNAPSHOT.code, title });
-          closeModal();
-          showToast('💾 เซฟเกมเก็บไว้เรียบร้อยแล้ว!');
-        } catch (err) {
-          showToast(err.message, true);
-          saveBtn.disabled = false;
-        }
+      if (!isSpec) {
+        const saveBtn = document.createElement('button');
+        saveBtn.className = 'choice-card';
+        saveBtn.innerHTML = '<strong>💾 เซฟเกมนี้เก็บไว้</strong><div class="muted-label">บันทึกกระดานและไพ่มือทั้งหมดเพื่อกลับมาเล่นต่อภายหลัง</div>';
+        saveBtn.onclick = async () => {
+          saveBtn.disabled = true;
+          try {
+            const title = `ปีที่ ${SNAPSHOT.game.year} — ${phaseLabel(SNAPSHOT.game.phase)} (${SNAPSHOT.code})`;
+            await api('/api/saves', { roomCode: SNAPSHOT.code, title });
+            closeModal();
+            showToast('💾 เซฟเกมเก็บไว้เรียบร้อยแล้ว!');
+          } catch (err) {
+            showToast(err.message, true);
+            saveBtn.disabled = false;
+          }
+        };
+        sec.appendChild(saveBtn);
+      }
+
+      const rosterBtn = document.createElement('button');
+      rosterBtn.className = 'choice-card';
+      rosterBtn.innerHTML = `<strong>👁️ รายชื่อผู้เข้าชม (${(SNAPSHOT?.spectators || []).length})</strong><div class="muted-label">ดูรายชื่อผู้ที่กำลังเข้าชมและคัดลอกลิงก์เข้าชม</div>`;
+      rosterBtn.onclick = () => {
+        closeModal();
+        openSpectatorRosterModal();
       };
 
       const copyBtn = document.createElement('button');
       copyBtn.className = 'choice-card';
-      copyBtn.innerHTML = `<strong>🔗 คัดลอกลิงก์ชวนเพื่อน</strong><div class="muted-label">รหัสห้อง: ${escapeHtml(SNAPSHOT?.code || '')}</div>`;
+      copyBtn.innerHTML = isSpec
+        ? `<strong>🔗 คัดลอกลิงก์เข้าชมห้อง</strong><div class="muted-label">รหัสห้อง: ${escapeHtml(SNAPSHOT?.code || '')}</div>`
+        : `<strong>🔗 คัดลอกลิงก์ชวนเพื่อน</strong><div class="muted-label">รหัสห้อง: ${escapeHtml(SNAPSHOT?.code || '')}</div>`;
       copyBtn.onclick = () => {
-        copyInvite();
+        if (isSpec) {
+          SFX.click();
+          const url = `${location.origin}/?room=${SNAPSHOT.code}&spectate=1`;
+          navigator.clipboard?.writeText(url).then(() => showToast(`คัดลอกลิงก์เข้าชมห้อง ${SNAPSHOT.code} แล้ว!`))
+            .catch(() => showToast(`รหัสห้อง: ${SNAPSHOT.code}`));
+        } else {
+          copyInvite();
+        }
         closeModal();
       };
 
@@ -4173,7 +4816,7 @@ async function init() {
         $('rules-backdrop').classList.remove('hidden');
       };
 
-      sec.append(saveBtn, copyBtn, treeBtn, soundBtn, rulesBtn);
+      sec.append(rosterBtn, copyBtn, treeBtn, soundBtn, rulesBtn);
 
       const dangerZone = document.createElement('div');
       dangerZone.className = 'menu-danger-zone';
@@ -4265,19 +4908,25 @@ async function init() {
 
   $('btn-pass-season').onclick = () => sendAction({ type: 'pass' });
 
-  $('chat-form').onsubmit = async (ev) => {
-    ev.preventDefault();
-    const input = $('chat-input');
-    const text = input.value.trim();
-    if (!text) return;
-    input.value = '';
-    try {
-      const res = await api(`/api/rooms/${SNAPSHOT.code}/chat`, { text });
-      applyApiSnapshot(res);
-    } catch (err) {
-      showToast(err.message, true);
-    }
+  const bindChatForm = (formId, inputId) => {
+    const form = $(formId);
+    if (!form) return;
+    form.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const input = $(inputId);
+      const text = input.value.trim();
+      if (!text || !SNAPSHOT) return;
+      input.value = '';
+      try {
+        const res = await api(`/api/rooms/${SNAPSHOT.code}/chat`, { text });
+        applyApiSnapshot(res);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    };
   };
+  bindChatForm('chat-form', 'chat-input');
+  bindChatForm('waiting-chat-form', 'waiting-chat-input');
 
   $('modal-close').onclick = closeModal;
   $('modal-backdrop').addEventListener('click', (e) => {
@@ -4299,6 +4948,9 @@ async function init() {
 
   if (SESSION) {
     connectSSE();
+  } else if (urlRoom && urlSpectate) {
+    render();
+    spectateRoomByCode(urlRoom).catch((err) => showToast(err.message, true));
   } else {
     render();
   }
