@@ -207,6 +207,16 @@ const CONFLICT_TEMPLATES = [
     makeText: (a, b) =>
       `พ่อค้าไวน์จากโรมเคยสัญญามอบออเดอร์ก้อนโตให้เพียงสายเดียว ระหว่าง ${a.name} กับ ${b.name} ทั้ง ${a.papaName} และ ${b.papaName} จึงทุ่มสุดตัวเพื่อพิสูจน์ว่าห้องบ่มของใครคู่ควรที่สุด!`,
   },
+  {
+    tag: 'ศึกไม้โอ๊คฝรั่งเศส',
+    makeText: (a, b) =>
+      `ช่างถังไม้ส่งถังไม้โอ๊คชั้นดีล็อตสุดท้ายมาถึงทัสคานี ${a.name} จึงให้ ${a.papaName} รีบวางมัดจำตัดหน้าไร่ของ ${b.name} เพียงก้าวเดียว ทำให้ ${b.mamaName} ประกาศว่าจะทวงคืนด้วยชัยชนะบนกระดาน!`,
+  },
+  {
+    tag: 'คำท้าชิมกลางงานเลี้ยง',
+    makeText: (a, b) =>
+      `กลางคืนฉลององุ่นแรก ${a.name} (#${a.order}) ชูแก้วท้าชนศักดิ์ศรีตระกูลกับ ${b.name} (#${b.order}) ต่อหน้าชาวบ้าน — มีเพียงผู้คว้า 20 VP ก่อนเท่านั้นที่จะได้ครองตำแหน่งสูงสุด!`,
+  },
 ];
 
 export function generateFamilyChronicle(players) {
@@ -247,13 +257,17 @@ export function generateFamilyChronicle(players) {
       bId: p.playerId,
       aName: p.name,
       bName: '',
+      aOrder: p.order,
+      bOrder: p.order,
+      aColor: p.color,
+      bColor: p.color,
       tag: 'คำสาบานทายาทเดี่ยว',
       text: `${p.name} (สายเลือด ${p.mamaName} × ${p.papaName}) สาบานว่าจะกอบกู้ไร่องุ่นมรดกของ${founder.founderName} ให้รุ่งเรืองแตะ 20 VP ภายใน 7 ปี ก่อนเจ้าหนี้จะยึดที่ดินทั้งหมด!`,
     });
   } else {
     const templates = shuffle(CONFLICT_TEMPLATES);
     const ring = shuffle(nodes);
-    const pairCount = count === 2 ? 2 : Math.min(count, 4);
+    const pairCount = count === 2 ? 2 : count;
     for (let k = 0; k < pairCount; k++) {
       const a = ring[k % count];
       const b = ring[(k + 1) % count];
@@ -263,6 +277,10 @@ export function generateFamilyChronicle(players) {
         bId: b.playerId,
         aName: a.name,
         bName: b.name,
+        aOrder: a.order,
+        bOrder: b.order,
+        aColor: a.color,
+        bColor: b.color,
         tag: tpl.tag,
         text: tpl.makeText(a, b),
       });

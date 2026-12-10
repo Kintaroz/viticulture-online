@@ -43,6 +43,8 @@ let introTimer = null;
 let introSubTimer = null;
 let introStepIndex = 0;
 let introReplayMode = false;
+let introPaused = false;
+const prevPlayerStats = new Map();
 
 const $ = (id) => document.getElementById(id);
 
@@ -382,7 +384,10 @@ function deckBackPath(deckKey) {
 
 function cardArtPath(card) {
   if (card.type === 'vine') return card.red >= card.white ? '/assets/art-vine-red.jpg' : '/assets/art-vine-white.jpg';
-  if (card.type === 'summerVisitor') return '/assets/art-visitor-summer.jpg';
+  if (card.type === 'summerVisitor') {
+    const num = Number(String(card?.id || '').replace(/\D+/g, ''));
+    return num > 0 && num % 2 === 0 ? '/assets/art-visitor-summer-2.jpg' : '/assets/art-visitor-summer.jpg';
+  }
   if (card.type === 'winterVisitor') return '/assets/art-visitor-winter.jpg';
   return '/assets/art-wine-order.jpg';
 }
@@ -483,6 +488,7 @@ function resetHandTracker() {
   prevHandCardIds = null;
   newCardIds.clear();
   lastTrackedYear = null;
+  prevPlayerStats.clear();
 }
 
 function handleKickedFromRoom(msg = 'คุณถูกหัวหน้าห้องเตะออกจากห้อง', isError = true) {
@@ -742,9 +748,20 @@ function checkSeasonAndTurnFeedback(game, self, isMyAction) {
     if (info) {
       SFX.whoosh();
       const splash = $('season-splash');
+      let subText = info.sub;
+      const founderName = game.familyChronicle?.founderName;
+      if (game.year === 1 && game.phase === 'spring' && founderName) {
+        subText = `มรดกของ${founderName} — ${info.sub}`;
+      } else if (game.phase === 'summer' || game.phase === 'winter') {
+        const sorted = [...(game.players || [])].sort((a, b) => b.vp - a.vp || b.lira - a.lira);
+        const top = sorted[0];
+        if (top && top.vp > 0 && sorted.filter((p) => p.vp === top.vp).length === 1) {
+          subText = `${info.sub} • 👑 ผู้นำ: ${top.name} (${top.vp} VP)`;
+        }
+      }
       $('season-splash-badge').textContent = `ปีที่ ${game.year}`;
       $('season-splash-title').textContent = info.title;
-      $('season-splash-sub').textContent = info.sub;
+      $('season-splash-sub').textContent = subText;
       splash.classList.remove('hidden');
       const card = splash.querySelector('.season-splash-card');
       card.style.animation = 'none';
@@ -1513,28 +1530,40 @@ function closeIntroOverlay(rerender = true) {
   stopIntroTimers();
   introActive = false;
   introReplayMode = false;
+  introPaused = false;
   $('intro-overlay')?.classList.add('hidden');
   if (rerender && SNAPSHOT?.game) render();
 }
 
-function renderFamilyTreeHtml(chronicle, selfId) {
+function renderFamilyTreeHtml(chronicle, selfId, game = null) {
   const nodes = chronicle.nodes || [];
   const nodeById = Object.fromEntries(nodes.map((n) => [n.playerId, n]));
+  const playerById = Object.fromEntries((game?.players || []).map((p) => [p.id, p]));
+  const maxVp = Math.max(0, ...(game?.players || []).map((p) => p.vp || 0));
   const tier1 = nodes.filter((n) => n.tier === 1);
   const tier2 = nodes.filter((n) => n.tier === 2);
 
+  let cardStagger = 0;
   const renderNodeCard = (n) => {
     const c = colorInfo(n.color);
     const parent = n.parentId !== 'root' ? nodeById[n.parentId] : null;
     const isSelf = n.playerId === selfId;
+    const liveP = playerById[n.playerId];
+    const isLeader = Boolean(liveP && maxVp > 0 && liveP.vp === maxVp);
+    const staggerIdx = cardStagger++;
     return `
-      <div class="tree-node-card ${isSelf ? 'is-self' : ''}">
+      <div class="tree-node-card ${isSelf ? 'is-self' : ''} ${isLeader ? 'is-leader' : ''}" style="--stagger:${staggerIdx}">
         <div class="tree-node-color" style="background:${c.hex}"></div>
         <div class="tree-node-head">
           <span class="tree-node-order">ลำดับที่ #${n.order}</span>
           <span class="tree-node-house">${escapeHtml(n.houseTitle)}</span>
         </div>
         <div class="tree-node-name">${escapeHtml(n.name)}${isSelf ? ' (คุณ)' : ''}</div>
+        ${
+          liveP
+            ? `<div class="tree-node-live">${vpIcon(liveP.vp)} ${liraIcon(liveP.lira)}${isLeader ? '<span class="tree-leader-badge">👑 ผู้นำ</span>' : ''}</div>`
+            : ''
+        }
         <div class="tree-node-parents">
           <img class="tree-mini-avatar" src="${mamaArtPath(null, n.mamaArtIndex)}" alt="Mama" />
           <span>${escapeHtml(n.mamaName)}</span>
@@ -1548,22 +1577,40 @@ function renderFamilyTreeHtml(chronicle, selfId) {
   };
 
   const conflictsHtml = (chronicle.conflicts || [])
-    .map(
-      (cf) => `
-        <div class="conflict-card">
+    .map((cf, idx) => {
+      const pa = nodeById[cf.aId];
+      const pb = nodeById[cf.bId];
+      const liveA = playerById[cf.aId];
+      const liveB = playerById[cf.bId];
+      const hasMatchup = cf.aId !== cf.bId && pa && pb;
+      const matchupHtml = hasMatchup
+        ? `
+          <div class="conflict-matchup">
+            <span class="conflict-side"><span class="color-dot" style="background:${colorInfo(pa.color).hex}"></span><strong>${escapeHtml(pa.name)}</strong>${liveA ? ` <small>${liveA.vp} VP</small>` : ''}</span>
+            <span class="conflict-vs">⚔️</span>
+            <span class="conflict-side"><span class="color-dot" style="background:${colorInfo(pb.color).hex}"></span><strong>${escapeHtml(pb.name)}</strong>${liveB ? ` <small>${liveB.vp} VP</small>` : ''}</span>
+          </div>
+        `
+        : '';
+      return `
+        <div class="conflict-card" style="--stagger:${idx + cardStagger}">
           <div class="conflict-tag">🔥 ${escapeHtml(cf.tag)}</div>
+          ${matchupHtml}
           <div class="conflict-text">${escapeHtml(cf.text)}</div>
         </div>
-      `
-    )
+      `;
+    })
     .join('');
 
   return `
     <div class="dynasty-tree">
       <div class="tree-root-card">
-        <div class="tree-root-title">🏛️ ${escapeHtml(chronicle.founderTitle)}</div>
-        <div class="tree-root-name">${escapeHtml(chronicle.founderName)}</div>
-        <div class="tree-root-premise">${escapeHtml(chronicle.premise)}</div>
+        <div class="tree-root-art" style="background-image:url('/assets/art-founder-crest.jpg')"></div>
+        <div class="tree-root-content">
+          <div class="tree-root-title">🏛️ ${escapeHtml(chronicle.founderTitle)}</div>
+          <div class="tree-root-name">${escapeHtml(chronicle.founderName)}</div>
+          <div class="tree-root-premise">${escapeHtml(chronicle.premise)}</div>
+        </div>
       </div>
       <div class="tree-tier">${tier1.map(renderNodeCard).join('')}</div>
       ${tier2.length > 0 ? `<div class="tree-tier tier-two">${tier2.map(renderNodeCard).join('')}</div>` : ''}
@@ -1583,6 +1630,7 @@ function startGameIntro(game, { startAtTree = false } = {}) {
   stopIntroTimers();
   closeModal();
   introActive = true;
+  introPaused = false;
   introReplayMode = startAtTree || game.phase !== 'setup' || Boolean(getSelf(game)?.papaChosen);
   introStepIndex = startAtTree ? game.players.length : 0;
   overlay.classList.remove('hidden');
@@ -1598,11 +1646,21 @@ function startGameIntro(game, { startAtTree = false } = {}) {
 
     const dotsHtml = [
       ...players.map(
-        (_, i) =>
-          `<span class="intro-dot ${i < introStepIndex ? 'done' : i === introStepIndex ? 'active' : ''}"></span>`
+        (pl, i) =>
+          `<button class="intro-dot ${i < introStepIndex ? 'done' : i === introStepIndex ? 'active' : ''}" type="button" data-intro-step="${i}" title="ดู ${escapeHtml(pl.name)}"></button>`
       ),
-      `<span class="intro-dot ${introStepIndex >= total ? 'active' : ''}"></span>`,
+      `<button class="intro-dot ${introStepIndex >= total ? 'active' : ''}" type="button" data-intro-step="${total}" title="ดูผังตระกูลและปมขัดแย้ง"></button>`,
     ].join('');
+
+    const bindDotClicks = () => {
+      overlay.querySelectorAll('[data-intro-step]').forEach((dot) => {
+        dot.onclick = () => {
+          SFX.click();
+          introStepIndex = Number(dot.dataset.introStep);
+          renderIntroStep();
+        };
+      });
+    };
 
     if (introStepIndex < total) {
       const p = players[introStepIndex];
@@ -1629,7 +1687,7 @@ function startGameIntro(game, { startAtTree = false } = {}) {
             <div class="intro-player-left">
               <span class="intro-order-badge">ลำดับที่ #${introStepIndex + 1}</span>
               <span class="color-dot" style="background:${c.hex};width:14px;height:14px"></span>
-              <span class="intro-player-name">${escapeHtml(p.name)}${p.id === self?.id ? ' (คุณ)' : ''}</span>
+              <span class="intro-player-name">${escapeHtml(p.name)}${self && p.id === self.id ? ' (คุณ)' : ''}</span>
             </div>
             <span class="intro-house-badge">${escapeHtml(node?.houseTitle || '')}</span>
           </div>
@@ -1650,10 +1708,13 @@ function startGameIntro(game, { startAtTree = false } = {}) {
             </div>
           </div>
 
-          <div class="intro-progress-track"><div class="intro-progress-fill"></div></div>
+          <div class="intro-progress-track"><div id="intro-progress-fill" class="intro-progress-fill ${introPaused ? 'is-paused' : ''}"></div></div>
 
           <div class="intro-footer">
-            <button id="intro-btn-to-tree" class="btn btn-sm btn-outline" type="button">🌳 ข้ามไปดูผังตระกูล</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button id="intro-btn-to-tree" class="btn btn-sm btn-outline" type="button">🌳 ข้ามไปดูผังตระกูล</button>
+              <button id="intro-btn-pause" class="btn btn-sm btn-outline" type="button">${introPaused ? '▶️ เล่นต่อ' : '⏸️ พักดู'}</button>
+            </div>
             <div class="intro-footer-actions">
               <button id="intro-btn-next" class="btn btn-primary" type="button">${isLastPlayer ? '🌳 ดูผังตระกูล ➔' : 'คนถัดไป ➔'}</button>
             </div>
@@ -1661,6 +1722,7 @@ function startGameIntro(game, { startAtTree = false } = {}) {
         </div>
       `;
 
+      bindDotClicks();
       overlay.querySelector('#intro-btn-skip-all').onclick = () => {
         SFX.click();
         closeIntroOverlay(true);
@@ -1676,16 +1738,36 @@ function startGameIntro(game, { startAtTree = false } = {}) {
         renderIntroStep();
       };
 
-      introTimer = setTimeout(() => {
-        introStepIndex += 1;
-        renderIntroStep();
-      }, 3200);
+      const scheduleAdvance = (delayMs = 3400) => {
+        clearTimeout(introTimer);
+        if (introPaused) return;
+        introTimer = setTimeout(() => {
+          introStepIndex += 1;
+          renderIntroStep();
+        }, delayMs);
+      };
+
+      const pauseBtn = overlay.querySelector('#intro-btn-pause');
+      const fillEl = overlay.querySelector('#intro-progress-fill');
+      pauseBtn.onclick = () => {
+        SFX.click();
+        introPaused = !introPaused;
+        pauseBtn.textContent = introPaused ? '▶️ เล่นต่อ' : '⏸️ พักดู';
+        fillEl?.classList.toggle('is-paused', introPaused);
+        if (introPaused) {
+          clearTimeout(introTimer);
+        } else {
+          scheduleAdvance(2000);
+        }
+      };
+
+      scheduleAdvance(3400);
       return;
     }
 
     SFX.dramaChord();
     SFX.fanfare();
-    const canChoosePapa = !introReplayMode && curGame.phase === 'setup' && !self?.papaChosen;
+    const canChoosePapa = !introReplayMode && Boolean(self) && curGame.phase === 'setup' && !self.papaChosen;
 
     overlay.innerHTML = `
       <div class="intro-stage">
@@ -1695,23 +1777,25 @@ function startGameIntro(game, { startAtTree = false } = {}) {
           <button id="intro-btn-close-top" class="btn btn-sm btn-ghost" type="button">✕</button>
         </div>
 
-        ${renderFamilyTreeHtml(curChronicle, self?.id)}
+        ${renderFamilyTreeHtml(curChronicle, self?.id, curGame)}
 
         <div class="intro-footer">
           <button id="intro-btn-replay" class="btn btn-outline" type="button">🎬 ดูเปิดตัวพ่อแม่อีกครั้ง</button>
           <div class="intro-footer-actions">
-            <button id="intro-btn-enter" class="btn btn-primary btn-lg" type="button">${canChoosePapa ? '🍷 เข้าสู่เกม (เลือกการ์ด Papa)' : '✓ ปิดหน้าต่าง'}</button>
+            <button id="intro-btn-enter" class="btn btn-primary btn-lg" type="button">${canChoosePapa ? '🍷 เข้าสู่เกม (เลือกการ์ด Papa)' : '✓ เข้าสู่กระดาน'}</button>
           </div>
         </div>
       </div>
     `;
 
+    bindDotClicks();
     overlay.querySelector('#intro-btn-close-top').onclick = () => {
       SFX.click();
       closeIntroOverlay(true);
     };
     overlay.querySelector('#intro-btn-replay').onclick = () => {
       SFX.click();
+      introPaused = false;
       introStepIndex = 0;
       renderIntroStep();
     };
@@ -1781,15 +1865,30 @@ function render() {
   renderSidebar(game);
   triggerFlyingDraws(game, self);
   if (
-    self &&
     !introActive &&
-    game.phase === 'setup' &&
-    !self.papaChosen &&
     game.familyChronicle?.id &&
-    !hasSeenIntro(game.familyChronicle.id)
+    !hasSeenIntro(game.familyChronicle.id) &&
+    !modalOpen
   ) {
-    markIntroSeen(game.familyChronicle.id);
-    startGameIntro(game);
+    if (self && game.phase === 'setup' && !self.papaChosen) {
+      markIntroSeen(game.familyChronicle.id);
+      startGameIntro(game, { startAtTree: false });
+    } else if (!self) {
+      markIntroSeen(game.familyChronicle.id);
+      startGameIntro(game, { startAtTree: game.phase !== 'setup' });
+    } else {
+      const hasUrgentPrompt =
+        game.phase === 'discard' ||
+        game.phase === 'gameover' ||
+        (game.pendingSwindler && game.pendingSwindler.pendingOpponentIds.includes(self.id)) ||
+        (game.pendingQueen && game.pendingQueen.targetPlayerId === self.id) ||
+        (game.pendingCaravan && game.pendingCaravan.playerId === self.id) ||
+        (game.pendingVisitorStep && game.pendingVisitorStep.playerId === self.id);
+      if (!hasUrgentPrompt) {
+        markIntroSeen(game.familyChronicle.id);
+        startGameIntro(game, { startAtTree: game.phase !== 'setup' });
+      }
+    }
   }
   handleAutomaticModals(game, self);
 }
@@ -1798,20 +1897,27 @@ function renderScoreboard(game, self) {
   const strip = $('scoreboard-strip');
   strip.innerHTML = '';
   const targetId = inspectedPlayerId || self?.id || game.currentTurnPlayerId || game.players[0]?.id;
+  const maxVp = Math.max(0, ...game.players.map((pl) => pl.vp || 0));
 
   for (const p of game.players) {
     const c = colorInfo(p.color);
+    const prev = prevPlayerStats.get(p.id);
+    const gainedStat = Boolean(prev && (p.vp > prev.vp || p.lira > prev.lira));
+    prevPlayerStats.set(p.id, { vp: p.vp, lira: p.lira });
+
     const card = document.createElement('div');
     card.className = 'score-card';
     if (p.id === game.currentTurnPlayerId && ['spring', 'summer', 'winter'].includes(game.phase)) {
       card.classList.add('active-turn');
     }
     if (p.id === targetId) card.classList.add('inspected');
+    if (gainedStat) card.classList.add('stat-bump');
 
     const wTotal = p.workersAvailable.regular + p.workersAvailable.grande + p.workersAvailable.gray;
     const hc = p.handCounts || { vine: 0, summerVisitor: 0, order: 0, winterVisitor: 0 };
+    const leaderCrown = maxVp > 0 && p.vp === maxVp ? '<span class="score-leader-crown" title="ผู้นำคะแนนตระกูล">👑</span>' : '';
     card.innerHTML = `
-      <span class="score-name"><span class="color-dot" style="background:${c.hex}"></span>${escapeHtml(p.name)}${self && p.id === self.id ? ' (คุณ)' : ''}</span>
+      <span class="score-name"><span class="color-dot" style="background:${c.hex}"></span>${leaderCrown}<span class="score-name-label">${escapeHtml(p.name)}</span>${self && p.id === self.id ? ' <small>(คุณ)</small>' : ''}</span>
       <div class="score-metrics">
         ${vpIcon(p.vp)}
         ${liraIcon(p.lira)}
@@ -4935,6 +5041,10 @@ async function init() {
     }
   });
   $('btn-hud-rules').onclick = () => $('rules-backdrop').classList.remove('hidden');
+  $('btn-hud-chronicle').onclick = () => {
+    SFX.click();
+    if (SNAPSHOT?.game) startGameIntro(SNAPSHOT.game, { startAtTree: true });
+  };
   $('rules-close').onclick = () => $('rules-backdrop').classList.add('hidden');
   $('rules-backdrop').addEventListener('click', (e) => {
     if (e.target === $('rules-backdrop')) $('rules-backdrop').classList.add('hidden');

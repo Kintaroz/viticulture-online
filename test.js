@@ -1143,6 +1143,15 @@ function testFamilyChronicleGeneration() {
       assert(cf.text.includes(cf.aName));
       if (count >= 2) assert(cf.text.includes(cf.bName));
     }
+    if (count >= 2) {
+      const involved = new Set(ch.conflicts.flatMap((cf) => [cf.aId, cf.bId]));
+      for (const pl of g.players) {
+        assert(involved.has(pl.id), `Every player (${pl.id}) must appear in conflict storyline for count=${count}`);
+      }
+      assert.equal(ch.conflicts.length, count, `Expected ${count} conflicts for ${count} players`);
+    }
+    const specSnap = sanitizeStateForPlayer(g, 'spec_viewer');
+    assert.deepEqual(specSnap.familyChronicle, ch, 'Spectators must also receive full familyChronicle');
   }
 }
 
