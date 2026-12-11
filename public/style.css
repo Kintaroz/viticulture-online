@@ -968,6 +968,8 @@ body.action-busy .choice-card {
 .feed-tab.active { background: var(--chianti); color: #fff; border-color: var(--chianti); }
 .game-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 0.7rem; }
 .log-entry { padding: 3px 6px; border-radius: 5px; background: #f9f3e7; border-left: 3px solid var(--border); }
+.log-entry.log-vp-gain { background: #eef6ed; border-left-color: #2f7d32; color: #1b4332; font-weight: 600; }
+.log-entry.log-vp-loss { background: #fdeeee; border-left-color: #c1121f; color: #780000; font-weight: 600; }
 .chat-box-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; gap: 4px; }
 .chat-messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 0.72rem; }
 .chat-msg { padding: 3px 6px; background: #f8f2e7; border-radius: 5px; }

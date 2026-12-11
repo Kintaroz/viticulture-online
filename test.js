@@ -342,7 +342,7 @@ function testFullThreeBotSimulation() {
   while (g.phase !== 'gameover') {
     assert(steps++ < 5000, `Bot simulation exceeded step limit at year ${g.year} phase ${g.phase}`);
     let acted = false;
-    if (['setup', 'autumn', 'discard'].includes(g.phase) || g.pendingBonusVisitor || g.pendingCaravan || g.pendingSwindler || g.pendingQueen) {
+    if (['setup', 'autumn', 'discard'].includes(g.phase) || g.pendingBonusVisitor || g.pendingCaravan || g.pendingSwindler || g.pendingQueen || g.pendingGuestSpeaker || g.pendingOpponentChoice || g.pendingVisitorStep) {
       for (const p of g.players) {
         const act = computeBotAction(g, p.id);
         if (act) {
@@ -1090,6 +1090,554 @@ function testQueenInteractiveRightNeighbor() {
   assert.equal(solo.players[0].hand.winterVisitor.length, 1);
 }
 
+function testGuestSpeakerInteractive() {
+  const g = createGame(makeLobby(4), { randomizeOrder: false });
+  for (const p of g.players) {
+    applyAction(g, p.id, { type: 'choose_papa', choice: 'lira' });
+  }
+  for (let i = 0; i < 4; i++) {
+    const cur = getCurrentPlayer(g);
+    applyAction(g, cur.id, { type: 'choose_wakeup', row: i + 1 });
+  }
+  while (g.phase === 'summer') {
+    applyAction(g, getCurrentPlayer(g).id, { type: 'pass' });
+  }
+  for (const p of g.players) {
+    applyAction(g, p.id, { type: 'draw_autumn', deck: 'summerVisitor' });
+  }
+  assert.equal(g.phase, 'winter');
+
+  const p1 = g.players[0];
+  const p2 = g.players[1];
+  const p3 = g.players[2];
+  const p4 = g.players[3];
+  const wv12 = WINTER_VISITORS.find((c) => c.id === 'wv_12');
+  const wv27 = WINTER_VISITORS.find((c) => c.id === 'wv_27');
+
+  // 1. Bonus slot play (choice 'b'): ineligible opponents (0 lira / 5 workers) are skipped, eligible p4 must choose
+  p1.hand.winterVisitor = [structuredClone(wv12), structuredClone(wv27)];
+  p1.vp = 0;
+  p2.lira = 0; // ineligible: 0 Lira
+  p3.lira = 5;
+  p3.totalWorkers = 5; // ineligible: max 5 regular workers
+  p4.lira = 2;
+  p4.totalWorkers = 2;
+  p4.workersTrainedThisYear = 0;
+
+  applyAction(g, p1.id, {
+    type: 'place_worker',
+    actionId: 'play_winter_visitor',
+    slotIndex: 1,
+    workerType: 'regular',
+    payload: { cardId: 'wv_12', choice: 'b' },
+  });
+
+  assert(g.pendingGuestSpeaker, 'Guest Speaker must open pendingGuestSpeaker for eligible opponents');
+  assert.deepEqual(g.pendingGuestSpeaker.pendingOpponentIds, [p4.id]);
+  assert.equal(g.pendingGuestSpeaker.speakerId, p1.id);
+  assert.equal(g.pendingGuestSpeaker.grantBonusVisitorAfter, true);
+  assert.equal(p4.workersTrainedThisYear, 0, 'Opponent must NOT be trained automatically');
+  assert.equal(p1.vp, 0, 'Speaker must NOT receive VP until opponent trains');
+  assert.throws(() => applyAction(g, p1.id, { type: 'pass' }), /กรุณาทำรายการการ์ดต่อเนื่อง/);
+  assert.equal(computeBotAction(g, p1.id), null, 'Active bot waiting on pendingGuestSpeaker must return null');
+
+  const oppSnap = sanitizeStateForPlayer(g, p4.id);
+  const specSnap = sanitizeStateForPlayer(g, null);
+  assert.deepEqual(oppSnap.pendingGuestSpeaker?.pendingOpponentIds, [p4.id]);
+  assert.deepEqual(specSnap.pendingGuestSpeaker?.pendingOpponentIds, [p4.id]);
+
+  applyAction(g, p4.id, { type: 'respond_guest_speaker', choice: 'train' });
+  assert.equal(p4.lira, 1);
+  assert.equal(p4.workersTrainedThisYear, 1);
+  assert.equal(p1.vp, 1);
+  assert.equal(g.pendingGuestSpeaker, null);
+  assert.equal(g.pendingBonusVisitor?.playerId, p1.id, 'Bonus visitor follow-up resumes after Guest Speaker');
+  applyAction(g, p1.id, { type: 'skip_bonus_visitor' });
+  assert.equal(getCurrentPlayer(g).id, p2.id);
+
+  // 2. Bonus visitor play (`play_bonus_visitor`, choice 'a') + multiple eligible opponents ('skip' vs 'train') + bot AI check
+  const g2 = createGame(makeLobby(4), { randomizeOrder: false });
+  for (const p of g2.players) {
+    applyAction(g2, p.id, { type: 'choose_papa', choice: 'lira' });
+  }
+  for (let i = 0; i < 4; i++) {
+    const cur = getCurrentPlayer(g2);
+    applyAction(g2, cur.id, { type: 'choose_wakeup', row: i + 1 });
+  }
+  while (g2.phase === 'summer') {
+    applyAction(g2, getCurrentPlayer(g2).id, { type: 'pass' });
+  }
+  for (const p of g2.players) {
+    applyAction(g2, p.id, { type: 'draw_autumn', deck: 'summerVisitor' });
+  }
+  const s1 = g2.players[0];
+  const s2 = g2.players[1];
+  const s3 = g2.players[2];
+  const s4 = g2.players[3];
+  s1.hand.winterVisitor = [structuredClone(wv27), structuredClone(wv12)];
+  s1.lira = 3;
+  s1.vp = 2;
+  s2.lira = 2;
+  s2.totalWorkers = 2;
+  s3.lira = 0; // ineligible
+  s4.lira = 3;
+  s4.totalWorkers = 2;
+
+  applyAction(g2, s1.id, {
+    type: 'place_worker',
+    actionId: 'play_winter_visitor',
+    slotIndex: 1,
+    workerType: 'regular',
+    payload: { cardId: 'wv_27' },
+  });
+  assert.equal(g2.pendingBonusVisitor?.playerId, s1.id);
+
+  applyAction(g2, s1.id, {
+    type: 'play_bonus_visitor',
+    payload: { cardId: 'wv_12', choice: 'a' },
+  });
+  assert.equal(s1.lira, 2);
+  assert.equal(s1.workersTrainedThisYear, 1);
+  assert(g2.pendingGuestSpeaker, 'Guest Speaker as bonus visitor opens pendingGuestSpeaker');
+  assert.equal(g2.pendingGuestSpeaker.grantBonusVisitorAfter, false);
+  assert.deepEqual(g2.pendingGuestSpeaker.pendingOpponentIds, [s2.id, s4.id]);
+
+  assert.deepEqual(computeBotAction(g2, s2.id), { type: 'respond_guest_speaker', choice: 'train' });
+  s1.vp = 19;
+  assert.deepEqual(computeBotAction(g2, s2.id), { type: 'respond_guest_speaker', choice: 'skip' });
+  s1.vp = 2;
+
+  applyAction(g2, s2.id, { type: 'respond_guest_speaker', choice: 'skip' });
+  assert.equal(s2.lira, 2);
+  assert.equal(s2.workersTrainedThisYear, 0);
+  assert.equal(s1.vp, 2);
+  assert.deepEqual(g2.pendingGuestSpeaker?.pendingOpponentIds, [s4.id]);
+
+  applyAction(g2, s4.id, { type: 'respond_guest_speaker', choice: 'train' });
+  assert.equal(s4.lira, 2);
+  assert.equal(s4.workersTrainedThisYear, 1);
+  assert.equal(s1.vp, 3);
+  assert.equal(g2.pendingGuestSpeaker, null);
+  assert.equal(getCurrentPlayer(g2).id, s2.id);
+
+  // 3. Solo / no eligible opponents resolves immediately without pendingGuestSpeaker
+  const solo = createGame(makeLobby(1));
+  applyAction(solo, solo.players[0].id, { type: 'choose_papa', choice: 'lira' });
+  applyAction(solo, solo.players[0].id, { type: 'choose_wakeup', row: 1 });
+  applyAction(solo, solo.players[0].id, { type: 'pass' });
+  applyAction(solo, solo.players[0].id, { type: 'draw_autumn', deck: 'summerVisitor' });
+  solo.players[0].hand.winterVisitor = [structuredClone(wv12)];
+  solo.players[0].lira = 3;
+  applyAction(solo, solo.players[0].id, {
+    type: 'place_worker',
+    actionId: 'play_winter_visitor',
+    slotIndex: 0,
+    workerType: 'regular',
+    payload: { cardId: 'wv_12', choice: 'a' },
+  });
+  assert.equal(solo.pendingGuestSpeaker, null);
+  assert.equal(solo.players[0].lira, 2);
+  assert.equal(solo.players[0].workersTrainedThisYear, 1);
+}
+
+function testOpponentChoiceVisitorsInteractive() {
+  const decks = getAllDecks();
+  const sv05 = SUMMER_VISITORS.find((c) => c.id === 'sv_05');
+  const sv13 = SUMMER_VISITORS.find((c) => c.id === 'sv_13');
+  const sv36 = SUMMER_VISITORS.find((c) => c.id === 'sv_36');
+  const sv01 = SUMMER_VISITORS.find((c) => c.id === 'sv_01');
+  const wv11 = WINTER_VISITORS.find((c) => c.id === 'wv_11');
+  const wv22 = WINTER_VISITORS.find((c) => c.id === 'wv_22');
+  const wv24 = WINTER_VISITORS.find((c) => c.id === 'wv_24');
+  const simpleVine = decks.vine.find((v) => v.requires.length === 0 && v.red + v.white <= 5);
+
+  const setupSummer = () => {
+    const g = createGame(makeLobby(4), { randomizeOrder: false });
+    for (const p of g.players) {
+      applyAction(g, p.id, { type: 'choose_papa', choice: 'lira' });
+    }
+    for (let i = 0; i < 4; i++) {
+      applyAction(g, getCurrentPlayer(g).id, { type: 'choose_wakeup', row: i + 1 });
+    }
+    return g;
+  };
+
+  // 1. Handyman (sv_13) on bonus slot: active builds yoke, 0-lira player with 2-cost built skipped, eligible choose build vs skip
+  const g1 = setupSummer();
+  const [h1, h2, h3, h4] = g1.players;
+  h1.hand.summerVisitor = [structuredClone(sv13), structuredClone(sv01)];
+  h1.lira = 3;
+  h1.vp = 0;
+  h2.lira = 2; // eligible (can build trellis for 0 Lira)
+  h3.lira = 5; // eligible
+  h4.lira = 0;
+  h4.structures.trellis = true;
+  h4.structures.yoke = true; // cheapest remaining requires 3 - 2 = 1 Lira -> ineligible
+
+  applyAction(g1, h1.id, {
+    type: 'place_worker',
+    actionId: 'play_summer_visitor',
+    slotIndex: 1,
+    workerType: 'regular',
+    payload: { cardId: 'sv_13', structureId: 'yoke' },
+  });
+  assert.equal(h1.structures.yoke, true);
+  assert.equal(h1.lira, 3); // yoke cost 2 - 2 = 0
+  assert.equal(g1.pendingOpponentChoice?.type, 'handyman');
+  assert.deepEqual(g1.pendingOpponentChoice?.pendingOpponentIds, [h2.id, h3.id]);
+  assert.equal(g1.pendingOpponentChoice?.grantBonusVisitorAfter, true);
+  assert.equal(computeBotAction(g1, h1.id), null, 'Active bot waiting on Handyman returns null');
+
+  applyAction(g1, h2.id, { type: 'respond_opponent_choice', structureId: 'trellis' });
+  assert.equal(h2.structures.trellis, true);
+  assert.equal(h2.lira, 2); // 2 - 2 = 0
+  assert.equal(h1.vp, 1);
+
+  applyAction(g1, h3.id, { type: 'respond_opponent_choice', skip: true });
+  assert.equal(h1.vp, 1);
+  assert.equal(g1.pendingOpponentChoice, null);
+  assert.equal(g1.pendingBonusVisitor?.playerId, h1.id);
+  assert.equal(g1.pendingBonusVisitor?.season, 'summer');
+  applyAction(g1, h1.id, { type: 'skip_bonus_visitor' });
+
+  // 2. Banker (sv_05): accept vs skip, MIN_VP player skipped
+  const g2 = setupSummer();
+  const [b1, b2, b3, b4] = g2.players;
+  b1.hand.summerVisitor = [structuredClone(sv05)];
+  b1.lira = 0;
+  b2.vp = 3;
+  b2.lira = 1;
+  b3.vp = 2;
+  b3.lira = 1;
+  b4.vp = -5; // MIN_VP -> skipped
+  applyAction(g2, b1.id, {
+    type: 'place_worker',
+    actionId: 'play_summer_visitor',
+    slotIndex: 0,
+    workerType: 'regular',
+    payload: { cardId: 'sv_05' },
+  });
+  assert.equal(b1.lira, 5);
+  assert.deepEqual(g2.pendingOpponentChoice?.pendingOpponentIds, [b2.id, b3.id]);
+  applyAction(g2, b2.id, { type: 'respond_opponent_choice', choice: 'accept' });
+  assert.equal(b2.vp, 2);
+  assert.equal(b2.lira, 4);
+  applyAction(g2, b3.id, { type: 'respond_opponent_choice', skip: true });
+  assert.equal(b3.vp, 2);
+  assert.equal(g2.pendingOpponentChoice, null);
+
+  // 3. Volunteer Crew (sv_36): opponent with plantable vine plants vs skips
+  const g3 = setupSummer();
+  const [v1, v2, v3, v4] = g3.players;
+  v1.hand.summerVisitor = [structuredClone(sv36)];
+  v1.hand.vine = [];
+  v1.lira = 0;
+  v2.hand.vine = [structuredClone(simpleVine)];
+  v2.fields[0].vines = [];
+  v3.hand.vine = [structuredClone(simpleVine)];
+  v3.fields[0].vines = [];
+  v4.hand.vine = []; // ineligible
+  applyAction(g3, v1.id, {
+    type: 'place_worker',
+    actionId: 'play_summer_visitor',
+    slotIndex: 0,
+    workerType: 'regular',
+    payload: { cardId: 'sv_36' },
+  });
+  assert.equal(g3.pendingOpponentChoice?.type, 'volunteer_crew');
+  assert.deepEqual(g3.pendingOpponentChoice?.pendingOpponentIds, [v2.id, v3.id]);
+  applyAction(g3, v2.id, {
+    type: 'respond_opponent_choice',
+    placements: [{ cardId: simpleVine.id, fieldId: v2.fields[0].id }],
+  });
+  assert.equal(v2.fields[0].vines.length, 1);
+  assert.equal(v1.lira, 2);
+  applyAction(g3, v3.id, { type: 'respond_opponent_choice', skip: true });
+  assert.equal(v3.fields[0].vines.length, 0);
+  assert.equal(v1.lira, 2);
+  assert.equal(g3.pendingOpponentChoice, null);
+
+  // Winter setup for Governor (wv_11), Mentor (wv_22), Motivator (wv_24)
+  const setupWinter = () => {
+    const g = setupSummer();
+    while (g.phase === 'summer') {
+      applyAction(g, getCurrentPlayer(g).id, { type: 'pass' });
+    }
+    for (const p of g.players) {
+      applyAction(g, p.id, { type: 'draw_autumn', deck: 'summerVisitor' });
+    }
+    return g;
+  };
+
+  // 4. Governor (wv_11): 0 cards -> +1 VP, >= 1 card -> prompt opponent to pick 1 card to give
+  const g4 = setupWinter();
+  const [gv1, gv2, gv3, gv4] = g4.players;
+  const svCardA = structuredClone(SUMMER_VISITORS[0]);
+  const svCardB = structuredClone(SUMMER_VISITORS[1]);
+  const svCardC = structuredClone(SUMMER_VISITORS[2]);
+  gv1.hand.winterVisitor = [structuredClone(wv11)];
+  gv1.hand.summerVisitor = [];
+  gv1.vp = 0;
+  gv2.hand.summerVisitor = []; // 0 -> +1 VP immediately
+  gv3.hand.summerVisitor = [svCardA]; // 1 -> prompt gv3
+  gv4.hand.summerVisitor = [svCardB, svCardC]; // 2 -> prompt gv4
+  applyAction(g4, gv1.id, {
+    type: 'place_worker',
+    actionId: 'play_winter_visitor',
+    slotIndex: 0,
+    workerType: 'regular',
+    payload: { cardId: 'wv_11' },
+  });
+  assert.equal(gv1.vp, 1);
+  assert.equal(gv3.hand.summerVisitor.length, 1, '1-card opponent must still be prompted rather than auto-pulled');
+  assert.equal(g4.pendingOpponentChoice?.type, 'governor');
+  assert.deepEqual(g4.pendingOpponentChoice?.pendingOpponentIds, [gv3.id, gv4.id]);
+
+  applyAction(g4, gv3.id, { type: 'respond_opponent_choice', cardId: svCardA.id });
+  assert.equal(gv3.hand.summerVisitor.length, 0);
+  assert.equal(gv1.hand.summerVisitor.some((c) => c.id === svCardA.id), true);
+  assert.equal(gv1.vp, 1);
+  assert.deepEqual(g4.pendingOpponentChoice?.pendingOpponentIds, [gv4.id]);
+
+  applyAction(g4, gv4.id, { type: 'respond_opponent_choice', cardId: svCardC.id });
+  assert.equal(gv4.hand.summerVisitor.length, 1);
+  assert.equal(gv4.hand.summerVisitor[0].id, svCardB.id);
+  assert.equal(gv1.hand.summerVisitor.some((c) => c.id === svCardC.id), true);
+  assert.equal(gv1.vp, 1);
+  assert.equal(g4.pendingOpponentChoice, null);
+
+  // 5. Mentor (wv_22): opponent makes wine -> speaker draws 1 card from chosen deck
+  const g5 = setupWinter();
+  const [m1, m2, m3, m4] = g5.players;
+  m1.hand.winterVisitor = [structuredClone(wv22)];
+  m1.hand.summerVisitor = [];
+  m2.crushPad.red[2] = true; // value 3 red grape -> valid red wine 3
+  m2.cellar.red.fill(false);
+  m3.crushPad.white[1] = true; // value 2 white grape -> skips
+  m3.cellar.white.fill(false);
+  m4.crushPad.red.fill(false);
+  m4.crushPad.white.fill(false);
+  applyAction(g5, m1.id, {
+    type: 'place_worker',
+    actionId: 'play_winter_visitor',
+    slotIndex: 0,
+    workerType: 'regular',
+    payload: { cardId: 'wv_22', drawDeck: 'summerVisitor' },
+  });
+  assert.equal(g5.pendingOpponentChoice?.type, 'mentor');
+  assert.deepEqual(g5.pendingOpponentChoice?.pendingOpponentIds, [m2.id, m3.id]);
+  applyAction(g5, m2.id, {
+    type: 'respond_opponent_choice',
+    recipes: [{ type: 'red', grapes: [{ color: 'red', value: 3 }] }],
+  });
+  assert.equal(m2.cellar.red[2], true);
+  assert.equal(m1.hand.summerVisitor.length, 1);
+  applyAction(g5, m3.id, { type: 'respond_opponent_choice', skip: true });
+  assert.equal(m1.hand.summerVisitor.length, 1);
+  assert.equal(g5.pendingOpponentChoice, null);
+
+  // 6. Motivator (wv_24): opponent with placed Grande Worker chooses accept (+1 VP to speaker), bot guard checks source.vp >= 19
+  const g6 = setupWinter();
+  const [mt1, mt2, mt3, mt4] = g6.players;
+  mt1.hand.winterVisitor = [structuredClone(wv24)];
+  mt1.vp = 0;
+  // Simulate mt2 and mt3 already placed their Grande workers in boardSlots and not passed
+  mt2.workersAvailable.grande = 0;
+  g6.boardSlots.tour.slots[0] = { playerId: mt2.id, workerType: 'grande' };
+  mt3.workersAvailable.grande = 0;
+  g6.boardSlots.build.slots[0] = { playerId: mt3.id, workerType: 'grande' };
+  mt4.workersAvailable.grande = 1; // still available -> skipped
+  applyAction(g6, mt1.id, {
+    type: 'place_worker',
+    actionId: 'play_winter_visitor',
+    slotIndex: 0,
+    workerType: 'grande',
+    payload: { cardId: 'wv_24' },
+  });
+  assert.equal(mt1.workersAvailable.grande, 0); // Note: place_worker decrements grande after resolveVisitorCard; Motivator retrieves only already-placed Grandes
+  assert.equal(g6.pendingOpponentChoice?.type, 'motivator');
+  assert.deepEqual(g6.pendingOpponentChoice?.pendingOpponentIds, [mt2.id, mt3.id]);
+
+  assert.deepEqual(computeBotAction(g6, mt2.id), { type: 'respond_opponent_choice', choice: 'accept' });
+  mt1.vp = 19;
+  assert.deepEqual(computeBotAction(g6, mt2.id), { type: 'respond_opponent_choice', skip: true });
+  mt1.vp = 0;
+
+  applyAction(g6, mt2.id, { type: 'respond_opponent_choice', choice: 'accept' });
+  assert.equal(mt2.workersAvailable.grande, 1);
+  assert.equal(g6.boardSlots.tour.slots[0], null);
+  assert.equal(mt1.vp, 1);
+  applyAction(g6, mt3.id, { type: 'respond_opponent_choice', skip: true });
+  assert.equal(mt3.workersAvailable.grande, 0);
+  assert.equal(mt1.vp, 1);
+  assert.equal(g6.pendingOpponentChoice, null);
+}
+
+function testVpChangeLogging() {
+  const g = createGame(makeLobby(3), { randomizeOrder: false });
+  const decks = getAllDecks();
+  const sv34 = SUMMER_VISITORS.find((c) => c.id === 'sv_34');
+  const wv12 = WINTER_VISITORS.find((c) => c.id === 'wv_12');
+  const wv30 = WINTER_VISITORS.find((c) => c.id === 'wv_30');
+  const simpleVine = decks.vine.find((v) => v.requires.length === 0 && v.red + v.white <= 5);
+  const redOrder = decks.order.find((o) => o.wines.length === 1 && o.wines[0].color === 'red');
+
+  for (const p of g.players) {
+    applyAction(g, p.id, { type: 'choose_papa', choice: 'lira' });
+  }
+
+  // 1. Wake-up row 6 (+1 VP)
+  const p1 = g.players[0];
+  const p2 = g.players[1];
+  const p3 = g.players[2];
+  applyAction(g, p1.id, { type: 'choose_wakeup', row: 6 });
+  const wakeVpLog = g.log.find((e) => e.kind === 'vp_gain' && e.playerId === p1.id);
+  assert(wakeVpLog, 'Wake-up row 6 must emit structured vp_gain log');
+  assert.equal(wakeVpLog.delta, 1);
+  assert.equal(wakeVpLog.before, 0);
+  assert.equal(wakeVpLog.after, 1);
+  assert(wakeVpLog.text.includes(p1.name) && wakeVpLog.text.includes('ตารางตื่นนอนแถว 6'));
+
+  applyAction(g, p2.id, { type: 'choose_wakeup', row: 2 });
+  applyAction(g, p3.id, { type: 'choose_wakeup', row: 1 });
+  assert.equal(g.phase, 'summer');
+
+  // Turn order in summer is wake-up order: row 1 (p3), row 2 (p2), row 6 (p1)
+  // Pass p3 so p2 plays Windmill plant
+  applyAction(g, p3.id, { type: 'pass' });
+
+  // 2. Windmill (+1 VP)
+  p2.structures.windmill = true;
+  p2.hand.vine = [structuredClone(simpleVine)];
+  p2.fields[0].vines = [];
+  applyAction(g, p2.id, {
+    type: 'place_worker',
+    actionId: 'plant',
+    slotIndex: 0,
+    workerType: 'regular',
+    payload: { placements: [{ cardId: simpleVine.id, fieldId: p2.fields[0].id }] },
+  });
+  const windLog = g.log.find((e) => e.kind === 'vp_gain' && e.playerId === p2.id && e.reason.includes('กังหันลม'));
+  assert(windLog, 'Windmill plant must emit vp_gain log');
+  assert.equal(windLog.delta, 1);
+  assert.equal(windLog.before, 0);
+  assert.equal(windLog.after, 1);
+
+  // 3. sv_34 choice 'a' (-3 VP) and choice 'b' (+2 VP) keep g.log[0] as visitor action summary
+  p1.vp = 5;
+  p1.hand.summerVisitor = [structuredClone(sv34)];
+  applyAction(g, p1.id, {
+    type: 'place_worker',
+    actionId: 'play_summer_visitor',
+    slotIndex: 0,
+    workerType: 'regular',
+    payload: { cardId: 'sv_34', choice: 'a' },
+  });
+  assert(g.log[0].text.includes('เอฟเฟกต์:'), 'Top log remains visitor summary');
+  const lossLog = g.log.find((e) => e.kind === 'vp_loss' && e.playerId === p1.id);
+  assert(lossLog, 'sv_34 choice a must emit vp_loss log');
+  assert.equal(lossLog.delta, -3);
+  assert.equal(lossLog.before, 5);
+  assert.equal(lossLog.after, 2);
+  assert(lossLog.text.includes(sv34.name) && lossLog.text.includes('5 → 2 VP'));
+
+  p2.lira = 6;
+  p2.hand.summerVisitor = [structuredClone(sv34)];
+  applyAction(g, p2.id, {
+    type: 'place_worker',
+    actionId: 'play_summer_visitor',
+    slotIndex: 1,
+    workerType: 'regular',
+    payload: { cardId: 'sv_34', choice: 'b' },
+  });
+  assert(g.log[0].text.includes('เอฟเฟกต์:'), 'Top log remains visitor summary');
+  const gainLogSv34 = g.log.find((e) => e.kind === 'vp_gain' && e.playerId === p2.id && e.reason.includes(sv34.name));
+  assert(gainLogSv34, 'sv_34 choice b must emit vp_gain log');
+  assert.equal(gainLogSv34.delta, 2);
+  assert.equal(gainLogSv34.before, 1);
+  assert.equal(gainLogSv34.after, 3);
+  assert(gainLogSv34.text.includes('1 → 3 VP'));
+
+  while (g.phase === 'summer') {
+    applyAction(g, getCurrentPlayer(g).id, { type: 'pass' });
+  }
+  for (const p of g.players) {
+    applyAction(g, p.id, { type: 'draw_autumn', deck: 'summerVisitor' });
+  }
+  assert.equal(g.phase, 'winter');
+  for (const p of g.players) {
+    p.workersAvailable.regular = Math.max(p.workersAvailable.regular, 2);
+  }
+
+  // 4. fulfillOrder (+card.vp) and opponent responses (Guest Speaker train & Queen lose_vp)
+  const wCur1 = getCurrentPlayer(g);
+  const reqVal = redOrder.wines[0].minVal;
+  wCur1.structures.medium_cellar = true;
+  wCur1.structures.large_cellar = true;
+  wCur1.cellar.red[reqVal - 1] = true;
+  wCur1.hand.order = [structuredClone(redOrder)];
+  const vpBeforeOrder = wCur1.vp;
+  applyAction(g, wCur1.id, {
+    type: 'place_worker',
+    actionId: 'fill_order',
+    slotIndex: 0,
+    workerType: 'regular',
+    payload: { cardId: redOrder.id, bottles: [{ color: 'red', value: reqVal }] },
+  });
+  const orderVpLog = g.log.find((e) => e.kind === 'vp_gain' && e.playerId === wCur1.id && e.reason.includes('ส่งออเดอร์'));
+  assert(orderVpLog, 'fulfillOrder must emit vp_gain log');
+  assert.equal(orderVpLog.delta, redOrder.vp);
+  assert.equal(orderVpLog.before, vpBeforeOrder);
+  assert.equal(orderVpLog.after, vpBeforeOrder + redOrder.vp);
+  assert(orderVpLog.text.includes(redOrder.name));
+
+  // Opponent-response: Guest Speaker train (+1 VP to speaker)
+  const speaker = getCurrentPlayer(g);
+  const speakerBefore = speaker.vp;
+  const oppTrain = g.players.find((p) => p.id !== speaker.id);
+  oppTrain.lira = 2;
+  oppTrain.totalWorkers = 2;
+  oppTrain.workersTrainedThisYear = 0;
+  for (const op of g.players) {
+    if (op.id !== speaker.id && op.id !== oppTrain.id) op.lira = 0;
+  }
+  speaker.hand.winterVisitor = [structuredClone(wv12)];
+  applyAction(g, speaker.id, {
+    type: 'place_worker',
+    actionId: 'play_winter_visitor',
+    slotIndex: 0,
+    workerType: 'regular',
+    payload: { cardId: 'wv_12', choice: 'b' },
+  });
+  applyAction(g, oppTrain.id, { type: 'respond_guest_speaker', choice: 'train' });
+  const gsVpLog = g.log.find((e) => e.kind === 'vp_gain' && e.playerId === speaker.id && e.reason.includes('วิทยากร'));
+  assert(gsVpLog, 'Guest Speaker train response must emit vp_gain log');
+  assert.equal(gsVpLog.delta, 1);
+  assert.equal(gsVpLog.before, speakerBefore);
+  assert.equal(gsVpLog.after, speakerBefore + 1);
+  assert(gsVpLog.text.includes(oppTrain.name));
+
+  // Opponent-response: Queen lose_vp (-1 VP to right neighbor)
+  const queen = getCurrentPlayer(g);
+  const qIdx = g.players.findIndex((p) => p.id === queen.id);
+  const rightNeighbor = g.players[(qIdx + 1) % g.players.length];
+  rightNeighbor.vp = 4;
+  queen.hand.winterVisitor = [structuredClone(wv30)];
+  applyAction(g, queen.id, {
+    type: 'place_worker',
+    actionId: 'play_winter_visitor',
+    slotIndex: 1,
+    workerType: 'regular',
+    payload: { cardId: 'wv_30' },
+  });
+  applyAction(g, rightNeighbor.id, { type: 'respond_queen', choice: 'lose_vp' });
+  const queenLossLog = g.log.find((e) => e.kind === 'vp_loss' && e.playerId === rightNeighbor.id && e.reason.includes('ราชินี'));
+  assert(queenLossLog, 'Queen lose_vp must emit vp_loss log');
+  assert.equal(queenLossLog.delta, -1);
+  assert.equal(queenLossLog.before, 4);
+  assert.equal(queenLossLog.after, 3);
+}
+
 function testRandomInitialTurnOrder() {
   const lobby = makeLobby(4);
   const firstPlayers = new Set();
@@ -1753,6 +2301,12 @@ async function run() {
   console.log('✓ testSwindlerInteractiveAndVisitorLogs');
   testQueenInteractiveRightNeighbor();
   console.log('✓ testQueenInteractiveRightNeighbor');
+  testGuestSpeakerInteractive();
+  console.log('✓ testGuestSpeakerInteractive');
+  testOpponentChoiceVisitorsInteractive();
+  console.log('✓ testOpponentChoiceVisitorsInteractive');
+  testVpChangeLogging();
+  console.log('✓ testVpChangeLogging');
   testVisitorEdgeCasesPlannerProducerMasterVintner();
   console.log('✓ testVisitorEdgeCasesPlannerProducerMasterVintner');
   testDrawThenActVisitorsAndPrivacySanitization();

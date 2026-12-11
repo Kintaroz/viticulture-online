@@ -25,6 +25,7 @@ let heldWorkerType = null;
 let dragState = null;
 let inspectedPlayerId = null;
 let activeHandTab = 'all';
+let feedLogMode = 'all';
 let handCollapsed = window.matchMedia('(max-height: 540px), (max-width: 820px)').matches;
 let lastDrawSeq = 0;
 let modalOpen = false;
@@ -1398,6 +1399,50 @@ function renderTurnHero(game, self) {
     objective = isMyAction
       ? `คุณอยู่ทางขวาของ ${queen.name}: เลือกจ่าย 3 ลีรา, มอบผู้มาเยือน 2 ใบ หรือเสีย 1 VP`
       : `รอ ${target.name} ตอบรับราชินีจาก ${queen.name}`;
+  } else if (game.pendingGuestSpeaker) {
+    const speaker = game.players.find((p) => p.id === game.pendingGuestSpeaker.speakerId) || fallbackPlayer;
+    isMyAction = Boolean(self && game.pendingGuestSpeaker.pendingOpponentIds.includes(self.id));
+    focusPlayer = isMyAction ? self : speaker;
+    const waitingNames = game.pendingGuestSpeaker.pendingOpponentIds
+      .map((id) => game.players.find((p) => p.id === id)?.name)
+      .filter(Boolean)
+      .join(', ');
+    title = isMyAction ? '✨ ตาของคุณ: วิทยากร!' : '⏳ รอผู้เล่นตอบรับวิทยากร';
+    objective = isMyAction
+      ? `เลือกว่าจะจ่าย 1 ลีรา ฝึกคนงาน 1 ตัว (${speaker.name} ได้ +1 VP) หรือไม่ฝึก`
+      : `รอ ${waitingNames || 'ผู้เล่นอื่น'} เลือกฝึกคนงานจากการ์ดวิทยากรของ ${speaker.name}`;
+  } else if (game.pendingOpponentChoice) {
+    const ch = game.pendingOpponentChoice;
+    const source = game.players.find((p) => p.id === ch.sourcePlayerId) || fallbackPlayer;
+    isMyAction = Boolean(self && ch.pendingOpponentIds.includes(self.id));
+    focusPlayer = isMyAction ? self : source;
+    const waitingNames = ch.pendingOpponentIds
+      .map((id) => game.players.find((p) => p.id === id)?.name)
+      .filter(Boolean)
+      .join(', ');
+    const cardLabel = ch.visitorName || 'การ์ดผู้มาเยือน';
+    const objectiveByType = {
+      handyman: isMyAction
+        ? `เลือกสร้างสิ่งปลูกสร้างลด ${ch.discount ?? 2} ลีรา (${source.name} ได้ +1 VP) หรือไม่สร้าง`
+        : `รอ ${waitingNames || 'ผู้เล่นอื่น'} เลือกสร้างสิ่งปลูกสร้าง (${cardLabel})`,
+      banker: isMyAction
+        ? `เลือกว่าจะเสีย 1 VP รับ +3 ลีรา หรือไม่แลก`
+        : `รอ ${waitingNames || 'ผู้เล่นอื่น'} ตอบรับ (${cardLabel})`,
+      volunteer_crew: isMyAction
+        ? `เลือกปลูกต้นองุ่น 1 ใบ (${source.name} ได้ +2 ลีรา) หรือไม่ปลูก`
+        : `รอ ${waitingNames || 'ผู้เล่นอื่น'} เลือกปลูกต้นองุ่น (${cardLabel})`,
+      governor: isMyAction
+        ? `เลือกมอบการ์ดผู้มาเยือนฤดูร้อน 1 ใบให้ ${source.name}`
+        : `รอ ${waitingNames || 'ผู้เล่นอื่น'} เลือกมอบการ์ดผู้มาเยือน (${cardLabel})`,
+      mentor: isMyAction
+        ? `เลือกผลิตไวน์สูงสุด 2 ขวด (${source.name} ได้จั่วการ์ด) หรือไม่ทำ`
+        : `รอ ${waitingNames || 'ผู้เล่นอื่น'} เลือกผลิตไวน์ (${cardLabel})`,
+      motivator: isMyAction
+        ? `เลือกว่าจะดึง Grande Worker กลับมาใช้ใหม่ (${source.name} ได้ +1 VP) หรือไม่ดึง`
+        : `รอ ${waitingNames || 'ผู้เล่นอื่น'} ตอบรับดึง Grande Worker (${cardLabel})`,
+    };
+    title = isMyAction ? `✨ ตาของคุณ: ${cardLabel}` : `⏳ รอผู้เล่นตอบรับ ${cardLabel}`;
+    objective = objectiveByType[ch.type] || `รอ ${waitingNames || 'ผู้เล่นอื่น'} ตอบรับ (${cardLabel})`;
   } else if (game.pendingVisitorStep) {
     focusPlayer = game.players.find((p) => p.id === game.pendingVisitorStep.playerId) || fallbackPlayer;
     isMyAction = Boolean(self && focusPlayer.id === self.id);
@@ -1882,6 +1927,8 @@ function render() {
         game.phase === 'gameover' ||
         (game.pendingSwindler && game.pendingSwindler.pendingOpponentIds.includes(self.id)) ||
         (game.pendingQueen && game.pendingQueen.targetPlayerId === self.id) ||
+        (game.pendingGuestSpeaker && game.pendingGuestSpeaker.pendingOpponentIds.includes(self.id)) ||
+        (game.pendingOpponentChoice && game.pendingOpponentChoice.pendingOpponentIds.includes(self.id)) ||
         (game.pendingCaravan && game.pendingCaravan.playerId === self.id) ||
         (game.pendingVisitorStep && game.pendingVisitorStep.playerId === self.id);
       if (!hasUrgentPrompt) {
@@ -2093,7 +2140,7 @@ function renderSpatialSeasonActions(game, self, isMyTurn) {
   const activeWt = getActiveWorkerType();
   const totalWorkers = self ? self.workersAvailable.regular + self.workersAvailable.grande + self.workersAvailable.gray : 0;
   const blockedByPending = Boolean(
-    game.pendingBonusVisitor || game.pendingCaravan || game.pendingSwindler || game.pendingQueen || game.pendingVisitorStep
+    game.pendingBonusVisitor || game.pendingCaravan || game.pendingSwindler || game.pendingQueen || game.pendingGuestSpeaker || game.pendingOpponentChoice || game.pendingVisitorStep
   );
   const clusters = getSpatialClusters();
 
@@ -2182,6 +2229,8 @@ function renderOxCart(game, self, isMyTurn) {
       !game.pendingCaravan &&
       !game.pendingSwindler &&
       !game.pendingQueen &&
+      !game.pendingGuestSpeaker &&
+      !game.pendingOpponentChoice &&
       !game.pendingVisitorStep
   );
   const hasAnyWorker = self ? self.workersAvailable.regular + self.workersAvailable.grande + self.workersAvailable.gray > 0 : false;
@@ -2383,6 +2432,8 @@ function renderHandCenterStatus(game, self, isMyTurn) {
     !game.pendingCaravan &&
     !game.pendingSwindler &&
     !game.pendingQueen &&
+    !game.pendingGuestSpeaker &&
+    !game.pendingOpponentChoice &&
     !game.pendingVisitorStep;
   $('btn-pass-season').disabled = !inActionSeason;
 }
@@ -2443,6 +2494,8 @@ function renderVineyardMat(game, self) {
       !game.pendingCaravan &&
       !game.pendingSwindler &&
       !game.pendingQueen &&
+      !game.pendingGuestSpeaker &&
+      !game.pendingOpponentChoice &&
       !game.pendingVisitorStep &&
       self.workersAvailable.regular + self.workersAvailable.grande + self.workersAvailable.gray > 0
   );
@@ -2622,9 +2675,27 @@ function renderHandDock(self) {
 
 function renderSidebar(game) {
   const logEl = $('game-log');
-  logEl.innerHTML = game.log
-    .map((entry) => `<div class="log-entry"><strong>ปี ${entry.year}:</strong> ${escapeHtml(entry.text)}</div>`)
-    .join('');
+  if (logEl && game) {
+    const entries =
+      feedLogMode === 'vp'
+        ? (game.log || []).filter((e) => e.kind === 'vp_gain' || e.kind === 'vp_loss')
+        : game.log || [];
+    if (entries.length === 0 && feedLogMode === 'vp') {
+      logEl.innerHTML = '<div class="log-entry">ยังไม่มีการเปลี่ยนแปลงคะแนน</div>';
+    } else {
+      logEl.innerHTML = entries
+        .map((entry) => {
+          const cls =
+            entry.kind === 'vp_gain'
+              ? 'log-entry log-vp-gain'
+              : entry.kind === 'vp_loss'
+                ? 'log-entry log-vp-loss'
+                : 'log-entry';
+          return `<div class="${cls}"><strong>ปี ${entry.year}:</strong> ${escapeHtml(entry.text)}</div>`;
+        })
+        .join('');
+    }
+  }
 
   const chatEl = $('chat-messages');
   chatEl.innerHTML = formatChatMessagesHtml(SNAPSHOT.chat);
@@ -2750,6 +2821,51 @@ function handleAutomaticModals(game, self) {
     if (!modalOpen || modalLockKey !== key) {
       modalLockKey = key;
       openQueenModal(game, self);
+    }
+    return;
+  }
+
+  if (game.pendingGuestSpeaker && game.pendingGuestSpeaker.pendingOpponentIds.includes(self.id)) {
+    const speaker = game.players.find((p) => p.id === game.pendingGuestSpeaker.speakerId);
+    const key = `guestspeaker_${game.year}_${game.pendingGuestSpeaker.speakerId}_${game.pendingGuestSpeaker.pendingOpponentIds.join('_')}`;
+    if (!modalOpen || modalLockKey !== key) {
+      modalLockKey = key;
+      const regularCount = self.totalWorkers + (self.workersTrainedThisYear || 0);
+      openModal('🎓 วิทยากร (Guest Speaker)', (body) => {
+        const hdr = document.createElement('div');
+        hdr.className = 'visitor-modal-header';
+        hdr.innerHTML = `
+          <img src="/assets/art-visitor-winter.jpg" alt="Guest Speaker" />
+          <div>
+            <strong>${escapeHtml(speaker?.name || 'ผู้เล่น')} เล่นการ์ด วิทยากร (Guest Speaker)</strong>
+            <div class="hand-card-meta">เงินของคุณ: ${liraIcon(self.lira)} | คนงานทั่วไป: ${regularCount}/5</div>
+          </div>
+        `;
+        body.appendChild(hdr);
+
+        const trainBtn = document.createElement('button');
+        trainBtn.className = 'choice-card';
+        trainBtn.disabled = self.lira < 1 || regularCount >= 5;
+        trainBtn.innerHTML = `🎓 จ่าย ${liraIcon(1)} ฝึกคนงาน 1 ตัว (พร้อมใช้ปีหน้า) — ${escapeHtml(speaker?.name || 'ผู้เล่น')} รับ ${vpIcon('+1')}`;
+        trainBtn.onclick = () => sendAction({ type: 'respond_guest_speaker', choice: 'train' });
+
+        const skipBtn = document.createElement('button');
+        skipBtn.className = 'choice-card';
+        skipBtn.innerHTML = `🚫 ไม่ฝึกคนงาน (${escapeHtml(speaker?.name || 'ผู้เล่น')} ไม่ได้รับ VP จากคุณ)`;
+        skipBtn.onclick = () => sendAction({ type: 'respond_guest_speaker', choice: 'skip' });
+
+        body.append(trainBtn, skipBtn);
+      }, false);
+    }
+    return;
+  }
+
+  if (game.pendingOpponentChoice && game.pendingOpponentChoice.pendingOpponentIds.includes(self.id)) {
+    const ch = game.pendingOpponentChoice;
+    const key = `oppchoice_${game.year}_${ch.type}_${ch.visitorId}_${ch.sourcePlayerId}_${self.id}`;
+    if (!modalOpen || modalLockKey !== key) {
+      modalLockKey = key;
+      openOpponentChoiceModal(game, self, ch);
     }
     return;
   }
@@ -2960,6 +3076,161 @@ function openQueenModal(game, self) {
   }, false);
 }
 
+function openOpponentChoiceModal(game, self, choice) {
+  const source = game.players.find((p) => p.id === choice.sourcePlayerId);
+  const sourceName = escapeHtml(source?.name || 'ผู้เล่น');
+  const cardLabel = choice.visitorName || 'การ์ดผู้มาเยือน';
+  const artImg = choice.season === 'winter' ? '/assets/art-visitor-winter.jpg' : '/assets/art-visitor-summer.jpg';
+
+  switch (choice.type) {
+    case 'handyman': {
+      const discount = choice.discount ?? 2;
+      const headerHtml = `
+        <div class="visitor-modal-header">
+          <img src="${artImg}" alt="Handyman" />
+          <div>
+            <strong>${sourceName} เล่นการ์ด ${escapeHtml(cardLabel)}</strong>
+            <div class="hand-card-meta">เลือกสร้างสิ่งปลูกสร้างลด ${liraIcon(discount)} (${sourceName} รับ ${vpIcon('+1')}) หรือไม่สร้าง • เงินของคุณ: ${liraIcon(self.lira)}</div>
+          </div>
+        </div>
+      `;
+      const skipBtn = document.createElement('button');
+      skipBtn.className = 'btn btn-outline';
+      skipBtn.textContent = '🚫 ไม่สร้างสิ่งปลูกสร้าง';
+      skipBtn.onclick = () => sendAction({ type: 'respond_opponent_choice', skip: true });
+      openBuildModal(
+        self,
+        discount,
+        (sid) => sendAction({ type: 'respond_opponent_choice', structureId: sid }),
+        skipBtn,
+        null,
+        {
+          title: '🔧 ช่างซ่อมบำรุง (Handyman) — สร้างสิ่งปลูกสร้างลด 2 ลีรา',
+          closable: false,
+          headerHtml,
+        }
+      );
+      return;
+    }
+    case 'banker': {
+      openModal('🏦 นายธนาคาร (Banker)', (body) => {
+        const hdr = document.createElement('div');
+        hdr.className = 'visitor-modal-header';
+        hdr.innerHTML = `
+          <img src="${artImg}" alt="Banker" />
+          <div>
+            <strong>${sourceName} เล่นการ์ด ${escapeHtml(cardLabel)}</strong>
+            <div class="hand-card-meta">ของคุณ: ${vpIcon(self.vp)} | ${liraIcon(self.lira)}</div>
+          </div>
+        `;
+        body.appendChild(hdr);
+
+        const acceptBtn = document.createElement('button');
+        acceptBtn.className = 'choice-card';
+        acceptBtn.disabled = self.vp <= -5;
+        acceptBtn.innerHTML = `💰 เสีย ${vpIcon(1)} เพื่อรับ ${liraIcon('+3')}`;
+        acceptBtn.onclick = () => sendAction({ type: 'respond_opponent_choice', choice: 'accept' });
+
+        const skipBtn = document.createElement('button');
+        skipBtn.className = 'choice-card';
+        skipBtn.innerHTML = '🚫 ไม่แลก (เก็บ VP ไว้)';
+        skipBtn.onclick = () => sendAction({ type: 'respond_opponent_choice', skip: true });
+
+        body.append(acceptBtn, skipBtn);
+      }, false);
+      return;
+    }
+    case 'volunteer_crew': {
+      openPlantModal(
+        self,
+        1,
+        {
+          optional: true,
+          nonClosable: true,
+          title: `🌱 ${cardLabel} — ${sourceName} ชวนปลูกต้นองุ่น 1 ใบ (ผู้เล่นการ์ดได้ +2 ลีรา)`,
+          skipLabel: '🚫 ไม่ปลูก (ข้าม)',
+        },
+        (placements) =>
+          sendAction(
+            placements.length ? { type: 'respond_opponent_choice', placements } : { type: 'respond_opponent_choice', skip: true }
+          )
+      );
+      return;
+    }
+    case 'governor': {
+      openModal('🏛️ ผู้ว่าการ (Governor)', (body) => {
+        const hintText =
+          self.hand.summerVisitor.length === 1
+            ? `คุณมีผู้มาเยือนฤดูร้อน 1 ใบ — คลิกเพื่อมอบให้ ${sourceName}`
+            : `เลือกการ์ดผู้มาเยือนฤดูร้อน 1 ใบเพื่อมอบให้ ${sourceName}`;
+        const hdr = document.createElement('div');
+        hdr.className = 'visitor-modal-header';
+        hdr.innerHTML = `
+          <img src="${artImg}" alt="Governor" />
+          <div>
+            <strong>${sourceName} เล่นการ์ด ${escapeHtml(cardLabel)}</strong>
+            <div class="hand-card-meta">${hintText}</div>
+          </div>
+        `;
+        body.appendChild(hdr);
+
+        for (const c of self.hand.summerVisitor) {
+          const btn = document.createElement('button');
+          btn.className = 'choice-card';
+          btn.innerHTML = `${cardIcon('summerVisitor', '', true)} <strong>${escapeHtml(c.name)}</strong><div class="hand-card-meta">${cardSummaryHtml(c)}</div>`;
+          btn.onclick = () => sendAction({ type: 'respond_opponent_choice', cardId: c.id });
+          body.appendChild(btn);
+        }
+      }, false);
+      return;
+    }
+    case 'mentor': {
+      openMakeWineModal(
+        self,
+        2,
+        {
+          optional: true,
+          nonClosable: true,
+          title: `🍷 ${cardLabel} — ผลิตไวน์สูงสุด 2 ขวด (${source?.name || 'ผู้เล่น'} ได้จั่วการ์ด)`,
+          skipLabel: '🚫 ไม่ทำไวน์ (ข้าม)',
+        },
+        (recipes) =>
+          sendAction(
+            recipes.length ? { type: 'respond_opponent_choice', recipes } : { type: 'respond_opponent_choice', skip: true }
+          )
+      );
+      return;
+    }
+    case 'motivator': {
+      openModal('🔥 ผู้ปลุกใจ (Motivator)', (body) => {
+        const hdr = document.createElement('div');
+        hdr.className = 'visitor-modal-header';
+        hdr.innerHTML = `
+          <img src="${artImg}" alt="Motivator" />
+          <div>
+            <strong>${sourceName} เล่นการ์ด ${escapeHtml(cardLabel)}</strong>
+            <div class="hand-card-meta">เลือกว่าจะดึง Grande Worker กลับมาใช้ใหม่ในปีนี้ (${sourceName} รับ +1 VP) หรือไม่</div>
+          </div>
+        `;
+        body.appendChild(hdr);
+
+        const acceptBtn = document.createElement('button');
+        acceptBtn.className = 'choice-card';
+        acceptBtn.innerHTML = `♻️ ดึง Grande Worker กลับมาใช้ใหม่ (${sourceName} รับ ${vpIcon('+1')})`;
+        acceptBtn.onclick = () => sendAction({ type: 'respond_opponent_choice', choice: 'accept' });
+
+        const skipBtn = document.createElement('button');
+        skipBtn.className = 'choice-card';
+        skipBtn.innerHTML = '🚫 ไม่ดึง Grande Worker กลับ';
+        skipBtn.onclick = () => sendAction({ type: 'respond_opponent_choice', skip: true });
+
+        body.append(acceptBtn, skipBtn);
+      }, false);
+      return;
+    }
+  }
+}
+
 function openCaravanModal(items) {
   const chosen = new Set();
   const targetKeep = Math.min(2, items.length);
@@ -3114,8 +3385,11 @@ function triggerBoardAction(actionId, slotIndex, hasBonus, workerType = getActiv
   }
 }
 
-function openBuildModal(self, discount, onConfirm, extraBtn = null, filterFn = null) {
-  openModal(`สร้างสิ่งก่อสร้าง${discount ? ` (ลด ${discount} ลีรา)` : ''}`, (body, footer) => {
+function openBuildModal(self, discount, onConfirm, extraBtn = null, filterFn = null, opts = {}) {
+  const modalTitle = opts.title || `สร้างสิ่งก่อสร้าง${discount ? ` (ลด ${discount} ลีรา)` : ''}`;
+  const closable = opts.closable !== false;
+  openModal(modalTitle, (body, footer) => {
+    if (opts.headerHtml) body.insertAdjacentHTML('beforeend', opts.headerHtml);
     for (const sid of CONFIG.STRUCTURE_ORDER) {
       const def = CONFIG.STRUCTURES[sid];
       if (filterFn && !filterFn(def)) continue;
@@ -3138,7 +3412,7 @@ function openBuildModal(self, discount, onConfirm, extraBtn = null, filterFn = n
       body.appendChild(btn);
     }
     if (extraBtn) footer.appendChild(extraBtn);
-  });
+  }, closable);
 }
 
 // Visual 3-Field Drag-and-Drop / Click Planting Modal
@@ -4706,20 +4980,24 @@ async function init() {
     if (soundEnabled) SFX.click();
   };
 
-  $('tab-feed-log').onclick = () => {
+  const setFeedTab = (tab) => {
     SFX.click();
-    $('tab-feed-log').classList.add('active');
-    $('tab-feed-chat').classList.remove('active');
-    $('game-log').classList.remove('hidden');
-    $('chat-box-wrap').classList.add('hidden');
+    $('tab-feed-log').classList.toggle('active', tab === 'log');
+    $('tab-feed-vp').classList.toggle('active', tab === 'vp');
+    $('tab-feed-chat').classList.toggle('active', tab === 'chat');
+    if (tab === 'chat') {
+      $('chat-box-wrap').classList.remove('hidden');
+      $('game-log').classList.add('hidden');
+    } else {
+      feedLogMode = tab === 'vp' ? 'vp' : 'all';
+      $('game-log').classList.remove('hidden');
+      $('chat-box-wrap').classList.add('hidden');
+      if (SNAPSHOT?.game) renderSidebar(SNAPSHOT.game);
+    }
   };
-  $('tab-feed-chat').onclick = () => {
-    SFX.click();
-    $('tab-feed-chat').classList.add('active');
-    $('tab-feed-log').classList.remove('active');
-    $('chat-box-wrap').classList.remove('hidden');
-    $('game-log').classList.add('hidden');
-  };
+  $('tab-feed-log').onclick = () => setFeedTab('log');
+  $('tab-feed-vp').onclick = () => setFeedTab('vp');
+  $('tab-feed-chat').onclick = () => setFeedTab('chat');
 
   const switchMobTab = (tab) => {
     SFX.click();
