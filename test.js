@@ -22,6 +22,19 @@ import {
   sanitizeStateForPlayer,
 } from './game.js';
 import { createAppServer, createUpstashStore } from './server.js';
+import {
+  AZUL_BOARD_LAYOUT,
+  AZUL_COLORS,
+  AZUL_NUMBER_BONUSES,
+  AZUL_STAR_BONUSES,
+  AZUL_STAR_ORDER,
+  AZUL_WILD_ORDER,
+  applyAzulAction,
+  computeAzulBotAction,
+  createAzulGame,
+  getAzulCurrentPlayer,
+  sanitizeAzulStateForPlayer,
+} from './azul.js';
 
 function makeLobby(count) {
   const colors = ['red', 'gold', 'green', 'blue', 'purple', 'orange'];
@@ -1638,6 +1651,385 @@ function testVpChangeLogging() {
   assert.equal(queenLossLog.after, 3);
 }
 
+function countAllAzulTiles(g) {
+  let n = g.bag.length + g.tower.length + g.center.length;
+  for (const f of g.factories) n += f.length;
+  for (const s of g.supply) if (s) n += 1;
+  for (const p of g.players) {
+    for (const c of AZUL_COLORS) n += (p.tiles[c] || 0) + (p.savedTiles[c] || 0);
+    for (const starId of AZUL_STAR_ORDER) {
+      n += p.board[starId].filter(Boolean).length;
+    }
+  }
+  return n;
+}
+
+function testAzulEngineFullRules() {
+  assert.throws(() => createAzulGame(makeLobby(1)), /2–4 คน/);
+  assert.throws(() => createAzulGame(makeLobby(5)), /2–4 คน/);
+
+  const g2 = createAzulGame(makeLobby(2), { randomizeOrder: false });
+  assert.equal(g2.factories.length, 5);
+  assert.equal(countAllAzulTiles(g2), 132);
+  const g3 = createAzulGame(makeLobby(3), { randomizeOrder: false });
+  assert.equal(g3.factories.length, 7);
+  const g = createAzulGame(makeLobby(4), { randomizeOrder: false });
+  assert.equal(g.factories.length, 9);
+  assert.equal(g.supply.filter(Boolean).length, 10);
+  assert.equal(g.wildColor, 'purple');
+  assert.equal(countAllAzulTiles(g), 132);
+
+  const [p1, p2, p3, p4] = g.players;
+  assert.equal(p1.score, 5);
+
+  // Privacy check: raw bag never leaked in sanitized snapshot
+  const snap = sanitizeAzulStateForPlayer(g, 'spec');
+  assert.equal(snap.bag, undefined);
+  assert.equal(snap.bagCount, g.bag.length);
+
+  // Controlled factory wild auto-take & wild-only rules in Round 1 (wild = purple)
+  g.factories[0] = ['blue', 'blue', 'purple', 'red'];
+  g.factories[1] = ['purple', 'purple', 'green', 'yellow'];
+  g.factories[2] = ['purple', 'purple', 'purple', 'purple'];
+  for (let i = 3; i < 9; i++) g.factories[i] = [];
+  g.center = [];
+
+  // Cannot pick pure wild when non-wild exists in factory 0
+  assert.throws(
+    () => applyAzulAction(g, p1.id, { type: 'draft', source: 'factory', factoryIndex: 0, color: 'purple' }),
+    /ไม่สามารถเลือกหยิบสีตัวแทน/
+  );
+
+  // Pick blue from factory 0 -> gets 2 blue + mandatory 1 purple wild, leaves 1 red in center
+  applyAzulAction(g, p1.id, { type: 'draft', source: 'factory', factoryIndex: 0, color: 'blue' });
+  assert.equal(p1.tiles.blue, 2);
+  assert.equal(p1.tiles.purple, 1);
+  assert.deepEqual(g.center, ['red']);
+
+  // Pick wild-only from factory 2 -> takes ONLY 1 purple, moves remaining 3 purple to center
+  applyAzulAction(g, p2.id, { type: 'draft', source: 'factory', factoryIndex: 2, color: 'purple' });
+  assert.equal(p2.tiles.purple, 1);
+  assert.deepEqual(g.center, ['red', 'purple', 'purple', 'purple']);
+
+  // p3 takes from center ('red') while firstPlayerTokenInCenter is true -> gets 1 red + 1 wild purple, loses 2 pts (5 -> 3)
+  applyAzulAction(g, p3.id, { type: 'draft', source: 'center', color: 'red' });
+  assert.equal(p3.tiles.red, 1);
+  assert.equal(p3.tiles.purple, 1);
+  assert.equal(p3.score, 3);
+  assert.equal(g.firstPlayerTokenInCenter, false);
+  assert.equal(g.roundStarterId, p3.id);
+
+  // Floor at 1 check: make p4 score 2, draft 4 tiles from center with a fake reset token test later; finish drafting remaining factory 1 & center
+  applyAzulAction(g, p4.id, { type: 'draft', source: 'center', color: 'purple' }); // only purple left -> 1 wild
+  assert.equal(p4.tiles.purple, 1);
+  applyAzulAction(g, p1.id, { type: 'draft', source: 'factory', factoryIndex: 1, color: 'green' });
+  applyAzulAction(g, p2.id, { type: 'draft', source: 'center', color: 'yellow' });
+  // Only 1 purple remains in center -> p3 takes last tile -> transitions to 'place' starting at p3!
+  applyAzulAction(g, p3.id, { type: 'draft', source: 'center', color: 'purple' });
+  assert.equal(g.phase, 'place');
+  assert.equal(getAzulCurrentPlayer(g).id, p3.id);
+
+  // Placement rules: reject all-wild placement even when player has enough purple wilds
+  p3.tiles = { purple: 4, green: 0, orange: 0, yellow: 0, blue: 0, red: 0 };
+  assert.throws(
+    () => applyAzulAction(g, p3.id, { type: 'place_tile', starId: 'blue', spaceIndex: 2, tileColor: 'blue' }),
+    /ต้องมีกระเบื้องสีน้ำเงินอย่างน้อย 1 ชิ้น/
+  );
+
+  // Give p3 tiles to surround a Window (purple spaces 4 & 5 = costs 5 & 6 -> reward 3 supply tiles!)
+  p3.tiles = { purple: 0, green: 0, orange: 2, yellow: 0, blue: 1, red: 2 };
+  // Custom wildCount test on yellow star? Wait Round 1 wild = purple. Set purple = 4, orange = 2
+  p3.tiles = { purple: 5, green: 0, orange: 3, yellow: 0, blue: 0, red: 6 };
+  // p3 places orange cost 4 (index 3) using custom wildCount: minWild = 1, maxWild = 3; pick wildCount = 2 -> spends 2 orange + 2 purple
+  applyAzulAction(g, p3.id, {
+    type: 'place_tile',
+    starId: 'orange',
+    spaceIndex: 3,
+    tileColor: 'orange',
+    wildCount: 2,
+  });
+  assert.equal(p3.tiles.orange, 1);
+  assert.equal(p3.tiles.purple, 3);
+  assert.equal(p3.board.orange[3], 'orange');
+  assert.equal(p3.score, 4); // 3 + 1
+
+  // Pass other players to cycle turns cleanly, then test connected scoring + Window bonus on purple [4,5]
+  p4.tiles = { purple: 0, green: 0, orange: 0, yellow: 0, blue: 0, red: 0 };
+  p1.tiles = { purple: 0, green: 0, orange: 0, yellow: 0, blue: 0, red: 0 };
+  p2.tiles = { purple: 0, green: 0, orange: 0, yellow: 0, blue: 0, red: 0 };
+  applyAzulAction(g, p4.id, { type: 'pass' });
+  applyAzulAction(g, p1.id, { type: 'pass' });
+  applyAzulAction(g, p2.id, { type: 'pass' });
+
+  // Give p3 11 purple tiles -> places cost 5 (index 4, +1 pt) then cost 6 (index 5, connected to index 4 -> +2 pts + Window bonus +3!)
+  p3.tiles.purple = 11;
+  applyAzulAction(g, p3.id, { type: 'place_tile', starId: 'purple', spaceIndex: 4 });
+  assert.equal(p3.score, 5);
+  applyAzulAction(g, p3.id, { type: 'place_tile', starId: 'purple', spaceIndex: 5 });
+  assert.equal(p3.score, 7); // +2 connected!
+  assert(g.pendingBonusPick, 'Surrounding window (purple 5 & 6) triggers pendingBonusPick');
+  assert.equal(g.pendingBonusPick.playerId, p3.id);
+  assert.equal(g.pendingBonusPick.remaining, 3);
+
+  // Pick 3 bonus tiles and verify immediate supply refill
+  for (let b = 0; b < 3; b++) {
+    applyAzulAction(g, p3.id, { type: 'pick_bonus_tile', supplyIndex: b });
+    assert(g.supply[b], `Supply slot ${b} must immediately refill`);
+  }
+  assert.equal(g.pendingBonusPick, null);
+
+  // Verify all 18 architectural features exist (6 pillars + 6 statues + 6 windows for every color)
+  assert.equal(AZUL_BOARD_LAYOUT.features.length, 18);
+  assert.equal(AZUL_BOARD_LAYOUT.features.filter((f) => f.kind === 'pillar').length, 6);
+  assert.equal(AZUL_BOARD_LAYOUT.features.filter((f) => f.kind === 'statue').length, 6);
+  assert.equal(AZUL_BOARD_LAYOUT.features.filter((f) => f.kind === 'window').length, 6);
+
+  // Give p3 11 red tiles too -> verify red star window (spaces 5 & 6) triggers +3 bonus just like purple
+  p3.tiles.red = 11;
+  applyAzulAction(g, p3.id, { type: 'place_tile', starId: 'red', spaceIndex: 4 });
+  applyAzulAction(g, p3.id, { type: 'place_tile', starId: 'red', spaceIndex: 5 });
+  assert(g.pendingBonusPick, 'Surrounding red window (red 5 & 6) must trigger pendingBonusPick');
+  assert.equal(g.pendingBonusPick.remaining, 3);
+  for (let b = 0; b < 3; b++) applyAzulAction(g, p3.id, { type: 'pick_bonus_tile', supplyIndex: b });
+  assert.equal(g.pendingBonusPick, null);
+
+  // Center star uniqueness check: placing same color twice on center star fails
+  p3.tiles.red = 3;
+  applyAzulAction(g, p3.id, { type: 'place_tile', starId: 'center', spaceIndex: 0, tileColor: 'red' });
+  assert.throws(
+    () => applyAzulAction(g, p3.id, { type: 'place_tile', starId: 'center', spaceIndex: 1, tileColor: 'red' }),
+    /ห้ามซ้ำสี/
+  );
+
+  // Test keep-4 tiles modal flow on pass with > 4 tiles remaining
+  p3.tiles = { purple: 2, green: 2, orange: 2, yellow: 0, blue: 0, red: 0 }; // 6 tiles total
+  applyAzulAction(g, p3.id, { type: 'pass' });
+  assert.equal(g.pendingKeepTiles?.playerId, p3.id);
+  const beforePassScore = p3.score;
+  applyAzulAction(g, p3.id, {
+    type: 'keep_tiles',
+    keepColors: { purple: 2, green: 2, orange: 0, yellow: 0, blue: 0, red: 0 },
+  });
+  assert.equal(g.pendingKeepTiles, null);
+  assert.equal(p3.score, beforePassScore - 2); // discarded 2 excess tiles -> -2 pts
+  // Next round (Round 2, wildColor = green) receives kept 4 tiles!
+  assert.equal(g.round, 2);
+  assert.equal(g.wildColor, 'green');
+  assert.equal(p3.tiles.purple, 2);
+  assert.equal(p3.tiles.green, 2);
+
+  // Test end-of-game star/number bonus calculation + tie sharing in Round 6
+  const eg = createAzulGame(makeLobby(2), { randomizeOrder: false });
+  const [e1, e2] = eg.players;
+  eg.round = 6;
+  eg.phase = 'place';
+  eg.currentTurnIndex = 0;
+  e1.score = 10;
+  e2.score = 40;
+  // Give e1 complete purple star (+20) AND all 1-spaces (+4) AND all 2-spaces (+8) => 10 + 20 + 4 + 8 = 42, minus 2 tiles remaining in R6 => 40!
+  e1.board.purple = ['purple', 'purple', 'purple', 'purple', 'purple', 'purple'];
+  for (const sId of ['center', 'green', 'orange', 'yellow', 'blue', 'red']) {
+    e1.board[sId][0] = sId === 'center' ? 'blue' : sId;
+    e1.board[sId][1] = sId === 'center' ? 'blue' : sId;
+  }
+  e1.tiles.blue = 2; // discarded in Round 6 => -2 pts
+  e2.tiles = { purple: 0, green: 0, orange: 0, yellow: 0, blue: 0, red: 0 };
+  applyAzulAction(eg, e1.id, { type: 'pass' });
+  applyAzulAction(eg, e2.id, { type: 'pass' });
+  assert.equal(eg.phase, 'gameover');
+  assert.equal(e1.score, 40);
+  assert.equal(e2.score, 40);
+  assert.equal(eg.standings[0].rank, 1);
+  assert.equal(eg.standings[1].rank, 1, 'Tied top players share rank 1 victory');
+}
+
+function testAzulRandomFirstPlayerAndTurnOrder() {
+  const lobby = makeLobby(4);
+  const firstPlayers = new Set();
+  const seatingOrders = new Set();
+
+  for (let i = 0; i < 50; i++) {
+    const g = createAzulGame(lobby);
+    const ids = g.players.map((p) => p.id);
+    assert.deepEqual([...ids].sort(), ['p1', 'p2', 'p3', 'p4']);
+    assert.equal(g.initialFirstPlayerId, ids[0]);
+    assert.equal(g.roundStarterId, ids[0]);
+    assert.deepEqual(g.seatingOrder, ids);
+    assert.deepEqual(g.turnOrder, ids);
+    assert.equal(g.firstPlayerTokenInCenter, true);
+    assert(g.players.every((p) => p.hasFirstPlayerToken === false));
+    assert(g.gameInstanceId && g.gameInstanceId.startsWith('azul_'));
+    const pub = sanitizeAzulStateForPlayer(g, ids[0]);
+    assert.deepEqual(pub.turnOrder, ids);
+    assert.deepEqual(pub.seatingOrder, ids);
+    firstPlayers.add(ids[0]);
+    seatingOrders.add(ids.join(','));
+  }
+
+  assert(firstPlayers.size >= 3, `Expected varied random first players, got ${firstPlayers.size}`);
+  assert(seatingOrders.size >= 8, `Expected varied random seating orders, got ${seatingOrders.size}`);
+
+  // Verify turnOrder rotates left-to-right starting from whoever claims the center First-Player token
+  const g = createAzulGame(lobby, { randomizeOrder: false });
+  assert.deepEqual(g.turnOrder, ['p1', 'p2', 'p3', 'p4']);
+  g.factories = [
+    ['blue', 'red', 'green', 'yellow'],
+    ['orange', 'orange', 'red', 'blue'],
+    ['green', 'green', 'yellow', 'red'],
+    ['blue', 'blue', 'orange', 'green'],
+    ['red', 'yellow', 'orange', 'blue'],
+    ['green', 'orange', 'red', 'yellow'],
+    ['yellow', 'blue', 'green', 'orange'],
+    ['red', 'red', 'blue', 'yellow'],
+    ['orange', 'green', 'blue', 'red'],
+  ];
+  // p1 drafts from factory 0 -> red, green, yellow go to center
+  applyAzulAction(g, 'p1', { type: 'draft', source: 'factory', factoryIndex: 0, color: 'blue' });
+  // p2 drafts from factory 1
+  applyAzulAction(g, 'p2', { type: 'draft', source: 'factory', factoryIndex: 1, color: 'orange' });
+  // p3 claims from center -> becomes roundStarterId & turnOrder rotates left-to-right starting with p3!
+  applyAzulAction(g, 'p3', { type: 'draft', source: 'center', color: 'red' });
+  assert.equal(g.roundStarterId, 'p3');
+  assert.equal(g.players[2].hasFirstPlayerToken, true);
+  assert.deepEqual(g.turnOrder, ['p3', 'p4', 'p1', 'p2']);
+  assert.deepEqual(sanitizeAzulStateForPlayer(g, 'p1').turnOrder, ['p3', 'p4', 'p1', 'p2']);
+}
+
+function testAzulFullFourBotSimulation() {
+  for (const count of [2, 3, 4]) {
+    const g = createAzulGame(makeLobby(count));
+    let steps = 0;
+    while (g.phase !== 'gameover') {
+      assert(steps++ < 3000, `Azul ${count}p bot simulation exceeded step limit at R${g.round} ${g.phase}`);
+      let acted = false;
+      for (const p of g.players) {
+        const act = computeAzulBotAction(g, p.id);
+        if (act) {
+          applyAzulAction(g, p.id, act);
+          acted = true;
+          break;
+        }
+      }
+      assert(acted, `Deadlock in Azul ${count}p simulation at R${g.round} ${g.phase}`);
+    }
+    assert.equal(g.phase, 'gameover');
+    assert.equal(g.round, 6);
+    assert.equal(countAllAzulTiles(g), 132, `132 tiles conserved in ${count}p Azul simulation`);
+    assert(g.log.some((e) => e.kind === 'vp_gain'), 'Azul bot simulation records structured VP logs');
+    assert(g.standings[0].score >= 5);
+  }
+}
+
+async function testMultiGameServerApiAndSaves() {
+  const server = createAppServer({
+    botDelayMs: 10,
+    serverless: true,
+    googleClientId: 'mock-gid',
+    authSecret: 'multi-game-secret',
+    verifyGoogleToken: async (cred) => {
+      assert.equal(cred, 'valid-jwt');
+      return { sub: 'multi_u1', email: 'player@example.com', name: 'MultiPlayer', picture: '' };
+    },
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    // 1. Static asset & config checks
+    const cfg = await reqJson(baseUrl, 'GET', '/api/config');
+    assert(cfg.AZUL?.BOARD_LAYOUT?.features?.length === 18);
+    assert.equal(cfg.AZUL.COLORS.length, 6);
+    for (const asset of [
+      '/assets/azul-banner.jpg',
+      '/assets/azul-table-bg.jpg',
+      '/assets/azul-board-stone.jpg',
+      '/assets/azul-factory-disc.jpg',
+      '/assets/azul-supply-board.jpg',
+      '/azul.css',
+      '/azul-ui.js',
+    ]) {
+      const r = await fetch(`${baseUrl}${asset}`);
+      assert.equal(r.status, 200, `${asset} should serve 200`);
+    }
+
+    const auth = await reqJson(baseUrl, 'POST', '/api/auth/google', { credential: 'valid-jwt' });
+    const authHdr = { 'X-Auth-Token': auth.authToken };
+
+    // 2. Default gameType remains viticulture; explicit azul creates Azul room
+    const vRoom = await reqWithHeaders(baseUrl, 'POST', '/api/rooms', { name: 'VitiHost', color: 'red' }, authHdr);
+    assert.equal(vRoom.snapshot.gameType, 'viticulture');
+    assert.equal(vRoom.snapshot.maxPlayers, 6);
+
+    const aRoom = await reqWithHeaders(
+      baseUrl,
+      'POST',
+      '/api/rooms',
+      { name: 'AzulHost', color: 'blue', gameType: 'azul' },
+      authHdr
+    );
+    assert.equal(aRoom.snapshot.gameType, 'azul');
+    assert.equal(aRoom.snapshot.maxPlayers, 4);
+    assert.equal(aRoom.snapshot.minPlayers, 2);
+
+    const list = await reqJson(baseUrl, 'GET', '/api/rooms');
+    assert.equal(list.rooms.find((r) => r.code === vRoom.code)?.gameType, 'viticulture');
+    assert.equal(list.rooms.find((r) => r.code === aRoom.code)?.maxPlayers, 4);
+
+    // 3. Azul start requires >= 2 players, caps bots/players at 4
+    const startFail = await fetch(`${baseUrl}/api/rooms/${aRoom.code}/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${aRoom.token}` },
+      body: JSON.stringify({}),
+    });
+    assert.equal(startFail.status, 400);
+
+    await reqJson(baseUrl, 'POST', `/api/rooms/${aRoom.code}/bot`, {}, aRoom.token);
+    await reqJson(baseUrl, 'POST', `/api/rooms/${aRoom.code}/bot`, {}, aRoom.token);
+    await reqJson(baseUrl, 'POST', `/api/rooms/${aRoom.code}/bot`, {}, aRoom.token);
+    const bot5Fail = await fetch(`${baseUrl}/api/rooms/${aRoom.code}/bot`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${aRoom.token}` },
+      body: JSON.stringify({}),
+    });
+    assert.equal(bot5Fail.status, 400);
+
+    // 4. Spectator privacy & Azul start/draft/save/load preservation
+    const spec = await reqJson(baseUrl, 'POST', `/api/rooms/${aRoom.code}/spectate`, { name: 'AzulSpec' });
+    assert.equal(spec.viewerRole, 'spectator');
+
+    const started = await reqJson(baseUrl, 'POST', `/api/rooms/${aRoom.code}/start`, {}, aRoom.token);
+    assert.equal(started.snapshot.gameType, 'azul');
+    assert.equal(started.snapshot.game.bag, undefined);
+    assert.equal(started.snapshot.game.factories.length, 9);
+
+    // Save Azul game and reload it into a fresh room preserving gameType: 'azul'
+    const saveRes = await reqWithHeaders(
+      baseUrl,
+      'POST',
+      '/api/saves',
+      { roomCode: aRoom.code, token: aRoom.token },
+      authHdr
+    );
+    assert.equal(saveRes.save.gameType, 'azul');
+    assert(saveRes.save.title.includes('Azul'));
+
+    const loaded = await reqWithHeaders(
+      baseUrl,
+      'POST',
+      `/api/saves/${saveRes.save.id}/load`,
+      {},
+      authHdr
+    );
+    assert.equal(loaded.snapshot.gameType, 'azul');
+    assert.equal(loaded.snapshot.game.gameType, 'azul');
+    assert.equal(loaded.snapshot.game.factories.length, 9);
+  } finally {
+    await new Promise((r) => setTimeout(r, 20));
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
+}
+
 function testRandomInitialTurnOrder() {
   const lobby = makeLobby(4);
   const firstPlayers = new Set();
@@ -2321,7 +2713,15 @@ async function run() {
   console.log('✓ testConcurrencyCasAndVersionSync');
   await testAdminCloseIdleTimeoutAndHumanBotNames();
   console.log('✓ testAdminCloseIdleTimeoutAndHumanBotNames');
-  console.log('All Viticulture tests passed!');
+  testAzulEngineFullRules();
+  console.log('✓ testAzulEngineFullRules');
+  testAzulRandomFirstPlayerAndTurnOrder();
+  console.log('✓ testAzulRandomFirstPlayerAndTurnOrder');
+  testAzulFullFourBotSimulation();
+  console.log('✓ testAzulFullFourBotSimulation');
+  await testMultiGameServerApiAndSaves();
+  console.log('✓ testMultiGameServerApiAndSaves');
+  console.log('All Viticulture & Azul tests passed!');
 }
 
 run().catch((err) => {

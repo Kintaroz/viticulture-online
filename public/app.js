@@ -1,3 +1,5 @@
+import { renderAzulGame, resetAzulUiState, showAzulRulesModal } from './azul-ui.js';
+
 let CONFIG = null;
 let AUTH = loadAuth();
 let GUEST_ID = getOrCreateGuestId();
@@ -14,6 +16,9 @@ let ACTION_IN_FLIGHT = false;
 let SYNC_GENERATION = 0;
 let IS_UNLOADING = false;
 let GIS_INITIALIZED = false;
+let selectedGameType = localStorage.getItem('boardgame_selected_game') === 'azul' ? 'azul' : 'viticulture';
+let roomFilterGame = 'all';
+let openGameMenuFn = null;
 
 window.addEventListener('beforeunload', () => {
   IS_UNLOADING = true;
@@ -126,6 +131,59 @@ const SFX = {
     this.tone(349.23, 0.55, 'triangle', 0.06, 0.08);
     this.tone(440.0, 0.55, 'sine', 0.06, 0.12);
     this.tone(73.42, 0.45, 'sine', 0.09, 0);
+  },
+  // Authentic Bakelite / ceramic resin tile clack for Azul: Summer Pavilion
+  tileClack(pitchScale = 1, delay = 0) {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const t0 = ctx.currentTime + delay;
+    // Short high-Q porcelain click transient
+    const len = Math.floor(ctx.sampleRate * 0.018);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2400 * pitchScale, t0);
+    bp.Q.setValueAtTime(3.2, t0);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.16, t0);
+    ng.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.018);
+    noise.connect(bp).connect(ng).connect(ctx.destination);
+    noise.start(t0);
+
+    // Resonant Bakelite/resin overtone ring
+    this.tone(1740 * pitchScale, 0.055, 'triangle', 0.055, delay);
+    this.tone(3080 * pitchScale, 0.042, 'sine', 0.04, delay + 0.004);
+  },
+  tileSlide(count = 2) {
+    const n = Math.max(1, Math.min(4, Number(count) || 2));
+    for (let i = 0; i < n; i++) {
+      const pitch = 0.92 + i * 0.065 + (i % 2 === 0 ? 0.02 : -0.02);
+      this.tileClack(pitch, i * 0.048);
+    }
+  },
+  tilePlace() {
+    // Solid stone-board thock + glazed ceramic snap + warm crystal shimmer
+    this.tone(210, 0.09, 'sine', 0.1, 0);
+    this.tileClack(1.06, 0.008);
+    this.tone(880, 0.16, 'triangle', 0.045, 0.025);
+    this.tone(1318.5, 0.2, 'sine', 0.035, 0.055);
+  },
+  bonusChime(tier = 1) {
+    const notes =
+      tier >= 3
+        ? [587.33, 739.99, 880, 1174.66, 1479.98]
+        : tier === 2
+          ? [523.25, 659.25, 783.99, 1046.5]
+          : [523.25, 659.25, 783.99];
+    notes.forEach((f, idx) => {
+      this.tone(f, 0.26 + idx * 0.04, idx === notes.length - 1 ? 'sine' : 'triangle', 0.075, idx * 0.065);
+    });
   },
 };
 
@@ -333,6 +391,8 @@ function phaseLabel(phase) {
       autumn: '🍂 ฤดูใบไม้ร่วง',
       winter: '❄️ ฤดูหนาว',
       discard: '🃏 ทิ้งการ์ดสิ้นปี',
+      draft: '💠 หยิบกระเบื้อง',
+      place: '💠 วางกระเบื้อง',
       gameover: '🏆 จบเกม',
     }[phase] || phase
   );
@@ -505,6 +565,7 @@ function handleKickedFromRoom(msg = 'คุณถูกหัวหน้าห�
   dismissedGameOverKey = null;
   wasMyTurn = false;
   resetHandTracker();
+  resetAzulUiState();
   closeModal();
   closeIntroOverlay(false);
   showToast(msg, isError);
@@ -972,15 +1033,110 @@ function formatIdleHint(lastActivityAt, idleTimeoutMs = 600000) {
   return `นิ่ง ${idleMin} นาที (ปิดอัตโนมัติใน ${remainMin} นาที)`;
 }
 
+function gameTypeBadgeHtml(gameType) {
+  return gameType === 'azul'
+    ? '<span class="game-type-badge azul">💠 Azul</span>'
+    : '<span class="game-type-badge">🍷 วิถีแห่งไวน์</span>';
+}
+
+function getGameDisplayName(gameType) {
+  return gameType === 'azul' ? 'Azul: ศาลาฤดูร้อน' : 'วิถีแห่งไวน์';
+}
+
+function selectLobbyGame(gameType) {
+  selectedGameType = gameType === 'azul' ? 'azul' : 'viticulture';
+  try {
+    localStorage.setItem('boardgame_selected_game', selectedGameType);
+  } catch {
+    // Ignore storage errors
+  }
+
+  document.querySelectorAll('.game-hub-card').forEach((card) => {
+    card.classList.toggle('selected', card.getAttribute('data-game') === selectedGameType);
+  });
+
+  const isAzul = selectedGameType === 'azul';
+  const hero = $('hero-banner');
+  if (hero) hero.classList.toggle('azul-theme', isAzul);
+
+  if ($('hero-badge')) {
+    $('hero-badge').textContent = isAzul
+      ? 'Azul: Summer Pavilion • 132 กระเบื้องสี • 2–4 ผู้เล่น'
+      : 'Viticulture Essential Edition • 232 การ์ดมาตรฐาน • 1–6 ผู้เล่น';
+  }
+  if ($('hero-title')) {
+    $('hero-title').textContent = isAzul ? '💠 Azul: ศาลาฤดูร้อน' : '🍷 วิถีแห่งไวน์';
+  }
+  if ($('hero-desc')) {
+    $('hero-desc').textContent = isAzul
+      ? 'เลือกหยิบกระเบื้องสีจากจานหยิบกระเบื้อง ต่อเติมดาว 7 ดวงในศาลาฤดูร้อน 6 รอบ ชิงโบนัสเสา รูปปั้น และหน้าต่าง!'
+      : 'สืบทอดไร่องุ่นในแคว้นทัสคานี ปลูกองุ่น บ่มไวน์ ส่งออเดอร์ และพิชิต 20 คะแนนไปกับเพื่อน';
+  }
+  if ($('lobby-color-label')) {
+    $('lobby-color-label').textContent = isAzul ? 'เลือกสีประจำตัวผู้เล่น' : 'เลือกสีประจำไร่องุ่น';
+  }
+  if ($('btn-create-room')) {
+    $('btn-create-room').textContent = isAzul ? 'สร้างห้อง Azul: ศาลาฤดูร้อน' : 'สร้างห้อง วิถีแห่งไวน์';
+  }
+  if ($('guide-rules-title')) {
+    $('guide-rules-title').textContent = isAzul ? 'วิธีเล่น Azul ฉบับย่อ' : 'วิธีเล่นฉบับย่อ';
+  }
+  if ($('guide-rules-list')) {
+    $('guide-rules-list').innerHTML = isAzul
+      ? `
+        <li><strong>เล่น 6 รอบ:</strong> แต่ละรอบจะมี <strong>สีตัวแทน (Wild)</strong> ประจำรอบ (ม่วง → เขียว → ส้ม → เหลือง → น้ำเงิน → แดง)</li>
+        <li><strong>ช่วงที่ 1 หยิบกระเบื้อง:</strong> เลือกสีจากจานหยิบกระเบื้อง (2 คน=5 จาน, 3 คน=7 จาน, 4 คน=9 จาน) + รับสีตัวแทนพ่วง 1 ชิ้นหากมีอยู่ในจานนั้น หรือหยิบจากลานกลาง</li>
+        <li><strong>ช่วงที่ 2 วางกระเบื้องลงดาว:</strong> จ่ายกระเบื้องครบตามเลขช่อง 1–6 (ต้องมีสีจริงอย่างน้อย 1 ชิ้น) รับคะแนนเชื่อมติดกัน</li>
+        <li><strong>โบนัสพิเศษ:</strong> ล้อมรอบ <strong>เสา (+1), รูปปั้น (+2), หน้าต่าง (+3 ครบทั้ง 6 สี)</strong> เพื่อหยิบกระเบื้องฟรีจากอุปทานกลาง!</li>
+      `
+      : `
+        <li><strong>1 ปี มี 4 ฤดู:</strong> ใบไม้ผลิ (ตารางตื่นนอน) → ฤดูร้อน (ช่องวงรีเหลือง) → ใบไม้ร่วง (รับผู้มาเยือน) → ฤดูหนาว (ช่องวงรีน้ำเงิน)</li>
+        <li><strong>การวางคนงานจริง:</strong> ลากตัวคนงานจากแถบกลางมือไพ่ขึ้นไปวางบนช่องวงรีที่ส่องแสง หรือคลิกหยิบแล้วคลิกช่องได้เลย</li>
+        <li><strong>Grande Worker:</strong> คนงานตัวใหญ่สามารถลงทับช่องแอ็กชันที่เต็มแล้วได้</li>
+        <li><strong>เงื่อนไขชนะ:</strong> เมื่อมีผู้เล่นทำถึง <strong>20 คะแนน</strong> ให้เล่นจนจบปีนั้น ผู้มีคะแนนสูงสุดเป็นฝ่ายชนะ!</li>
+      `;
+  }
+}
+
+function getAzulCtx() {
+  return {
+    CONFIG,
+    api,
+    sendAction,
+    openModal,
+    closeModal,
+    isModalOpen: () => modalOpen,
+    showToast,
+    escapeHtml,
+    formatChatMessagesHtml,
+    colorInfo,
+    SFX,
+    get soundEnabled() {
+      return soundEnabled;
+    },
+    applyApiSnapshot,
+    openGameMenuModal: () => openGameMenuFn?.(),
+    openSpectatorRosterModal,
+    onToggleSound: () => {
+      soundEnabled = !soundEnabled;
+      const vBtn = $('btn-hud-sound');
+      if (vBtn) vBtn.textContent = soundEnabled ? '🔊 เสียง' : '🔇 ปิดเสียง';
+      if (soundEnabled) SFX.click();
+    },
+  };
+}
+
 function updatePageTitle(game, isMyAction) {
   if (!SNAPSHOT) {
-    document.title = 'วิถีแห่งไวน์ — Viticulture Online';
+    document.title = 'Board Game Lounge — วิถีแห่งไวน์ & Azul: Summer Pavilion';
     return;
   }
+  const gameTitle = getGameDisplayName(SNAPSHOT.gameType);
   if (!game) {
-    document.title = `ห้องรอ ${SNAPSHOT.code} — วิถีแห่งไวน์`;
+    document.title = `ห้องรอ ${SNAPSHOT.code} — ${gameTitle}`;
     return;
   }
+  if (SNAPSHOT.gameType === 'azul') return;
   if (isMyAction) {
     document.title = '🔔 ตาคุณแล้ว! — วิถีแห่งไวน์';
     return;
@@ -1035,8 +1191,9 @@ function renderAccountUi() {
         row.className = 'resume-row';
         row.innerHTML = `
           <div>
+            ${gameTypeBadgeHtml(r.gameType)}
             <strong>ห้อง ${escapeHtml(r.code)}</strong> (หัวหน้าห้อง: ${escapeHtml(r.hostName)})
-            <span class="muted-label">• ${r.started ? `${phaseLabel(r.phase)} ปี ${r.year}` : `รอเริ่มเกม (${r.playerCount}/6 คน)`}</span>
+            <span class="muted-label">• ${r.started ? `${phaseLabel(r.phase)} ${r.gameType === 'azul' ? `รอบ ${r.year}` : `ปี ${r.year}`}` : `รอเริ่มเกม (${r.playerCount} คน)`}</span>
           </div>
         `;
         const btn = document.createElement('button');
@@ -1071,8 +1228,8 @@ function renderAccountUi() {
           .join(' ');
         card.innerHTML = `
           <div>
-            <div style="font-weight:700">${escapeHtml(s.title)}</div>
-            <div class="muted-label">บันทึกเมื่อ ${escapeHtml(dt)} • ปีที่ ${s.year} (${phaseLabel(s.phase)})</div>
+            <div style="font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap">${gameTypeBadgeHtml(s.gameType)} <span>${escapeHtml(s.title)}</span></div>
+            <div class="muted-label">บันทึกเมื่อ ${escapeHtml(dt)} • ${s.gameType === 'azul' ? `รอบที่ ${s.year}` : `ปีที่ ${s.year}`} (${phaseLabel(s.phase)})</div>
             <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px">${playerBadges}</div>
           </div>
         `;
@@ -1137,7 +1294,8 @@ async function refreshPublicRooms() {
   if (!list) return;
   try {
     const data = await api('/api/rooms');
-    const rooms = data.rooms || [];
+    const allRooms = data.rooms || [];
+    const rooms = roomFilterGame === 'all' ? allRooms : allRooms.filter((r) => (r.gameType || 'viticulture') === roomFilterGame);
     if (rooms.length === 0) {
       list.innerHTML = '<div class="muted-label">ยังไม่มีห้องที่เปิดอยู่ กด "สร้างห้องใหม่" ด้านบนได้เลย</div>';
       return;
@@ -1154,6 +1312,7 @@ async function refreshPublicRooms() {
       card.innerHTML = `
         <div class="public-room-meta">
           <div class="public-room-title">
+            ${gameTypeBadgeHtml(r.gameType)}
             <span class="color-dot" style="background:${c.hex}"></span>
             <span>ห้องของ ${escapeHtml(r.hostName)}</span>
             <span class="badge-passed">${escapeHtml(r.code)}</span>
@@ -1235,6 +1394,23 @@ function renderColorPicker() {
       SFX.click();
       selectedColor = c.id;
       renderColorPicker();
+  selectLobbyGame(selectedGameType);
+
+  document.querySelectorAll('.game-hub-card').forEach((card) => {
+    card.onclick = () => {
+      SFX.click();
+      selectLobbyGame(card.getAttribute('data-game'));
+    };
+  });
+
+  document.querySelectorAll('.room-filter-btn').forEach((btn) => {
+    btn.onclick = () => {
+      SFX.click();
+      roomFilterGame = btn.getAttribute('data-filter') || 'all';
+      document.querySelectorAll('.room-filter-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      refreshPublicRooms();
+    };
+  });
     };
     wrap.appendChild(btn);
   }
@@ -1243,12 +1419,17 @@ function renderColorPicker() {
 function renderLobby() {
   $('lobby-view').classList.remove('hidden');
   $('game-view').classList.add('hidden');
+  $('azul-game-view').classList.add('hidden');
   lastPhaseKey = null;
   wasMyTurn = false;
   resetHandTracker();
+  resetAzulUiState();
   updatePageTitle(null, false);
 
   if (!SNAPSHOT) {
+    $('game-selector-hub')?.classList.remove('hidden');
+    $('hero-banner')?.classList.remove('hidden');
+    selectLobbyGame(selectedGameType);
     $('account-bar').classList.remove('hidden');
     $('entry-card').classList.remove('hidden');
     $('public-rooms-panel').classList.remove('hidden');
@@ -1264,12 +1445,21 @@ function renderLobby() {
   }
 
   stopPublicRoomsPoll();
+  $('game-selector-hub')?.classList.add('hidden');
+  $('hero-banner')?.classList.add('hidden');
   $('account-bar').classList.add('hidden');
   $('resume-banner').classList.add('hidden');
   $('saved-games-panel').classList.add('hidden');
   $('entry-card').classList.add('hidden');
   $('public-rooms-panel').classList.add('hidden');
   $('waiting-card').classList.remove('hidden');
+  const maxPlayers = SNAPSHOT.maxPlayers || (SNAPSHOT.gameType === 'azul' ? 4 : 6);
+  const badgeEl = $('waiting-game-badge');
+  if (badgeEl) {
+    badgeEl.className = `game-type-badge ${SNAPSHOT.gameType === 'azul' ? 'azul' : ''}`;
+    badgeEl.textContent = SNAPSHOT.gameType === 'azul' ? '💠 Azul: ศาลาฤดูร้อน' : '🍷 วิถีแห่งไวน์';
+  }
+  if ($('waiting-max-players')) $('waiting-max-players').textContent = maxPlayers;
   $('waiting-room-code').textContent = SNAPSHOT.code;
   $('waiting-count').textContent = SNAPSHOT.lobby.length;
 
@@ -1336,7 +1526,16 @@ function renderLobby() {
   guestMsg.textContent = isSpec
     ? '👁️ คุณกำลังอยู่ในโหมดผู้เข้าชม — รอหัวหน้าห้องเริ่มเกม หรือพูดคุยในแชทด้านล่างได้เลย'
     : 'รอหัวหน้าห้องกดเริ่มเกม...';
-  $('btn-add-bot').disabled = SNAPSHOT.lobby.length >= 6;
+  $('btn-add-bot').disabled = SNAPSHOT.lobby.length >= maxPlayers;
+  const minPlayers = SNAPSHOT.minPlayers || (SNAPSHOT.gameType === 'azul' ? 2 : 1);
+  const startBtn = $('btn-start-game');
+  if (startBtn) {
+    startBtn.disabled = SNAPSHOT.lobby.length < minPlayers;
+    startBtn.textContent =
+      SNAPSHOT.lobby.length < minPlayers
+        ? `เริ่มเกม (ต้องมีอย่างน้อย ${minPlayers} คน — กด + เพิ่มบอทได้)`
+        : 'เริ่มเกมเลย!';
+  }
 
   const waitChat = $('waiting-chat-messages');
   if (waitChat) {
@@ -1863,6 +2062,17 @@ function render() {
 
   stopPublicRoomsPoll();
   $('lobby-view').classList.add('hidden');
+
+  if (SNAPSHOT.gameType === 'azul' || SNAPSHOT.game.gameType === 'azul') {
+    $('game-view').classList.add('hidden');
+    closeIntroOverlay(false);
+    const azulRoot = $('azul-game-view');
+    azulRoot.classList.remove('hidden');
+    renderAzulGame(azulRoot, SNAPSHOT, getAzulCtx());
+    return;
+  }
+
+  $('azul-game-view').classList.add('hidden');
   $('game-view').classList.remove('hidden');
 
   const game = SNAPSHOT.game;
@@ -4911,6 +5121,23 @@ function openConfirmModal(title, message, confirmLabel, onConfirm, isDanger = tr
 async function init() {
   CONFIG = await api('/api/config');
   renderColorPicker();
+  selectLobbyGame(selectedGameType);
+
+  document.querySelectorAll('.game-hub-card').forEach((card) => {
+    card.onclick = () => {
+      SFX.click();
+      selectLobbyGame(card.getAttribute('data-game'));
+    };
+  });
+
+  document.querySelectorAll('.room-filter-btn').forEach((btn) => {
+    btn.onclick = () => {
+      SFX.click();
+      roomFilterGame = btn.getAttribute('data-filter') || 'all';
+      document.querySelectorAll('.room-filter-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      refreshPublicRooms();
+    };
+  });
 
   const params = new URLSearchParams(location.search);
   const urlRoom = params.get('room');
@@ -5023,7 +5250,7 @@ async function init() {
     try {
       SFX.click();
       const name = $('player-name').value.trim();
-      const res = await api('/api/rooms', { name, color: selectedColor });
+      const res = await api('/api/rooms', { name, color: selectedColor, gameType: selectedGameType });
       saveSession({ code: res.code, playerId: res.playerId, token: res.token, role: 'player' });
       applyRoomSnapshot(res.snapshot, res.version, { force: true });
       connectSSE();
@@ -5092,6 +5319,7 @@ async function init() {
     dismissedGameOverKey = null;
     wasMyTurn = false;
     resetHandTracker();
+    resetAzulUiState();
     closeModal();
     closeIntroOverlay(false);
     render();
@@ -5128,6 +5356,7 @@ async function init() {
   const openGameMenuModal = () => {
     const isSpec = isSpectatorViewer();
     const isHost = !isSpec && SNAPSHOT?.hostId === SNAPSHOT?.viewerId;
+    const isAzul = SNAPSHOT?.gameType === 'azul';
     openModal(`☰ เมนูเกม (ห้อง ${SNAPSHOT?.code || ''})${isSpec ? ' • ผู้เข้าชม' : ''}`, (body, footer) => {
       const sec = document.createElement('div');
       sec.className = 'menu-section';
@@ -5135,11 +5364,13 @@ async function init() {
       if (!isSpec) {
         const saveBtn = document.createElement('button');
         saveBtn.className = 'choice-card';
-        saveBtn.innerHTML = '<strong>💾 เซฟเกมนี้เก็บไว้</strong><div class="muted-label">บันทึกกระดานและไพ่มือทั้งหมดเพื่อกลับมาเล่นต่อภายหลัง</div>';
+        saveBtn.innerHTML = '<strong>💾 เซฟเกมนี้เก็บไว้</strong><div class="muted-label">บันทึกกระดานและข้อมูลทั้งหมดเพื่อกลับมาเล่นต่อภายหลัง</div>';
         saveBtn.onclick = async () => {
           saveBtn.disabled = true;
           try {
-            const title = `ปีที่ ${SNAPSHOT.game.year} — ${phaseLabel(SNAPSHOT.game.phase)} (${SNAPSHOT.code})`;
+            const title = isAzul
+              ? `Azul รอบที่ ${SNAPSHOT.game.round} — ห้อง ${SNAPSHOT.code}`
+              : `ปีที่ ${SNAPSHOT.game.year} — ${phaseLabel(SNAPSHOT.game.phase)} (${SNAPSHOT.code})`;
             await api('/api/saves', { roomCode: SNAPSHOT.code, title });
             closeModal();
             showToast('💾 เซฟเกมเก็บไว้เรียบร้อยแล้ว!');
@@ -5176,13 +5407,18 @@ async function init() {
         closeModal();
       };
 
-      const treeBtn = document.createElement('button');
-      treeBtn.className = 'choice-card';
-      treeBtn.innerHTML = '<strong>🌳 ผังตระกูล &amp; ปมขัดแย้ง</strong><div class="muted-label">ดูลำดับสายเลือด พ่อแม่ของแต่ละคน และเรื่องราวความขัดแย้งประจำเกม</div>';
-      treeBtn.onclick = () => {
-        closeModal();
-        if (SNAPSHOT?.game) startGameIntro(SNAPSHOT.game, { startAtTree: true });
-      };
+      sec.append(rosterBtn, copyBtn);
+
+      if (!isAzul && SNAPSHOT?.game?.familyChronicle) {
+        const treeBtn = document.createElement('button');
+        treeBtn.className = 'choice-card';
+        treeBtn.innerHTML = '<strong>🌳 ผังตระกูล &amp; ปมขัดแย้ง</strong><div class="muted-label">ดูลำดับสายเลือด พ่อแม่ของแต่ละคน และเรื่องราวความขัดแย้งประจำเกม</div>';
+        treeBtn.onclick = () => {
+          closeModal();
+          if (SNAPSHOT?.game) startGameIntro(SNAPSHOT.game, { startAtTree: true });
+        };
+        sec.appendChild(treeBtn);
+      }
 
       const soundBtn = document.createElement('button');
       soundBtn.className = 'choice-card';
@@ -5197,10 +5433,11 @@ async function init() {
       rulesBtn.innerHTML = '<strong>📖 เปิดคู่มือและกติกาการเล่น</strong>';
       rulesBtn.onclick = () => {
         closeModal();
-        $('rules-backdrop').classList.remove('hidden');
+        if (isAzul) showAzulRulesModal(getAzulCtx());
+        else $('rules-backdrop').classList.remove('hidden');
       };
 
-      sec.append(rosterBtn, copyBtn, treeBtn, soundBtn, rulesBtn);
+      sec.append(soundBtn, rulesBtn);
 
       const dangerZone = document.createElement('div');
       dangerZone.className = 'menu-danger-zone';
@@ -5285,6 +5522,7 @@ async function init() {
     });
   };
 
+  openGameMenuFn = openGameMenuModal;
   $('btn-hud-menu').onclick = () => {
     SFX.click();
     openGameMenuModal();

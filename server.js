@@ -17,6 +17,20 @@ import {
   createGame,
   sanitizeStateForPlayer,
 } from './game.js';
+import {
+  AZUL_BOARD_LAYOUT,
+  AZUL_COLORS,
+  AZUL_COLOR_META,
+  AZUL_NUMBER_BONUSES,
+  AZUL_STAR_BONUSES,
+  AZUL_STAR_NAMES,
+  AZUL_STAR_ORDER,
+  AZUL_WILD_ORDER,
+  applyAzulAction,
+  computeAzulBotAction,
+  createAzulGame,
+  sanitizeAzulStateForPlayer,
+} from './azul.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, 'public');
@@ -393,11 +407,43 @@ function makeToken() {
 
 const MAX_SPECTATORS = 20;
 
+function normalizeGameType(raw) {
+  return raw === 'azul' ? 'azul' : 'viticulture';
+}
+
+function getGameEngine(gameType) {
+  if (normalizeGameType(gameType) === 'azul') {
+    return {
+      gameType: 'azul',
+      minPlayers: 2,
+      maxPlayers: 4,
+      createGame: createAzulGame,
+      applyAction: applyAzulAction,
+      sanitizeState: sanitizeAzulStateForPlayer,
+      computeBotAction: computeAzulBotAction,
+    };
+  }
+  return {
+    gameType: 'viticulture',
+    minPlayers: 1,
+    maxPlayers: 6,
+    createGame,
+    applyAction,
+    sanitizeState: sanitizeStateForPlayer,
+    computeBotAction,
+  };
+}
+
 function buildSnapshot(room, viewerId) {
   const spectators = Array.isArray(room.spectators) ? room.spectators : [];
   const viewerRole = spectators.some((s) => s.id === viewerId) ? 'spectator' : 'player';
+  const gameType = normalizeGameType(room.gameType || room.game?.gameType);
+  const engine = getGameEngine(gameType);
   return {
     code: room.code,
+    gameType,
+    minPlayers: engine.minPlayers,
+    maxPlayers: engine.maxPlayers,
     version: room.version || 0,
     hostId: room.hostId,
     viewerId,
@@ -405,26 +451,28 @@ function buildSnapshot(room, viewerId) {
     lobby: room.lobby.map(({ id, name, color, isBot }) => ({ id, name, color, isBot })),
     spectators: spectators.map(({ id, name }) => ({ id, name })),
     started: Boolean(room.game),
-    game: room.game ? sanitizeStateForPlayer(room.game, viewerId) : null,
+    game: room.game ? engine.sanitizeState(room.game, viewerId) : null,
     chat: room.chat,
   };
 }
 
-function findPendingBotAction(game) {
+function findPendingBotAction(game, gameType = null) {
   if (!game || game.phase === 'gameover') return null;
+  const engine = getGameEngine(gameType || game.gameType);
   for (const p of game.players) {
     if (!p.isBot) continue;
-    const action = computeBotAction(game, p.id);
+    const action = engine.computeBotAction(game, p.id);
     if (action) return { playerId: p.id, action };
   }
   return null;
 }
 
 function runBotsSync(room, maxSteps = 60) {
+  const engine = getGameEngine(room.gameType || room.game?.gameType);
   for (let i = 0; i < maxSteps && room.game; i++) {
-    const pending = findPendingBotAction(room.game);
+    const pending = findPendingBotAction(room.game, engine.gameType);
     if (!pending) break;
-    applyAction(room.game, pending.playerId, pending.action);
+    engine.applyAction(room.game, pending.playerId, pending.action);
     room.version = (room.version || 0) + 1;
   }
 }
@@ -606,7 +654,8 @@ export function createApiHandler({
   function scheduleBots(room) {
     if (serverless || closed) return;
     clearBotTimer(room.code);
-    const next = findPendingBotAction(room.game);
+    const gameType = normalizeGameType(room.gameType || room.game?.gameType);
+    const next = findPendingBotAction(room.game, gameType);
     if (!next) return;
 
     const timer = setTimeout(async () => {
@@ -615,9 +664,10 @@ export function createApiHandler({
       try {
         const { room: latest, saved } = await mutateRoom(room.code, (r) => {
           if (!r.game) return { skipSave: true };
-          const pending = findPendingBotAction(r.game);
+          const engine = getGameEngine(r.gameType || r.game?.gameType);
+          const pending = findPendingBotAction(r.game, engine.gameType);
           if (!pending) return { skipSave: true };
-          applyAction(r.game, pending.playerId, pending.action);
+          engine.applyAction(r.game, pending.playerId, pending.action);
         });
         if (!saved) return;
         broadcastRoom(latest);
@@ -694,6 +744,16 @@ export function createApiHandler({
           STRUCTURES,
           STRUCTURE_ORDER,
           BOARD_ACTIONS,
+          AZUL: {
+            COLORS: AZUL_COLORS,
+            COLOR_META: AZUL_COLOR_META,
+            WILD_ORDER: AZUL_WILD_ORDER,
+            STAR_ORDER: AZUL_STAR_ORDER,
+            STAR_NAMES: AZUL_STAR_NAMES,
+            STAR_BONUSES: AZUL_STAR_BONUSES,
+            NUMBER_BONUSES: AZUL_NUMBER_BONUSES,
+            BOARD_LAYOUT: AZUL_BOARD_LAYOUT,
+          },
           realtime: serverless ? 'poll' : 'sse',
           storage: roomStore.type || 'memory',
           googleClientId: String(googleClientId || ''),
@@ -735,10 +795,11 @@ export function createApiHandler({
             const selfSeat = r.lobby.find((p) => !p.isBot && p.userId === identity.uid);
             return {
               code: r.code,
+              gameType: normalizeGameType(r.gameType || r.game?.gameType),
               hostName: host?.name || 'Host',
               started: Boolean(r.game),
               phase: r.game?.phase || 'lobby',
-              year: r.game?.year || 0,
+              year: r.game?.year || r.game?.round || 0,
               playerName: selfSeat?.name || '',
               playerCount: r.lobby?.length || 0,
             };
@@ -764,13 +825,20 @@ export function createApiHandler({
 
         const saveId = makeToken().slice(0, 12);
         const savedAt = Date.now();
-        const title = String(body.title || `ปีที่ ${room.game.year} — ห้อง ${room.code}`).trim().slice(0, 60);
+        const gameType = normalizeGameType(room.gameType || room.game?.gameType);
+        const roundOrYear = room.game.year || room.game.round || 1;
+        const defaultTitle =
+          gameType === 'azul'
+            ? `Azul รอบที่ ${roundOrYear} — ห้อง ${room.code}`
+            : `ปีที่ ${roundOrYear} — ห้อง ${room.code}`;
+        const title = String(body.title || defaultTitle).trim().slice(0, 60);
         const saveData = {
           id: saveId,
+          gameType,
           ownerUid: identity.uid,
           title,
           savedAt,
-          year: room.game.year,
+          year: roundOrYear,
           phase: room.game.phase,
           lobby: room.lobby.map(({ id, name, color, isBot, userId }) => ({
             id,
@@ -784,9 +852,10 @@ export function createApiHandler({
         };
         const meta = {
           id: saveId,
+          gameType,
           title,
           savedAt,
-          year: room.game.year,
+          year: roundOrYear,
           phase: room.game.phase,
           players: room.lobby.map((p) => ({ name: p.name, color: p.color, isBot: Boolean(p.isBot) })),
         };
@@ -833,6 +902,7 @@ export function createApiHandler({
         const now = Date.now();
         const room = {
           code,
+          gameType: normalizeGameType(save.gameType || save.game?.gameType),
           hostId: loaderSeat.id,
           lobby: rebuiltLobby,
           spectators: [],
@@ -885,12 +955,15 @@ export function createApiHandler({
                   .map((p) => ({ id: p.id, name: p.name, color: p.color }))
               : [];
             const lastActivityAt = getRoomLastActivity(r);
+            const gameType = normalizeGameType(r.gameType || r.game?.gameType);
+            const engine = getGameEngine(gameType);
             return {
               code: r.code,
+              gameType,
               hostName: host?.name || 'Host',
               hostColor: host?.color || 'red',
               playerCount: r.lobby?.length || 0,
-              maxPlayers: 6,
+              maxPlayers: engine.maxPlayers,
               spectatorCount: (r.spectators || []).length,
               maxSpectators: MAX_SPECTATORS,
               allowSpectate: true,
@@ -903,8 +976,8 @@ export function createApiHandler({
             };
           })
           .sort((a, b) => {
-            const joinableA = (!a.started && a.playerCount < 6) || a.openSeats.length > 0 ? 0 : 1;
-            const joinableB = (!b.started && b.playerCount < 6) || b.openSeats.length > 0 ? 0 : 1;
+            const joinableA = (!a.started && a.playerCount < a.maxPlayers) || a.openSeats.length > 0 ? 0 : 1;
+            const joinableB = (!b.started && b.playerCount < b.maxPlayers) || b.openSeats.length > 0 ? 0 : 1;
             if (joinableA !== joinableB) return joinableA - joinableB;
             return b.createdAt - a.createdAt;
           });
@@ -915,6 +988,7 @@ export function createApiHandler({
       if (req.method === 'POST' && pathname === '/api/rooms') {
         const body = await readJsonBody(req);
         const identity = resolveRequestIdentity(req);
+        const gameType = normalizeGameType(body.gameType);
         const { cleanName, color } = validatePlayerDetails(body.name, body.color, []);
         const code = await generateRoomCode(roomStore);
         const playerId = `p_${makeToken().slice(0, 8)}`;
@@ -922,6 +996,7 @@ export function createApiHandler({
         const now = Date.now();
         const room = {
           code,
+          gameType,
           hostId: playerId,
           lobby: [{ id: playerId, name: cleanName, color, isBot: false, token, userId: identity?.uid || null, claimed: true }],
           spectators: [],
@@ -1027,8 +1102,9 @@ export function createApiHandler({
               return { result: { playerId: seat.id, token } };
             }
 
-            if (r.lobby.length >= 6) {
-              throw Object.assign(new Error('ห้องเต็มแล้ว (สูงสุด 6 คน)'), { status: 400 });
+            const engine = getGameEngine(r.gameType || r.game?.gameType);
+            if (r.lobby.length >= engine.maxPlayers) {
+              throw Object.assign(new Error(`ห้องเต็มแล้ว (สูงสุด ${engine.maxPlayers} คน)`), { status: 400 });
             }
 
             const { cleanName, color } = validatePlayerDetails(body.name, body.color, r.lobby);
@@ -1141,12 +1217,15 @@ export function createApiHandler({
           if (endpoint === 'bot') {
             const { room, result: memberId } = await mutateRoom(code, (r) => {
               const member = authenticateMember(r, req, body.token);
+              const engine = getGameEngine(r.gameType || r.game?.gameType);
               if (r.hostId !== member.id) throw Object.assign(new Error('เฉพาะหัวหน้าห้องเท่านั้น'), { status: 403 });
               if (r.game) throw Object.assign(new Error('เกมเริ่มไปแล้ว'), { status: 400 });
               if (body.removeId) {
                 r.lobby = r.lobby.filter((p) => !(p.isBot && p.id === body.removeId));
               } else {
-                if (r.lobby.length >= 6) throw Object.assign(new Error('ห้องเต็มแล้ว (สูงสุด 6 คน)'), { status: 400 });
+                if (r.lobby.length >= engine.maxPlayers) {
+                  throw Object.assign(new Error(`ห้องเต็มแล้ว (สูงสุด ${engine.maxPlayers} คน)`), { status: 400 });
+                }
                 const freeColor = PLAYER_COLORS.find((c) => !r.lobby.some((p) => p.color === c.id))?.id;
                 r.lobby.push({
                   id: `bot_${makeToken().slice(0, 6)}`,
@@ -1165,9 +1244,10 @@ export function createApiHandler({
           if (endpoint === 'start') {
             const { room, result: memberId } = await mutateRoom(code, (r) => {
               const member = authenticateMember(r, req, body.token);
+              const engine = getGameEngine(r.gameType || r.game?.gameType);
               if (r.hostId !== member.id) throw Object.assign(new Error('เฉพาะหัวหน้าห้องเท่านั้นที่เริ่มเกมได้'), { status: 403 });
               if (r.game) throw Object.assign(new Error('เกมเริ่มไปแล้ว'), { status: 400 });
-              r.game = createGame(r.lobby);
+              r.game = engine.createGame(r.lobby);
               if (serverless) runBotsSync(r);
               return { result: member.id };
             });
@@ -1180,8 +1260,9 @@ export function createApiHandler({
           if (endpoint === 'action') {
             const { room, result: memberId } = await mutateRoom(code, (r) => {
               const member = authenticateMember(r, req, body.token);
+              const engine = getGameEngine(r.gameType || r.game?.gameType);
               if (!r.game) throw Object.assign(new Error('เกมยังไม่เริ่ม'), { status: 400 });
-              applyAction(r.game, member.id, body.action || {});
+              engine.applyAction(r.game, member.id, body.action || {});
               if (serverless) runBotsSync(r);
               return { result: member.id };
             });
@@ -1287,8 +1368,9 @@ export function createApiHandler({
             clearBotTimer(code);
             const { room, result: memberId } = await mutateRoom(code, (r) => {
               const member = authenticateMember(r, req, body.token);
+              const engine = getGameEngine(r.gameType || r.game?.gameType);
               if (r.hostId !== member.id) throw Object.assign(new Error('เฉพาะหัวหน้าห้องเท่านั้น'), { status: 403 });
-              r.game = body.mode === 'rematch' ? createGame(r.lobby) : null;
+              r.game = body.mode === 'rematch' ? engine.createGame(r.lobby) : null;
               if (serverless && r.game) runBotsSync(r);
               return { result: member.id };
             });

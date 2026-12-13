@@ -235,6 +235,137 @@ button, input { font-family: inherit; }
 .btn-ghost { background: transparent; color: var(--ink-muted); }
 .btn-pass { background: #4a372d; color: #fff; font-weight: 600; }
 
+/* Game Selector Hub on Lobby */
+.game-selector-hub {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.game-hub-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2.5px solid var(--border);
+  background: var(--bg-card);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-soft), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.game-hub-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(42, 24, 16, 0.16);
+}
+
+.game-hub-card.selected[data-game="viticulture"] {
+  border-color: var(--chianti);
+  box-shadow: 0 0 0 3px rgba(201, 151, 44, 0.4), 0 12px 26px rgba(124, 29, 38, 0.2);
+}
+
+.game-hub-card.selected[data-game="azul"] {
+  border-color: #194284;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.35), 0 12px 26px rgba(16, 42, 86, 0.22);
+}
+
+.game-hub-thumb {
+  height: 112px;
+  background-size: cover;
+  background-position: center;
+  border-bottom: 1.5px solid rgba(0, 0, 0, 0.12);
+}
+
+.game-hub-body {
+  padding: 10px 14px 12px;
+}
+
+.game-hub-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.game-hub-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.game-hub-players {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f2e4c9;
+  color: #5b1820;
+  border: 1px solid #d4b47c;
+  white-space: nowrap;
+}
+
+.game-hub-card[data-game="azul"] .game-hub-players {
+  background: #dbeafe;
+  color: #102a56;
+  border-color: #93c5fd;
+}
+
+.game-hub-sub {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.hero-banner.azul-theme {
+  border-color: #60a5fa;
+  background:
+    linear-gradient(180deg, rgba(16, 42, 86, 0.56) 0%, rgba(15, 35, 68, 0.78) 100%),
+    url('/assets/azul-banner.jpg') center/cover no-repeat;
+}
+
+.hero-banner.azul-theme .hero-badge {
+  color: #102a56;
+  border-color: #60a5fa;
+}
+
+.game-type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: #f3e5d8;
+  color: #6e1a24;
+  border: 1px solid #cfa384;
+  white-space: nowrap;
+}
+
+.game-type-badge.azul {
+  background: #dbeafe;
+  color: #102a56;
+  border-color: #93c5fd;
+}
+
+.room-filter-tabs {
+  display: inline-flex;
+  gap: 4px;
+}
+
+@media (max-width: 640px) {
+  .game-selector-hub {
+    grid-template-columns: 1fr;
+  }
+  .game-hub-thumb {
+    height: 88px;
+  }
+}
+
 /* Lobby */
 @keyframes heroFadeIn {
   from { opacity: 0; transform: translateY(10px); }
@@ -307,6 +438,7 @@ input[type="text"] {
 .divider-or { text-align: center; font-size: 0.82rem; color: var(--ink-muted); }
 .join-row { display: flex; gap: 8px; }
 .join-row input { text-transform: uppercase; letter-spacing: 2px; font-weight: 600; }
+.join-row button { white-space: nowrap; flex-shrink: 0; }
 .rules-summary { padding-left: 18px; margin: 10px 0 0; color: var(--ink-muted); font-size: 0.88rem; line-height: 1.55; }
 .rules-summary li { margin-bottom: 8px; }
 .waiting-panel { max-width: 680px; margin: 0 auto; }
@@ -1772,6 +1904,8 @@ body.action-busy .choice-card {
   padding: 1px 7px;
   font-size: 0.72rem;
   font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .tree-node-house {
   font-size: 0.72rem;

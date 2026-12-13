@@ -4,11 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="referrer" content="no-referrer-when-downgrade" />
-  <title>วิถีแห่งไวน์ — Viticulture Essential Edition</title>
+  <title>Board Game Lounge — วิถีแห่งไวน์ &amp; Azul: Summer Pavilion</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/azul.css" />
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -29,10 +30,33 @@
 
   <!-- LOBBY VIEW -->
   <section id="lobby-view" class="lobby-shell">
-    <header class="hero-banner">
-      <div class="hero-badge">Viticulture Essential Edition • 232 การ์ดมาตรฐาน • 1–6 ผู้เล่น</div>
-      <h1>🍷 วิถีแห่งไวน์</h1>
-      <p>สืบทอดไร่องุ่นในแคว้นทัสคานี ปลูกองุ่น บ่มไวน์ ส่งออเดอร์ และพิชิต 20 คะแนนไปกับเพื่อน</p>
+    <section id="game-selector-hub" class="game-selector-hub" aria-label="เลือกเกมที่ต้องการเล่น">
+      <button type="button" class="game-hub-card selected" data-game="viticulture">
+        <div class="game-hub-thumb" style="background-image:url('/assets/board-bg.jpg')"></div>
+        <div class="game-hub-body">
+          <div class="game-hub-top">
+            <span class="game-hub-title">🍷 วิถีแห่งไวน์</span>
+            <span class="game-hub-players">1–6 คน</span>
+          </div>
+          <p class="game-hub-sub">Viticulture EE • วางคนงาน 4 ฤดู บ่มไวน์ ส่งออเดอร์</p>
+        </div>
+      </button>
+      <button type="button" class="game-hub-card" data-game="azul">
+        <div class="game-hub-thumb" style="background-image:url('/assets/azul-banner.jpg')"></div>
+        <div class="game-hub-body">
+          <div class="game-hub-top">
+            <span class="game-hub-title">💠 Azul: ศาลาฤดูร้อน</span>
+            <span class="game-hub-players">2–4 คน</span>
+          </div>
+          <p class="game-hub-sub">Azul: Summer Pavilion • หยิบกระเบื้องสี ต่อเติมดาว 6 รอบ</p>
+        </div>
+      </button>
+    </section>
+
+    <header id="hero-banner" class="hero-banner">
+      <div id="hero-badge" class="hero-badge">Viticulture Essential Edition • 232 การ์ดมาตรฐาน • 1–6 ผู้เล่น</div>
+      <h1 id="hero-title">🍷 วิถีแห่งไวน์</h1>
+      <p id="hero-desc">สืบทอดไร่องุ่นในแคว้นทัสคานี ปลูกองุ่น บ่มไวน์ ส่งออเดอร์ และพิชิต 20 คะแนนไปกับเพื่อน</p>
     </header>
 
     <section id="account-bar" class="card-panel account-bar">
@@ -55,12 +79,12 @@
           <input id="player-name" type="text" maxlength="20" placeholder="เช่น คุณก้อง, ซอมเมอลิเยร์..." />
         </div>
         <div class="form-group">
-          <label>เลือกสีประจำไร่องุ่น</label>
+          <label id="lobby-color-label">เลือกสีประจำไร่องุ่น</label>
           <div id="color-picker" class="color-picker"></div>
         </div>
 
         <div class="entry-actions">
-          <button id="btn-create-room" class="btn btn-primary btn-lg">สร้างห้องใหม่</button>
+          <button id="btn-create-room" class="btn btn-primary btn-lg">สร้างห้อง วิถีแห่งไวน์</button>
           <div class="divider-or">หรือ เข้าร่วมห้องเพื่อน</div>
           <div class="join-row">
             <input id="room-code-input" type="text" maxlength="6" placeholder="รหัสห้อง (4 ตัว)" />
@@ -71,8 +95,8 @@
       </div>
 
       <div class="card-panel guide-panel">
-        <h3>วิธีเล่นฉบับย่อ</h3>
-        <ul class="rules-summary">
+        <h3 id="guide-rules-title">วิธีเล่นฉบับย่อ</h3>
+        <ul id="guide-rules-list" class="rules-summary">
           <li><strong>1 ปี มี 4 ฤดู:</strong> ใบไม้ผลิ (ตารางตื่นนอน) → ฤดูร้อน (ช่องวงรีเหลือง) → ใบไม้ร่วง (รับผู้มาเยือน) → ฤดูหนาว (ช่องวงรีน้ำเงิน)</li>
           <li><strong>การวางคนงานจริง:</strong> ลากตัวคนงานจากแถบกลางมือไพ่ขึ้นไปวางบนช่องวงรีที่ส่องแสง หรือคลิกหยิบแล้วคลิกช่องได้เลย</li>
           <li><strong>Grande Worker:</strong> คนงานตัวใหญ่สามารถลงทับช่องแอ็กชันที่เต็มแล้วได้</li>
@@ -84,7 +108,10 @@
     <main id="waiting-card" class="card-panel waiting-panel hidden">
       <div class="waiting-header">
         <div>
-          <div class="muted-label">รหัสห้อง</div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:2px">
+            <span class="muted-label">รหัสห้อง</span>
+            <span id="waiting-game-badge" class="game-type-badge">🍷 วิถีแห่งไวน์</span>
+          </div>
           <div class="room-code-display" id="waiting-room-code">----</div>
         </div>
         <div class="waiting-buttons">
@@ -94,7 +121,7 @@
       </div>
 
       <div class="waiting-players">
-        <h3>ผู้เล่นในห้อง (<span id="waiting-count">0</span>/6)</h3>
+        <h3>ผู้เล่นในห้อง (<span id="waiting-count">0</span>/<span id="waiting-max-players">6</span>)</h3>
         <div id="waiting-player-list" class="player-list"></div>
       </div>
 
@@ -125,7 +152,14 @@
           <h3>🏡 ห้องที่กำลังเปิดรอผู้เล่น</h3>
           <div class="muted-label">กดเข้าร่วมห้องที่เปิดอยู่ได้ทันทีโดยไม่ต้องพิมพ์รหัสห้อง</div>
         </div>
-        <button id="btn-refresh-rooms" class="btn btn-sm btn-outline" type="button">🔄 รีเฟรช</button>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <div class="room-filter-tabs">
+            <button type="button" class="feed-tab room-filter-btn active" data-filter="all">ทั้งหมด</button>
+            <button type="button" class="feed-tab room-filter-btn" data-filter="viticulture">🍷 วิถีแห่งไวน์</button>
+            <button type="button" class="feed-tab room-filter-btn" data-filter="azul">💠 Azul</button>
+          </div>
+          <button id="btn-refresh-rooms" class="btn btn-sm btn-outline" type="button">🔄 รีเฟรช</button>
+        </div>
       </div>
       <div id="public-rooms-list" class="public-rooms-list"></div>
     </section>
@@ -293,6 +327,9 @@
       </div>
     </section>
   </section>
+
+  <!-- AZUL: SUMMER PAVILION GAME VIEW -->
+  <section id="azul-game-view" class="azul-shell hidden"></section>
 
   <!-- ACTION / PHASE MODAL -->
   <div id="modal-backdrop" class="modal-backdrop hidden">
