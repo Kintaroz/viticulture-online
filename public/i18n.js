@@ -2308,6 +2308,7 @@ export function bindLangSwitchers(root = document) {
   if (!root) return;
   root.querySelectorAll('[data-set-lang]').forEach((btn) => {
     btn.onclick = (e) => {
+      e.preventDefault();
       e.stopPropagation();
       const target = btn.getAttribute('data-set-lang');
       if (target) setLang(target);

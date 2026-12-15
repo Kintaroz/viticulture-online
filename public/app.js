@@ -688,7 +688,9 @@ function handleKickedFromRoom(msg = 'คุณถูกหัวหน้าห�
   stopRoomSync();
   LAST_ROOM_VERSION = null;
   saveSession(null);
+  RAW_SNAPSHOT = null;
   SNAPSHOT = null;
+  setPracticeCoachEnabled(false);
   inspectedPlayerId = null;
   heldWorkerType = null;
   selectedWorkerType = 'regular';
@@ -732,6 +734,7 @@ async function tryRejoinSessionRoom(code, showErrors = false) {
     if (err.status === 403 || err.status === 404) {
       stopRoomSync();
       saveSession(null);
+      RAW_SNAPSHOT = null;
       SNAPSHOT = null;
       LAST_ROOM_VERSION = null;
       resetHandTracker();
@@ -5888,10 +5891,15 @@ async function init() {
   onLangChange(() => {
     SFX.click();
     CONFIG = localizeConfig(RAW_CONFIG, getLang());
-    SNAPSHOT = localizeSnapshot(RAW_SNAPSHOT, getLang());
+    if (SNAPSHOT && RAW_SNAPSHOT) {
+      SNAPSHOT = localizeSnapshot(RAW_SNAPSHOT, getLang());
+    } else {
+      RAW_SNAPSHOT = null;
+      SNAPSHOT = null;
+    }
     renderColorPicker();
     if (!SNAPSHOT || !SNAPSHOT.started || !SNAPSHOT.game) {
-      selectLobbyGame(selectedGameType);
+      if (!SNAPSHOT) selectLobbyGame(selectedGameType);
       renderLobby();
     } else {
       render();
@@ -6111,7 +6119,9 @@ async function init() {
     stopRoomSync();
     LAST_ROOM_VERSION = null;
     saveSession(null);
+    RAW_SNAPSHOT = null;
     SNAPSHOT = null;
+    setPracticeCoachEnabled(false);
     inspectedPlayerId = null;
     heldWorkerType = null;
     selectedWorkerType = 'regular';
