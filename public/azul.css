@@ -302,15 +302,161 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  padding: 5px 8px;
   background: linear-gradient(180deg, #163b72 0%, #102a55 100%);
   border-bottom: 1.5px solid #cfa349;
-  font-size: 0.79rem;
+  font-size: 0.76rem;
   font-weight: 700;
   color: #fdf6e4;
   flex: 0 0 auto;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.azul-hdr-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.azul-expand-btn {
+  display: none;
+  background: linear-gradient(135deg, #d4a03a 0%, #a5731a 100%);
+  color: #16243b;
+  border: 1px solid #fde68a;
+  font-weight: 800;
+  font-size: 0.68rem;
+  padding: 2px 8px;
+  min-height: 24px;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+body.is-touch-layout .azul-expand-btn,
+.azul-shell.azul-expand-board .azul-expand-btn,
+.azul-shell.azul-expand-table .azul-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Azul Pavilion SVG Regional Zoom & Focus Bar */
+.azul-zoom-bar {
+  display: none;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  background: rgba(13, 34, 68, 0.88);
+  border: 1px solid rgba(212, 170, 83, 0.55);
+  overflow-x: auto;
+  flex: 0 0 auto;
+}
+
+body.is-touch-layout .azul-zoom-bar,
+.azul-shell.azul-expand-board .azul-zoom-bar {
+  display: flex;
+}
+
+.azul-zoom-zones,
+.azul-zoom-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.azul-zbtn {
+  appearance: none;
+  border: 1px solid rgba(235, 200, 128, 0.42);
+  background: rgba(255, 248, 232, 0.14);
+  color: #fffdf5;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 3px 7px;
+  min-height: 26px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.azul-zbtn.active,
+.azul-zbtn:hover {
+  background: linear-gradient(135deg, #eab308 0%, #b45309 100%);
+  color: #16243b;
+  border-color: #fef08a;
+}
+
+.azul-zpct {
+  min-width: 42px;
+  text-align: center;
+  color: #fde68a;
+}
+
+.azul-pavilion-svg.is-zoomed {
+  cursor: grab;
+  touch-action: none;
+}
+
+.azul-pavilion-svg.is-zoomed:active {
+  cursor: grabbing;
+}
+
+/* Azul Full-Screen Expanded Pavilion Board Mode (Mobile / iPad) */
+.azul-shell.azul-expand-board .azul-score-strip,
+.azul-shell.azul-expand-board .azul-panel-table,
+.azul-shell.azul-expand-board .azul-panel-feed {
+  display: none !important;
+}
+
+.azul-shell.azul-expand-board .azul-arena {
+  grid-template-columns: 1fr !important;
+  gap: 0;
+}
+
+.azul-shell.azul-expand-board .azul-pavilion-svg {
+  max-width: min(96vw, 760px);
+}
+
+/* Azul Full-Screen Expanded Factory & Supply Mode (Mobile / iPad) */
+.azul-shell.azul-expand-table .azul-score-strip,
+.azul-shell.azul-expand-table .azul-panel-board,
+.azul-shell.azul-expand-table .azul-panel-feed {
+  display: none !important;
+}
+
+.azul-shell.azul-expand-table .azul-arena {
+  grid-template-columns: 1fr !important;
+  gap: 0;
+}
+
+.azul-shell.azul-expand-table .azul-factory {
+  width: 108px;
+  height: 108px;
+  grid-template-columns: repeat(2, 32px);
+  grid-template-rows: repeat(2, 36px);
+  gap: 3px 6px;
+}
+
+.azul-shell.azul-expand-table .azul-tile-btn {
+  width: 32px;
+  height: 38px;
+}
+
+.azul-shell.azul-expand-table .azul-tile-btn .azul-resin-tile-svg {
+  width: 24px;
+  height: 36px;
+}
+
+.azul-shell.azul-expand-table .azul-supply-socket {
+  max-width: 46px;
+  height: 44px;
 }
 
 .azul-hdr-counters {

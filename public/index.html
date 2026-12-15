@@ -4,12 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="referrer" content="no-referrer-when-downgrade" />
-  <title>Board Game Lounge — วิถีแห่งไวน์ &amp; Azul: Summer Pavilion</title>
+  <title>Board Game Lounge — วิถีแห่งไวน์, Azul &amp; Love Letter</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
   <link rel="stylesheet" href="/azul.css" />
+  <link rel="stylesheet" href="/loveletter.css" />
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -30,6 +31,10 @@
 
   <!-- LOBBY VIEW -->
   <section id="lobby-view" class="lobby-shell">
+    <div class="lobby-top-bar">
+      <div id="lobby-top-hint" class="lobby-top-hint">🎲 Board Game Lounge • รองรับ ภาษาไทย / 简体中文</div>
+      <div id="lobby-lang-slot"></div>
+    </div>
     <section id="game-selector-hub" class="game-selector-hub" aria-label="เลือกเกมที่ต้องการเล่น">
       <button type="button" class="game-hub-card selected" data-game="viticulture">
         <div class="game-hub-thumb" style="background-image:url('/assets/board-bg.jpg')"></div>
@@ -49,6 +54,16 @@
             <span class="game-hub-players">2–4 คน</span>
           </div>
           <p class="game-hub-sub">Azul: Summer Pavilion • หยิบกระเบื้องสี ต่อเติมดาว 6 รอบ</p>
+        </div>
+      </button>
+      <button type="button" class="game-hub-card" data-game="loveletter">
+        <div class="game-hub-thumb" style="background-image:url('/assets/ll-banner.jpg')"></div>
+        <div class="game-hub-body">
+          <div class="game-hub-top">
+            <span class="game-hub-title">💌 Love Letter</span>
+            <span class="game-hub-players">2–6 คน</span>
+          </div>
+          <p class="game-hub-sub">จดหมายรัก (21 ใบ) • ทายใจ หักเหลี่ยม ชิงตราประทับ</p>
         </div>
       </button>
     </section>
@@ -102,6 +117,11 @@
           <li><strong>Grande Worker:</strong> คนงานตัวใหญ่สามารถลงทับช่องแอ็กชันที่เต็มแล้วได้</li>
           <li><strong>เงื่อนไขชนะ:</strong> เมื่อมีผู้เล่นทำถึง <strong>20 คะแนน</strong> ให้เล่นจนจบปีนั้น ผู้มีคะแนนสูงสุดเป็นฝ่ายชนะ!</li>
         </ul>
+        <div class="guide-panel-actions">
+          <button id="btn-lobby-guide" type="button" class="btn btn-outline btn-sm">📖 คู่มือ &amp; ตัวอย่าง</button>
+          <button id="btn-lobby-practice" type="button" class="btn btn-sm btn-practice-accent">🎓 ฝึกสอนเล่น</button>
+          <button id="btn-lobby-bot-practice" type="button" class="btn btn-secondary btn-sm">🤖 เริ่มฝึกเล่นจริงกับบอท</button>
+        </div>
       </div>
     </main>
 
@@ -157,6 +177,7 @@
             <button type="button" class="feed-tab room-filter-btn active" data-filter="all">ทั้งหมด</button>
             <button type="button" class="feed-tab room-filter-btn" data-filter="viticulture">🍷 วิถีแห่งไวน์</button>
             <button type="button" class="feed-tab room-filter-btn" data-filter="azul">💠 Azul</button>
+            <button type="button" class="feed-tab room-filter-btn" data-filter="loveletter">💌 Love Letter</button>
           </div>
           <button id="btn-refresh-rooms" class="btn btn-sm btn-outline" type="button">🔄 รีเฟรช</button>
         </div>
@@ -200,17 +221,33 @@
           <button id="btn-hud-chronicle" class="btn btn-sm btn-outline" type="button" title="เปิดผังตระกูลและเรื่องราวความขัดแย้ง">🌳 ตำนาน</button>
           <button id="btn-hud-sound" class="btn btn-sm btn-outline" title="เปิด/ปิดเสียงเอฟเฟกต์">🔊 เสียง</button>
           <button id="btn-hud-copy" class="btn btn-sm btn-outline">ห้อง: <span id="hud-code">----</span></button>
+          <button id="btn-hud-practice" class="btn btn-sm btn-practice-accent" type="button">🎓 ฝึกสอน</button>
           <button id="btn-hud-rules" class="btn btn-sm btn-outline">กติกา</button>
+          <button id="btn-hud-lang" class="btn btn-sm btn-outline" type="button" data-no-i18n="1">🌐 中文</button>
           <button id="btn-hud-menu" class="btn btn-sm btn-outline" type="button" title="เมนูเกม / เซฟ / รีสตาร์ท / ออก">☰ เมนู</button>
         </div>
       </div>
+      <div id="viti-coach-slot"></div>
       <div id="scoreboard-strip" class="scoreboard-strip"></div>
     </header>
 
     <!-- ROW 2: MIDDLE TABLETOP (LEFT SPATIAL BOARD + RIGHT VINEYARD MAT & LOG/CHAT) -->
     <div class="tabletop-middle">
-      <div class="board-viewport-fit">
-        <section id="board-container" class="physical-board" data-phase="spring">
+      <div id="board-viewport-wrap" class="board-viewport-wrap">
+        <div id="viti-zoom-bar" class="viti-zoom-bar" role="toolbar" aria-label="ขยายกระดานวิถีแห่งไวน์">
+          <button id="btn-viti-expand" class="viti-zbtn viti-zbtn-primary" type="button">⤢ ขยายเต็มจอ</button>
+          <button class="viti-zbtn viti-zone-btn active" data-zone="all" type="button">ทั้งหมด</button>
+          <button class="viti-zbtn viti-zone-btn" data-zone="wakeup" type="button">🌅 ตื่นนอน</button>
+          <button class="viti-zbtn viti-zone-btn" data-zone="summer" type="button">☀️ ร้อน</button>
+          <button class="viti-zbtn viti-zone-btn" data-zone="winter" type="button">❄️ หนาว</button>
+          <span class="viti-zoom-stepper">
+            <button id="btn-viti-zoom-out" class="viti-zbtn" type="button" aria-label="ย่อกระดาน">−</button>
+            <span id="viti-zoom-pct" class="viti-zoom-pct">100%</span>
+            <button id="btn-viti-zoom-in" class="viti-zbtn" type="button" aria-label="ขยายกระดาน">+</button>
+          </span>
+        </div>
+        <div id="board-viewport-fit" class="board-viewport-fit">
+          <section id="board-container" class="physical-board" data-phase="spring">
           <!-- TOP DECKS & DISCARD RECESSES -->
           <div class="board-top-decks" id="board-decks-bar"></div>
 
@@ -236,6 +273,7 @@
           <!-- BOTTOM VICTORY POINT CORK TRACK -->
           <div id="vp-track-bar" class="vp-track-bar"></div>
         </section>
+        </div>
       </div>
 
       <!-- RIGHT PANEL: PERSONAL VINEYARD MAT + COMPACT LOG/CHAT -->
@@ -252,6 +290,7 @@
               <span id="mat-peek-badge" class="peek-badge hidden">กำลังดูไร่คู่แข่ง</span>
             </div>
             <div class="mat-header-right">
+              <button id="btn-viti-expand-mat" class="btn btn-sm btn-outline viti-mat-expand-btn" type="button">⤢ ขยายไร่</button>
               <button id="btn-back-my-mat" class="btn btn-sm btn-primary hidden">กลับไร่ฉัน</button>
               <div id="mat-stats" class="mat-stats"></div>
             </div>
@@ -331,6 +370,9 @@
   <!-- AZUL: SUMMER PAVILION GAME VIEW -->
   <section id="azul-game-view" class="azul-shell hidden"></section>
 
+  <!-- LOVE LETTER GAME VIEW -->
+  <section id="loveletter-game-view" class="ll-shell hidden"></section>
+
   <!-- ACTION / PHASE MODAL -->
   <div id="modal-backdrop" class="modal-backdrop hidden">
     <div id="modal-box" class="modal-box">
@@ -366,6 +408,21 @@
           <li><strong>ห้องบ่มขนาดใหญ่:</strong> เก็บไวน์ได้ถึงค่า <strong>9</strong> และผสม <strong>สปาร์กลิงไวน์</strong> (แดง 2 + ขาว 1, รวม ≥ 7)</li>
           <li><strong>สิ้นปี:</strong> องุ่นบนแท่นบีบและไวน์ในห้องบ่มทั้งหมดอายุ +1, รับเงินจากวงล้อ Residual, ทิ้งการ์ดส่วนเกินให้เหลือ ≤ 7 ใบ</li>
         </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOBILE / IPAD ACTION CONFIRMATION OVERLAY (ABOVE ACTION MODALS) -->
+  <div id="touch-confirm-backdrop" class="touch-confirm-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="touch-confirm-title">
+    <div class="touch-confirm-box">
+      <div class="touch-confirm-hdr">
+        <span class="touch-confirm-badge">🛡️ ยืนยันการกระทำ</span>
+        <h3 id="touch-confirm-title">ยืนยันรายการนี้ใช่หรือไม่?</h3>
+      </div>
+      <div id="touch-confirm-body" class="touch-confirm-body"></div>
+      <div class="touch-confirm-footer">
+        <button id="touch-confirm-cancel" type="button" class="btn btn-outline touch-confirm-btn">✕ ยกเลิก</button>
+        <button id="touch-confirm-ok" type="button" class="btn btn-primary touch-confirm-btn">✓ ยืนยันทำรายการ</button>
       </div>
     </div>
   </div>

@@ -1,10 +1,33 @@
 import { renderAzulGame, resetAzulUiState, showAzulRulesModal } from './azul-ui.js';
+import { renderLoveLetterGame, resetLoveLetterUiState, showLoveLetterRulesModal } from './loveletter-ui.js';
+import {
+  bindLangSwitchers,
+  getLang,
+  isZh,
+  localizeCard,
+  localizeConfig,
+  localizeSubtree,
+  localizeText,
+  onLangChange,
+  renderLangSwitcherHtml,
+  t,
+  toggleLang,
+} from './i18n.js';
+import {
+  isPracticeCoachEnabled,
+  openGameGuideModal,
+  refreshOpenGuideModal,
+  renderCoachBarHtml,
+  setPracticeCoachEnabled,
+} from './tutorial.js';
 
+let RAW_CONFIG = null;
 let CONFIG = null;
 let AUTH = loadAuth();
 let GUEST_ID = getOrCreateGuestId();
 let SESSION = loadSession();
 let ACCOUNT_OVERVIEW = { user: null, isAdmin: false, activeRooms: [], saves: [] };
+let RAW_SNAPSHOT = null;
 let SNAPSHOT = null;
 let EVENT_SOURCE = null;
 let POLL_TIMER = null;
@@ -16,7 +39,14 @@ let ACTION_IN_FLIGHT = false;
 let SYNC_GENERATION = 0;
 let IS_UNLOADING = false;
 let GIS_INITIALIZED = false;
-let selectedGameType = localStorage.getItem('boardgame_selected_game') === 'azul' ? 'azul' : 'viticulture';
+const savedGameType = (() => {
+  try {
+    return localStorage.getItem('boardgame_selected_game');
+  } catch {
+    return null;
+  }
+})();
+let selectedGameType = savedGameType === 'azul' || savedGameType === 'loveletter' ? savedGameType : 'viticulture';
 let roomFilterGame = 'all';
 let openGameMenuFn = null;
 
@@ -185,6 +215,71 @@ const SFX = {
       this.tone(f, 0.26 + idx * 0.04, idx === notes.length - 1 ? 'sine' : 'triangle', 0.075, idx * 0.065);
     });
   },
+  suspenseDrum() {
+    const beats = [
+      { t: 0, f: 74, g: 0.1 },
+      { t: 0.24, f: 80, g: 0.11 },
+      { t: 0.48, f: 88, g: 0.12 },
+      { t: 0.7, f: 96, g: 0.13 },
+      { t: 0.9, f: 104, g: 0.145 },
+      { t: 1.08, f: 112, g: 0.155 },
+      { t: 1.22, f: 124, g: 0.17 },
+    ];
+    for (const b of beats) {
+      this.tone(b.f, 0.14, 'sine', b.g, b.t);
+      this.tone(b.f * 1.5, 0.09, 'triangle', b.g * 0.5, b.t + 0.01);
+    }
+  },
+  arrowFly() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    // Crisp bowstring twang
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const og = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(220, t0);
+    osc.frequency.exponentialRampToValueAtTime(125, t0 + 0.18);
+    og.gain.setValueAtTime(0.11, t0);
+    og.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.18);
+    osc.connect(og).connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.19);
+    // Air slicing arrow flight whoosh
+    const len = Math.floor(ctx.sampleRate * 0.26);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.3);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1400, t0);
+    filter.frequency.exponentialRampToValueAtTime(360, t0 + 0.25);
+    filter.Q.setValueAtTime(2.0, t0);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.18, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.26);
+    src.connect(filter).connect(g).connect(ctx.destination);
+    src.start(t0);
+  },
+  swordStrike() {
+    // Metallic blade ring + heavy impact + dramatic minor sting
+    this.tone(1950, 0.16, 'triangle', 0.09, 0);
+    this.tone(2980, 0.18, 'sine', 0.065, 0.012);
+    this.tone(80, 0.24, 'triangle', 0.18, 0.02);
+    this.tone(146.83, 0.42, 'triangle', 0.08, 0.04);
+    this.tone(174.61, 0.42, 'sine', 0.07, 0.06);
+    this.tone(220, 0.45, 'triangle', 0.065, 0.08);
+    this.tone(293.66, 0.45, 'sine', 0.06, 0.1);
+  },
+  missDeflect() {
+    // Bouncy wooden/shield clink + playful descending whiff
+    this.tone(520, 0.1, 'triangle', 0.085, 0);
+    this.tone(480, 0.12, 'sine', 0.08, 0.04);
+    this.tone(340, 0.14, 'triangle', 0.075, 0.13);
+    this.tone(240, 0.22, 'sine', 0.07, 0.22);
+  },
 };
 
 window.addEventListener('pointerdown', () => SFX.ensure(), { once: true });
@@ -249,7 +344,7 @@ function saveSession(data) {
 
 function showToast(msg, isError = false) {
   const el = $('toast');
-  el.textContent = msg;
+  el.textContent = localizeText(String(msg || ''));
   el.classList.toggle('error', isError);
   el.classList.remove('hidden');
   clearTimeout(showToast._t);
@@ -393,6 +488,8 @@ function phaseLabel(phase) {
       discard: '🃏 ทิ้งการ์ดสิ้นปี',
       draft: '💠 หยิบกระเบื้อง',
       place: '💠 วางกระเบื้อง',
+      play: '💌 ลงการ์ด',
+      round_end: '💌 สรุปรอบ',
       gameover: '🏆 จบเกม',
     }[phase] || phase
   );
@@ -488,13 +585,15 @@ function openModal(title, renderFn, closable = true, onClose = null) {
   modalSeq += 1;
   modalOpen = true;
   modalOnClose = onClose;
-  $('modal-title').textContent = title;
+  $('modal-title').textContent = localizeText(String(title || ''));
   $('modal-close').classList.toggle('hidden', !closable);
   const body = $('modal-body');
   const footer = $('modal-footer');
+  body.classList.remove('tut-modal-body');
   body.innerHTML = '';
   footer.innerHTML = '';
   renderFn(body, footer);
+  if (isZh()) localizeSubtree($('modal-box'), 'zh');
   $('modal-backdrop').classList.remove('hidden');
 }
 
@@ -515,6 +614,38 @@ function stopRoomSync() {
   POLL_IN_FLIGHT = false;
 }
 
+function localizeSnapshot(rawSnap, lang = getLang()) {
+  if (!rawSnap || lang !== 'zh') return rawSnap;
+  const g = rawSnap.game;
+  if (!g || (rawSnap.gameType && rawSnap.gameType !== 'viticulture')) return rawSnap;
+  const clone = structuredClone(rawSnap);
+  const cg = clone.game;
+  for (const p of cg.players || []) {
+    if (p.mama) p.mama = localizeCard(p.mama, 'zh');
+    if (p.papa) p.papa = localizeCard(p.papa, 'zh');
+    if (p.hand && typeof p.hand === 'object') {
+      for (const dk of ['vine', 'order', 'summerVisitor', 'winterVisitor']) {
+        if (Array.isArray(p.hand[dk])) p.hand[dk] = p.hand[dk].map((c) => localizeCard(c, 'zh'));
+      }
+    }
+    for (const f of p.fields || []) {
+      if (Array.isArray(f.vines)) f.vines = f.vines.map((v) => localizeCard(v, 'zh'));
+    }
+  }
+  if (cg.discards && typeof cg.discards === 'object') {
+    for (const dk of Object.keys(cg.discards)) {
+      if (Array.isArray(cg.discards[dk])) cg.discards[dk] = cg.discards[dk].map((c) => localizeCard(c, 'zh'));
+    }
+  }
+  if (cg.pendingCaravan?.cards) {
+    cg.pendingCaravan.cards = cg.pendingCaravan.cards.map((c) => localizeCard(c, 'zh'));
+  }
+  if (cg.pendingVisitor?.card) {
+    cg.pendingVisitor.card = localizeCard(cg.pendingVisitor.card, 'zh');
+  }
+  return clone;
+}
+
 function applyRoomSnapshot(snapshot, version = null, { force = false } = {}) {
   if (!snapshot) return false;
   const rawVer = version !== undefined && version !== null ? version : snapshot.version;
@@ -528,7 +659,8 @@ function applyRoomSnapshot(snapshot, version = null, { force = false } = {}) {
   }
   if (incomingVersion !== null) LAST_ROOM_VERSION = incomingVersion;
   else if (!sameRoom) LAST_ROOM_VERSION = null;
-  SNAPSHOT = snapshot;
+  RAW_SNAPSHOT = snapshot;
+  SNAPSHOT = localizeSnapshot(snapshot, getLang());
   render();
   return true;
 }
@@ -566,6 +698,9 @@ function handleKickedFromRoom(msg = 'คุณถูกหัวหน้าห�
   wasMyTurn = false;
   resetHandTracker();
   resetAzulUiState();
+  resetLoveLetterUiState();
+  resetViticultureZoomState();
+  cancelPendingTouchConfirm();
   closeModal();
   closeIntroOverlay(false);
   showToast(msg, isError);
@@ -732,8 +867,517 @@ function connectSSE() {
   };
 }
 
-async function sendAction(action) {
-  if (ACTION_IN_FLIGHT || !SNAPSHOT) return;
+// --- MOBILE / IPAD DETECTION, TOUCH ACTION CONFIRMATION & VITICULTURE BOARD ZOOM ---
+
+const TOUCH_CONFIRM_STORAGE_KEY = 'bg_touch_confirm_pref'; // 'auto' | 'on' | 'off'
+let pendingTouchConfirmResolve = null;
+
+function isMobileOrTabletMode() {
+  const coarse = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+  const noHover = Boolean(window.matchMedia?.('(hover: none)')?.matches);
+  const touchPts = navigator.maxTouchPoints || 0;
+  const ua = navigator.userAgent || '';
+  const mobileUa = /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(ua);
+  const ipadDesktopUa = /Macintosh/i.test(ua) && touchPts > 1;
+  const tabletOrPhoneViewport =
+    window.innerWidth <= 1024 || (window.innerWidth <= 1194 && window.innerHeight <= 860);
+  return Boolean(coarse || noHover || mobileUa || ipadDesktopUa || tabletOrPhoneViewport);
+}
+
+function getTouchConfirmPref() {
+  try {
+    const raw = localStorage.getItem(TOUCH_CONFIRM_STORAGE_KEY);
+    if (raw === 'on' || raw === 'off' || raw === 'auto') return raw;
+  } catch {}
+  return 'auto';
+}
+
+function setTouchConfirmPref(val) {
+  try {
+    localStorage.setItem(TOUCH_CONFIRM_STORAGE_KEY, val);
+  } catch {}
+}
+
+function shouldConfirmTouchActions() {
+  const pref = getTouchConfirmPref();
+  if (pref === 'on') return true;
+  if (pref === 'off') return false;
+  return isMobileOrTabletMode();
+}
+
+function syncTouchLayoutClass() {
+  document.body.classList.toggle('is-touch-layout', isMobileOrTabletMode());
+}
+
+function cancelPendingTouchConfirm() {
+  const backdrop = $('touch-confirm-backdrop');
+  if (backdrop) backdrop.classList.add('hidden');
+  if (pendingTouchConfirmResolve) {
+    const fn = pendingTouchConfirmResolve;
+    pendingTouchConfirmResolve = null;
+    fn(false);
+  }
+}
+
+const VITI_ACTION_THAI_NAMES = {
+  play_summer_visitor: 'เล่นผู้มาเยือนหน้าร้อน',
+  draw_vine: 'จั่วการ์ดต้นองุ่น',
+  sell_buy: 'ขายองุ่น / ถอนต้นองุ่น / ซื้อ-ขายแปลง',
+  tour: 'จัดทัวร์ไร่องุ่น (+2 Lira)',
+  plant: 'ปลูกต้นองุ่นลงแปลง',
+  build: 'สร้างสิ่งก่อสร้าง',
+  draw_order: 'จั่วการ์ดออเดอร์ไวน์',
+  play_winter_visitor: 'เล่นผู้มาเยือนหน้าหนาว',
+  harvest: 'เก็บเกี่ยวองุ่นจากแปลง',
+  make_wine: 'บ่มและทำไวน์',
+  train_worker: 'ฝึกคนงานใหม่',
+  fill_order: 'ส่งออเดอร์ไวน์',
+  gain_lira: 'รับเงิน 1 Lira (เกวียนวัว)',
+  yoke_harvest: 'ใช้แอกไถ (เก็บเกี่ยวแปลง)',
+  yoke_uproot: 'ใช้แอกไถ (ถอนต้นองุ่น)',
+};
+
+function describeActionForConfirm(action, snapshot) {
+  const game = snapshot?.game;
+  const self = game?.players?.find((p) => p.id === snapshot?.viewerId) || null;
+
+  if (snapshot?.gameType === 'loveletter' && CONFIG?.LOVELETTER) {
+    const findDef = (val) => CONFIG.LOVELETTER.CARDS?.find((c) => c.value === Number(val));
+    if (action.type === 'play_card') {
+      const cardObj = self?.hand?.[action.handIndex];
+      const def = cardObj ? findDef(cardObj.value) : null;
+      const targetPlayer = action.targetId ? game?.players?.find((p) => p.id === action.targetId) : null;
+      const guessDef = action.guessValue !== undefined && action.guessValue !== null ? findDef(action.guessValue) : null;
+      let detail = `เล่นการ์ด <strong>${def ? `${def.value}. ${escapeHtml(def.name)}` : 'การ์ดในมือ'}</strong>`;
+      if (targetPlayer) {
+        detail += ` → เป้าหมาย: <strong>${escapeHtml(targetPlayer.name)}${targetPlayer.id === self?.id ? ' (ตัวเอง)' : ''}</strong>`;
+      }
+      if (guessDef) {
+        detail += ` • ทายว่าเป็น <strong>${guessDef.value}. ${escapeHtml(guessDef.name)}</strong>`;
+      }
+      const warn = def?.value === 9 ? '⚠️ คำเตือน: หากลงเจ้าหญิง (9) คุณจะตกรอบทันที!' : '';
+      return {
+        title: `ลงการ์ด ${def ? `${def.name} (${def.value})` : ''}`,
+        detail,
+        warn,
+      };
+    }
+    if (action.type === 'resolve_chancellor') {
+      const keptObj = self?.hand?.[action.keepIndex];
+      const keptDef = keptObj ? findDef(keptObj.value) : null;
+      return {
+        title: 'ยืนยันเลือกการ์ดเสนาบดี (6)',
+        detail: `เก็บ <strong>${keptDef ? `${keptDef.value}. ${escapeHtml(keptDef.name)}` : 'การ์ดที่เลือก'}</strong> ไว้ในมือ และคืนใบที่เหลือไว้ใต้กองจั่ว`,
+        warn: '',
+      };
+    }
+    if (action.type === 'next_round') {
+      return {
+        title: `เริ่มรอบที่ ${(game?.round || 1) + 1}`,
+        detail: 'สับสำรับ 21 ใบใหม่และแจกไพ่รอบถัดไป',
+        warn: '',
+      };
+    }
+    return { title: 'ยืนยันการกระทำ Love Letter', detail: 'ต้องการดำเนินการนี้ใช่หรือไม่?', warn: '' };
+  }
+
+  if (snapshot?.gameType === 'azul' && CONFIG?.AZUL) {
+    const AZ = CONFIG.AZUL;
+    const wild = game?.wildColor;
+    const colorName = (c) => AZ.COLOR_META?.[c]?.short || c || '';
+
+    if (action.type === 'draft') {
+      const pool = action.source === 'factory' ? game.factories?.[action.factoryIndex] || [] : game.center || [];
+      const isWildPick = action.color === wild;
+      const mainCnt = isWildPick ? 1 : pool.filter((c) => c === action.color).length;
+      const wildCnt = !isWildPick && pool.includes(wild) ? 1 : 0;
+      const totalCnt = mainCnt + wildCnt;
+      const srcLabel = action.source === 'factory' ? `จานหยิบที่ ${(action.factoryIndex ?? 0) + 1}` : 'ลานกลาง';
+      const warn =
+        action.source === 'center' && game.firstPlayerTokenInCenter
+          ? `⚠️ หยิบจากลานกลางคนแรก: รับโทเคน 1 (เริ่มก่อนรอบถัดไป) และเสีย -${totalCnt} คะแนน`
+          : '';
+      return {
+        title: `หยิบกระเบื้องจาก${srcLabel}`,
+        detail: `รับสี<strong>${escapeHtml(colorName(action.color))} ×${mainCnt}</strong>${wildCnt ? ` + โจ๊กเกอร์<strong>${escapeHtml(colorName(wild))} ×1</strong>` : ''} (รวม ${totalCnt} ชิ้น)`,
+        warn,
+      };
+    }
+
+    if (action.type === 'place_tile') {
+      const starName = AZ.STAR_NAMES?.[action.starId] || action.starId;
+      const cost = (action.spaceIndex ?? 0) + 1;
+      const tileColor = action.tileColor || action.starId;
+      const w = Number(action.wildCount || 0);
+      const cUsed = cost - w;
+      return {
+        title: `วางกระเบื้องบน ${starName} ช่อง ${cost}`,
+        detail: `วางสี<strong>${escapeHtml(colorName(tileColor))}</strong> • จ่ายสี${escapeHtml(colorName(tileColor))} ×${cUsed}${w > 0 ? ` + โจ๊กเกอร์${escapeHtml(colorName(wild))} ×${w}` : ''}`,
+        warn: '',
+      };
+    }
+
+    if (action.type === 'pick_bonus_tile') {
+      const c = game?.supply?.[action.supplyIndex];
+      return {
+        title: 'หยิบกระเบื้องโบนัสจากอุปทานกลาง',
+        detail: `เลือกรับกระเบื้องสี<strong>${escapeHtml(colorName(c))}</strong> 1 ชิ้น${c === wild ? ' (สีโจ๊กเกอร์รอบนี้!)' : ''}`,
+        warn: '',
+      };
+    }
+
+    if (action.type === 'keep_tiles') {
+      const keptList = Object.entries(action.keepColors || {})
+        .filter(([, n]) => n > 0)
+        .map(([c, n]) => `${colorName(c)} ×${n}`)
+        .join(', ');
+      return {
+        title: 'ยืนยันเก็บกระเบื้องข้ามรอบ (4 ชิ้น)',
+        detail: `เก็บไว้ที่มุมกระดาน: <strong>${escapeHtml(keptList || '-')}</strong>`,
+        warn: 'กระเบื้องส่วนเกินที่ไม่ได้เลือกจะถูกทิ้งและหัก -1 คะแนนต่อชิ้น',
+      };
+    }
+
+    if (action.type === 'pass') {
+      let ownTotal = 0;
+      for (const v of Object.values(self?.tiles || {})) ownTotal += v || 0;
+      const warn =
+        game.round === game.maxRounds && ownTotal > 0
+          ? `⚠️ รอบสุดท้าย: กระเบื้องเหลือ ${ownTotal} ชิ้นจะถูกทิ้งทั้งหมด (-${ownTotal} คะแนน)`
+          : ownTotal > 4
+            ? `เหลือกระเบื้อง ${ownTotal} ชิ้น (จะต้องเลือกเก็บ 4 ชิ้น และทิ้งส่วนเกิน -${ownTotal - 4} คะแนน)`
+            : ownTotal > 0
+              ? `เก็บกระเบื้องเหลือ ${ownTotal} ชิ้นไว้ที่มุมกระดานสำหรับรอบถัดไป`
+              : '';
+      return {
+        title: `ผ่านรอบที่ ${game?.round || 1}`,
+        detail: 'หยุดวางกระเบื้องในรอบนี้และรอผู้เล่นคนอื่นจบตา',
+        warn,
+      };
+    }
+
+    return { title: 'ยืนยันการกระทำ Azul', detail: 'ต้องการดำเนินการนี้ใช่หรือไม่?', warn: '' };
+  }
+
+  // Viticulture action descriptions
+  const workerLabels = { regular: 'คนงานทั่วไป', grande: 'Grande Worker', temp: 'คนงานเทาชั่วคราว' };
+  if (action.type === 'place_worker') {
+    const actName = VITI_ACTION_THAI_NAMES[action.actionId] || action.actionId;
+    const wLabel = workerLabels[action.workerType] || 'คนงาน';
+    const extraParts = [];
+    if (action.payload?.structureId && CONFIG?.STRUCTURES?.[action.payload.structureId]) {
+      extraParts.push(`สร้าง ${CONFIG.STRUCTURES[action.payload.structureId].name}`);
+    }
+    if (action.payload?.cardId && self?.hand) {
+      const allCards = [
+        ...(self.hand.vines || []),
+        ...(self.hand.orders || []),
+        ...(self.hand.summerVisitors || []),
+        ...(self.hand.winterVisitors || []),
+      ];
+      const found = allCards.find((c) => c.id === action.payload.cardId);
+      if (found) extraParts.push(`การ์ด "${found.name}"`);
+    }
+    if (action.payload?.fieldIndex !== undefined) {
+      extraParts.push(`แปลงที่ ${Number(action.payload.fieldIndex) + 1}`);
+    }
+    if (Array.isArray(action.payload?.recipes) && action.payload.recipes.length > 0) {
+      extraParts.push(`ทำไวน์ ${action.payload.recipes.length} ขวด`);
+    }
+    if (action.slotIndex === 0 && action.actionId !== 'gain_lira') {
+      extraParts.push('ช่องโบนัส');
+    }
+    return {
+      title: `วาง${wLabel}`,
+      detail: `ช่อง <strong>${escapeHtml(actName)}</strong>${extraParts.length ? ` • ${escapeHtml(extraParts.join(' / '))}` : ''}`,
+      warn: '',
+    };
+  }
+  if (action.type === 'choose_wakeup') {
+    const rowMeta = CONFIG?.WAKEUP?.[action.row];
+    return {
+      title: `เลือกแถวตื่นนอนหมายเลข ${action.row}`,
+      detail: `รับสิทธิ์ลำดับการเล่นแถวที่ <strong>${action.row}</strong>${rowMeta?.label ? ` (${escapeHtml(rowMeta.label)})` : ''}`,
+      warn: '',
+    };
+  }
+  if (action.type === 'choose_papa') {
+    return {
+      title: 'เลือกทรัพยากรตั้งต้น (Papa)',
+      detail: action.choice === 'lira' ? 'เลือกรับเงิน <strong>Lira</strong>' : 'เลือก<strong>สร้างสิ่งก่อสร้างฟรี</strong>',
+      warn: '',
+    };
+  }
+  if (action.type === 'draw_autumn') {
+    return {
+      title: 'จั่วการ์ดฤดูใบไม้ร่วง',
+      detail: action.deck === 'summerVisitor' ? 'จั่ว<strong>ผู้มาเยือนหน้าร้อน</strong>' : 'จั่ว<strong>ผู้มาเยือนหน้าหนาว</strong>',
+      warn: '',
+    };
+  }
+  if (action.type === 'pass') {
+    return {
+      title: `ผ่าน${phaseLabel(game?.phase)}`,
+      detail: 'จบการวางคนงานในฤดูนี้ (คนงานที่เหลือจะเก็บไว้ใช้ต่อในฤดูถัดไป)',
+      warn: '',
+    };
+  }
+  if (action.type === 'play_bonus_visitor') {
+    return { title: 'เล่นการ์ดผู้มาเยือนโบนัส', detail: 'ใช้สิทธิ์การ์ดผู้มาเยือนเพิ่มเติมตามที่เลือก', warn: '' };
+  }
+  if (action.type === 'skip_bonus_visitor') {
+    return { title: 'ข้ามการ์ดผู้มาเยือนโบนัส', detail: 'ไม่เล่นการ์ดผู้มาเยือนเพิ่มเติมในรอบนี้', warn: '' };
+  }
+  if (action.type === 'respond_swindler') {
+    return {
+      title: 'ตอบรับการ์ดนักต้มตุ๋น (Swindler)',
+      detail: action.choice === 'pay' ? 'จ่าย <strong>2 Lira</strong>' : 'ปฏิเสธไม่จ่าย (ผู้เล่นอื่นรับ +1 VP)',
+      warn: '',
+    };
+  }
+  if (action.type === 'respond_guest_speaker') {
+    return {
+      title: 'ตอบรับการ์ดวิทยากร (Guest Speaker)',
+      detail: action.choice === 'train' ? 'จ่าย <strong>1 Lira</strong> เพื่อฝึกคนงาน 1 ตัว' : 'ไม่ฝึกคนงาน',
+      warn: '',
+    };
+  }
+  if (action.type === 'respond_queen') {
+    const d =
+      action.choice === 'pay'
+        ? 'จ่าย <strong>3 Lira</strong>'
+        : action.choice === 'lose_vp'
+          ? 'เสีย <strong>1 VP</strong>'
+          : 'มอบการ์ดผู้มาเยือน <strong>2 ใบ</strong>';
+    return { title: 'ตอบรับการ์ดราชินี (Queen)', detail: d, warn: '' };
+  }
+  if (action.type === 'respond_opponent_choice') {
+    return {
+      title: 'ยืนยันการตอบรับการ์ดผู้มาเยือน',
+      detail: action.skip ? 'เลือก<strong>ข้าม / ไม่ทำรายการ</strong>' : 'ยืนยัน<strong>ทำรายการตามที่เลือก</strong>',
+      warn: '',
+    };
+  }
+  if (action.type === 'choose_caravan') {
+    return { title: 'เลือกการ์ดคาราวาน', detail: `ยืนยันเก็บการ์ดที่เลือก (${(action.keepIds || []).length} ใบ)`, warn: '' };
+  }
+  if (action.type === 'discard_cards') {
+    return { title: 'ยืนยันทิ้งการ์ดส่วนเกิน', detail: `ทิ้งการ์ดที่เลือกจำนวน <strong>${(action.cardIds || []).length} ใบ</strong>`, warn: '' };
+  }
+  return { title: 'ยืนยันการกระทำ', detail: 'ต้องการดำเนินการนี้ใช่หรือไม่?', warn: '' };
+}
+
+function requestTouchActionConfirmation(action, snapshot) {
+  return new Promise((resolve) => {
+    const backdrop = $('touch-confirm-backdrop');
+    const titleEl = $('touch-confirm-title');
+    const bodyEl = $('touch-confirm-body');
+    const okBtn = $('touch-confirm-ok');
+    const cancelBtn = $('touch-confirm-cancel');
+    if (!backdrop || !titleEl || !bodyEl || !okBtn || !cancelBtn) {
+      resolve(true);
+      return;
+    }
+
+    cancelPendingTouchConfirm();
+    const desc = describeActionForConfirm(action, snapshot);
+    titleEl.textContent = desc.title;
+    bodyEl.innerHTML = `
+      <div class="touch-confirm-detail">${desc.detail}</div>
+      ${desc.warn ? `<div class="touch-confirm-warn">${escapeHtml(desc.warn)}</div>` : ''}
+    `;
+
+    const finish = (accepted) => {
+      backdrop.classList.add('hidden');
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      backdrop.onclick = null;
+      if (pendingTouchConfirmResolve === finish) pendingTouchConfirmResolve = null;
+      resolve(accepted);
+    };
+    pendingTouchConfirmResolve = finish;
+
+    okBtn.onclick = () => {
+      SFX.click();
+      finish(true);
+    };
+    cancelBtn.onclick = () => {
+      SFX.click();
+      finish(false);
+    };
+    backdrop.onclick = (ev) => {
+      if (ev.target === backdrop) {
+        SFX.click();
+        finish(false);
+      }
+    };
+
+    backdrop.classList.remove('hidden');
+    localizeSubtree(backdrop, getLang());
+  });
+}
+
+// Viticulture Board Zoom, Section Focus & Vineyard Mat Expand Controller
+let vitiBoardZoom = 1;
+let vitiBoardExpanded = false;
+let vitiMatExpanded = false;
+let vitiActiveZone = 'all';
+
+function applyViticultureBoardZoom(nextZoom, scrollZone = null) {
+  const fit = $('board-viewport-fit');
+  const pct = $('viti-zoom-pct');
+  const clamped = Math.max(1, Math.min(2.2, Math.round(nextZoom * 100) / 100));
+  vitiBoardZoom = clamped;
+  if (fit) {
+    fit.style.setProperty('--viti-zoom', String(clamped));
+    fit.classList.toggle('is-zoomed', clamped > 1.02);
+  }
+  if (pct) pct.textContent = `${Math.round(clamped * 100)}%`;
+
+  if (scrollZone) {
+    vitiActiveZone = scrollZone;
+    document.querySelectorAll('.viti-zone-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.zone === scrollZone);
+    });
+    if (fit) {
+      requestAnimationFrame(() => {
+        const maxX = Math.max(0, fit.scrollWidth - fit.clientWidth);
+        const maxY = Math.max(0, fit.scrollHeight - fit.clientHeight);
+        if (scrollZone === 'all') {
+          fit.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
+        } else if (scrollZone === 'wakeup') {
+          fit.scrollTo({ left: 0, top: maxY * 0.44, behavior: 'smooth' });
+        } else if (scrollZone === 'summer') {
+          fit.scrollTo({ left: maxX * 0.24, top: maxY * 0.28, behavior: 'smooth' });
+        } else if (scrollZone === 'winter') {
+          fit.scrollTo({ left: maxX * 0.72, top: maxY * 0.46, behavior: 'smooth' });
+        }
+      });
+    }
+  }
+}
+
+function setViticultureBoardExpanded(expanded) {
+  vitiBoardExpanded = Boolean(expanded);
+  const gv = $('game-view');
+  const btn = $('btn-viti-expand');
+  if (vitiBoardExpanded && vitiMatExpanded) setViticultureMatExpanded(false);
+  if (gv) gv.classList.toggle('viti-expanded-board', vitiBoardExpanded);
+  if (btn) btn.textContent = vitiBoardExpanded ? '✕ ย่อกลับ' : '⤢ ขยายเต็มจอ';
+  if (!vitiBoardExpanded && vitiBoardZoom > 1 && vitiActiveZone === 'all') {
+    applyViticultureBoardZoom(1, 'all');
+  }
+}
+
+function setViticultureMatExpanded(expanded) {
+  vitiMatExpanded = Boolean(expanded);
+  const gv = $('game-view');
+  const btn = $('btn-viti-expand-mat');
+  if (vitiMatExpanded && vitiBoardExpanded) setViticultureBoardExpanded(false);
+  if (gv) gv.classList.toggle('viti-expanded-mat', vitiMatExpanded);
+  if (btn) btn.textContent = vitiMatExpanded ? '✕ ย่อไร่' : '⤢ ขยายไร่';
+}
+
+function resetViticultureZoomState() {
+  setViticultureBoardExpanded(false);
+  setViticultureMatExpanded(false);
+  applyViticultureBoardZoom(1, 'all');
+}
+
+function initViticultureZoomControls() {
+  syncTouchLayoutClass();
+  window.addEventListener('resize', syncTouchLayoutClass);
+
+  const expandBtn = $('btn-viti-expand');
+  if (expandBtn) {
+    expandBtn.onclick = () => {
+      SFX.click();
+      setViticultureBoardExpanded(!vitiBoardExpanded);
+    };
+  }
+  const matExpandBtn = $('btn-viti-expand-mat');
+  if (matExpandBtn) {
+    matExpandBtn.onclick = () => {
+      SFX.click();
+      setViticultureMatExpanded(!vitiMatExpanded);
+    };
+  }
+  const zoomInBtn = $('btn-viti-zoom-in');
+  if (zoomInBtn) {
+    zoomInBtn.onclick = () => {
+      SFX.click();
+      applyViticultureBoardZoom(vitiBoardZoom + 0.35);
+    };
+  }
+  const zoomOutBtn = $('btn-viti-zoom-out');
+  if (zoomOutBtn) {
+    zoomOutBtn.onclick = () => {
+      SFX.click();
+      const next = Math.max(1, vitiBoardZoom - 0.35);
+      applyViticultureBoardZoom(next, next <= 1.02 ? 'all' : null);
+    };
+  }
+
+  document.querySelectorAll('.viti-zone-btn').forEach((btn) => {
+    btn.onclick = () => {
+      SFX.click();
+      const zone = btn.dataset.zone || 'all';
+      if (zone === 'all') {
+        applyViticultureBoardZoom(1, 'all');
+      } else {
+        const targetZoom = zone === 'wakeup' ? 1.85 : 1.7;
+        applyViticultureBoardZoom(Math.max(vitiBoardZoom, targetZoom), zone);
+      }
+    };
+  });
+
+  // Two-finger pinch-to-zoom on Viticulture board
+  const fit = $('board-viewport-fit');
+  if (fit) {
+    let pinchStartDist = 0;
+    let pinchStartZoom = 1;
+    fit.addEventListener(
+      'touchstart',
+      (ev) => {
+        if (ev.touches.length === 2) {
+          pinchStartDist = Math.hypot(
+            ev.touches[0].clientX - ev.touches[1].clientX,
+            ev.touches[0].clientY - ev.touches[1].clientY
+          );
+          pinchStartZoom = vitiBoardZoom;
+        }
+      },
+      { passive: true }
+    );
+    fit.addEventListener(
+      'touchmove',
+      (ev) => {
+        if (ev.touches.length === 2 && pinchStartDist > 10) {
+          const curDist = Math.hypot(
+            ev.touches[0].clientX - ev.touches[1].clientX,
+            ev.touches[0].clientY - ev.touches[1].clientY
+          );
+          const ratio = curDist / pinchStartDist;
+          applyViticultureBoardZoom(pinchStartZoom * ratio);
+        }
+      },
+      { passive: true }
+    );
+  }
+}
+
+async function sendAction(action, options = {}) {
+  if (ACTION_IN_FLIGHT || !SNAPSHOT) return false;
+  if (!options.skipConfirm && shouldConfirmTouchActions()) {
+    const approved = await requestTouchActionConfirmation(action, SNAPSHOT);
+    if (!approved) return false;
+  }
+  if (ACTION_IN_FLIGHT || !SNAPSHOT) return false;
+  if (typeof options.onConfirmed === 'function') {
+    try {
+      options.onConfirmed();
+    } catch {}
+  }
   ACTION_IN_FLIGHT = true;
   SYNC_GENERATION += 1;
   document.body.classList.add('action-busy');
@@ -747,9 +1391,11 @@ async function sendAction(action) {
     SYNC_GENERATION += 1;
     if (modalSeq === beforeSeq) closeModal();
     applyApiSnapshot(res);
+    return true;
   } catch (err) {
     needsResync = true;
     showToast(err.message, true);
+    return false;
   } finally {
     ACTION_IN_FLIGHT = false;
     document.body.classList.remove('action-busy');
@@ -1034,17 +1680,70 @@ function formatIdleHint(lastActivityAt, idleTimeoutMs = 600000) {
 }
 
 function gameTypeBadgeHtml(gameType) {
-  return gameType === 'azul'
-    ? '<span class="game-type-badge azul">💠 Azul</span>'
-    : '<span class="game-type-badge">🍷 วิถีแห่งไวน์</span>';
+  if (gameType === 'azul') return `<span class="game-type-badge azul">${t('gameBadge_azul')}</span>`;
+  if (gameType === 'loveletter') return `<span class="game-type-badge loveletter">${t('gameBadge_loveletter')}</span>`;
+  return `<span class="game-type-badge">${t('gameBadge_viticulture')}</span>`;
 }
 
 function getGameDisplayName(gameType) {
-  return gameType === 'azul' ? 'Azul: ศาลาฤดูร้อน' : 'วิถีแห่งไวน์';
+  if (gameType === 'azul') return t('gameName_azul');
+  if (gameType === 'loveletter') return t('gameName_loveletter');
+  return t('gameName_viticulture');
+}
+
+function renderLobbyLanguageControls() {
+  const slot = $('lobby-lang-slot');
+  if (slot) {
+    slot.innerHTML = renderLangSwitcherHtml('lobby-lang');
+    bindLangSwitchers(slot);
+  }
+  const hint = $('lobby-top-hint');
+  if (hint) {
+    hint.textContent = isZh()
+      ? '🎲 桌游大厅 • 支持 简体中文 / ภาษาไทย 随时切换'
+      : '🎲 Board Game Lounge • รองรับ ภาษาไทย / 简体中文 เปลี่ยนภาษาได้ทันที';
+  }
+  // Update the 3 game hub cards in lobby
+  for (const gt of ['viticulture', 'azul', 'loveletter']) {
+    const card = document.querySelector(`.game-hub-card[data-game="${gt}"]`);
+    if (!card) continue;
+    const titleEl = card.querySelector('.game-hub-title');
+    const playersEl = card.querySelector('.game-hub-players');
+    const subEl = card.querySelector('.game-hub-sub');
+    if (titleEl) titleEl.textContent = t(`hubTitle_${gt}`);
+    if (playersEl) playersEl.textContent = t(`hubPlayers_${gt}`);
+    if (subEl) subEl.textContent = t(`hubSub_${gt}`);
+  }
+  if ($('btn-lobby-guide')) $('btn-lobby-guide').textContent = t('btnGuide');
+  if ($('btn-lobby-practice')) $('btn-lobby-practice').textContent = t('btnPractice');
+  if ($('btn-lobby-bot-practice')) $('btn-lobby-bot-practice').textContent = t('btnPlayBotPractice');
+}
+
+async function startPracticeVsBot(gameType = selectedGameType) {
+  const gt = gameType === 'azul' ? 'azul' : gameType === 'loveletter' ? 'loveletter' : 'viticulture';
+  try {
+    SFX.click();
+    showToast(t('practiceStarting'));
+    const nameInput = $('player-name')?.value?.trim();
+    const playerName = nameInput || (isZh() ? '新手玩家' : 'ผู้เล่นฝึกหัด');
+    const created = await api('/api/rooms', { name: playerName, color: selectedColor, gameType: gt });
+    saveSession({ code: created.code, playerId: created.playerId, token: created.token, role: 'player' });
+    const botCount = gt === 'loveletter' ? 2 : 1;
+    for (let i = 0; i < botCount; i++) {
+      await api(`/api/rooms/${created.code}/bot`, {});
+    }
+    const started = await api(`/api/rooms/${created.code}/start`, {});
+    setPracticeCoachEnabled(true);
+    applyRoomSnapshot(started.snapshot, started.version, { force: true });
+    connectSSE();
+    showToast(t('practiceStarted'));
+  } catch (err) {
+    showToast(err.message, true);
+  }
 }
 
 function selectLobbyGame(gameType) {
-  selectedGameType = gameType === 'azul' ? 'azul' : 'viticulture';
+  selectedGameType = gameType === 'azul' ? 'azul' : gameType === 'loveletter' ? 'loveletter' : 'viticulture';
   try {
     localStorage.setItem('boardgame_selected_game', selectedGameType);
   } catch {
@@ -1056,46 +1755,21 @@ function selectLobbyGame(gameType) {
   });
 
   const isAzul = selectedGameType === 'azul';
+  const isLL = selectedGameType === 'loveletter';
   const hero = $('hero-banner');
-  if (hero) hero.classList.toggle('azul-theme', isAzul);
+  if (hero) {
+    hero.classList.toggle('azul-theme', isAzul);
+    hero.classList.toggle('ll-theme', isLL);
+  }
 
-  if ($('hero-badge')) {
-    $('hero-badge').textContent = isAzul
-      ? 'Azul: Summer Pavilion • 132 กระเบื้องสี • 2–4 ผู้เล่น'
-      : 'Viticulture Essential Edition • 232 การ์ดมาตรฐาน • 1–6 ผู้เล่น';
-  }
-  if ($('hero-title')) {
-    $('hero-title').textContent = isAzul ? '💠 Azul: ศาลาฤดูร้อน' : '🍷 วิถีแห่งไวน์';
-  }
-  if ($('hero-desc')) {
-    $('hero-desc').textContent = isAzul
-      ? 'เลือกหยิบกระเบื้องสีจากจานหยิบกระเบื้อง ต่อเติมดาว 7 ดวงในศาลาฤดูร้อน 6 รอบ ชิงโบนัสเสา รูปปั้น และหน้าต่าง!'
-      : 'สืบทอดไร่องุ่นในแคว้นทัสคานี ปลูกองุ่น บ่มไวน์ ส่งออเดอร์ และพิชิต 20 คะแนนไปกับเพื่อน';
-  }
-  if ($('lobby-color-label')) {
-    $('lobby-color-label').textContent = isAzul ? 'เลือกสีประจำตัวผู้เล่น' : 'เลือกสีประจำไร่องุ่น';
-  }
-  if ($('btn-create-room')) {
-    $('btn-create-room').textContent = isAzul ? 'สร้างห้อง Azul: ศาลาฤดูร้อน' : 'สร้างห้อง วิถีแห่งไวน์';
-  }
-  if ($('guide-rules-title')) {
-    $('guide-rules-title').textContent = isAzul ? 'วิธีเล่น Azul ฉบับย่อ' : 'วิธีเล่นฉบับย่อ';
-  }
-  if ($('guide-rules-list')) {
-    $('guide-rules-list').innerHTML = isAzul
-      ? `
-        <li><strong>เล่น 6 รอบ:</strong> แต่ละรอบจะมี <strong>สีตัวแทน (Wild)</strong> ประจำรอบ (ม่วง → เขียว → ส้ม → เหลือง → น้ำเงิน → แดง)</li>
-        <li><strong>ช่วงที่ 1 หยิบกระเบื้อง:</strong> เลือกสีจากจานหยิบกระเบื้อง (2 คน=5 จาน, 3 คน=7 จาน, 4 คน=9 จาน) + รับสีตัวแทนพ่วง 1 ชิ้นหากมีอยู่ในจานนั้น หรือหยิบจากลานกลาง</li>
-        <li><strong>ช่วงที่ 2 วางกระเบื้องลงดาว:</strong> จ่ายกระเบื้องครบตามเลขช่อง 1–6 (ต้องมีสีจริงอย่างน้อย 1 ชิ้น) รับคะแนนเชื่อมติดกัน</li>
-        <li><strong>โบนัสพิเศษ:</strong> ล้อมรอบ <strong>เสา (+1), รูปปั้น (+2), หน้าต่าง (+3 ครบทั้ง 6 สี)</strong> เพื่อหยิบกระเบื้องฟรีจากอุปทานกลาง!</li>
-      `
-      : `
-        <li><strong>1 ปี มี 4 ฤดู:</strong> ใบไม้ผลิ (ตารางตื่นนอน) → ฤดูร้อน (ช่องวงรีเหลือง) → ใบไม้ร่วง (รับผู้มาเยือน) → ฤดูหนาว (ช่องวงรีน้ำเงิน)</li>
-        <li><strong>การวางคนงานจริง:</strong> ลากตัวคนงานจากแถบกลางมือไพ่ขึ้นไปวางบนช่องวงรีที่ส่องแสง หรือคลิกหยิบแล้วคลิกช่องได้เลย</li>
-        <li><strong>Grande Worker:</strong> คนงานตัวใหญ่สามารถลงทับช่องแอ็กชันที่เต็มแล้วได้</li>
-        <li><strong>เงื่อนไขชนะ:</strong> เมื่อมีผู้เล่นทำถึง <strong>20 คะแนน</strong> ให้เล่นจนจบปีนั้น ผู้มีคะแนนสูงสุดเป็นฝ่ายชนะ!</li>
-      `;
-  }
+  if ($('hero-badge')) $('hero-badge').textContent = t(`heroBadge_${selectedGameType}`);
+  if ($('hero-title')) $('hero-title').textContent = t(`heroTitle_${selectedGameType}`);
+  if ($('hero-desc')) $('hero-desc').textContent = t(`heroDesc_${selectedGameType}`);
+  if ($('lobby-color-label')) $('lobby-color-label').textContent = isAzul || isLL ? t('colorLabelPlayer') : t('colorLabelViti');
+  if ($('btn-create-room')) $('btn-create-room').textContent = t(`createRoom_${selectedGameType}`);
+  if ($('guide-rules-title')) $('guide-rules-title').textContent = t(`guideTitle_${selectedGameType}`);
+  if ($('guide-rules-list')) $('guide-rules-list').innerHTML = t(`guideHtml_${selectedGameType}`);
+  renderLobbyLanguageControls();
 }
 
 function getAzulCtx() {
@@ -1114,38 +1788,60 @@ function getAzulCtx() {
     get soundEnabled() {
       return soundEnabled;
     },
+    isMobileOrTabletMode,
+    shouldConfirmTouchActions,
     applyApiSnapshot,
     openGameMenuModal: () => openGameMenuFn?.(),
     openSpectatorRosterModal,
     onToggleSound: () => {
       soundEnabled = !soundEnabled;
       const vBtn = $('btn-hud-sound');
-      if (vBtn) vBtn.textContent = soundEnabled ? '🔊 เสียง' : '🔇 ปิดเสียง';
+      if (vBtn) vBtn.textContent = soundEnabled ? t('soundOn') : t('soundOff');
       if (soundEnabled) SFX.click();
     },
+    t,
+    isZh,
+    getLang,
+    toggleLang,
+    localizeText,
+    localizeSubtree,
+    renderLangSwitcherHtml,
+    bindLangSwitchers,
+    openGameGuideModal: (gt, opts = {}) => openGameGuideModal(gt, getAzulCtx(), opts),
+    startPracticeVsBot,
+    canStartPracticeVsBot: () => !SNAPSHOT || !SNAPSHOT.started,
+    renderCoachBarHtml,
+    isPracticeCoachEnabled,
+    setPracticeCoachEnabled: (v) => {
+      setPracticeCoachEnabled(v);
+      render();
+    },
+    onRefreshRender: () => render(),
   };
 }
 
 function updatePageTitle(game, isMyAction) {
   if (!SNAPSHOT) {
-    document.title = 'Board Game Lounge — วิถีแห่งไวน์ & Azul: Summer Pavilion';
+    document.title = t('pageTitleLobby');
     return;
   }
   const gameTitle = getGameDisplayName(SNAPSHOT.gameType);
   if (!game) {
-    document.title = `ห้องรอ ${SNAPSHOT.code} — ${gameTitle}`;
+    document.title = isZh() ? `等待房间 ${SNAPSHOT.code} — ${gameTitle}` : `ห้องรอ ${SNAPSHOT.code} — ${gameTitle}`;
     return;
   }
-  if (SNAPSHOT.gameType === 'azul') return;
+  if (SNAPSHOT.gameType === 'azul' || SNAPSHOT.gameType === 'loveletter') return;
   if (isMyAction) {
-    document.title = '🔔 ตาคุณแล้ว! — วิถีแห่งไวน์';
+    document.title = isZh() ? `🔔 轮到你了！ — ${gameTitle}` : `🔔 ตาคุณแล้ว! — ${gameTitle}`;
     return;
   }
   if (game.phase === 'gameover') {
-    document.title = '🏆 จบเกม — วิถีแห่งไวน์';
+    document.title = isZh() ? `🏆 游戏结束 — ${gameTitle}` : `🏆 จบเกม — ${gameTitle}`;
     return;
   }
-  document.title = `ปีที่ ${game.year} (${phaseLabel(game.phase)}) — วิถีแห่งไวน์`;
+  document.title = isZh()
+    ? `第 ${game.year} 年 (${localizeText(phaseLabel(game.phase))}) — ${gameTitle}`
+    : `ปีที่ ${game.year} (${phaseLabel(game.phase)}) — ${gameTitle}`;
 }
 
 function renderAccountUi() {
@@ -1193,7 +1889,7 @@ function renderAccountUi() {
           <div>
             ${gameTypeBadgeHtml(r.gameType)}
             <strong>ห้อง ${escapeHtml(r.code)}</strong> (หัวหน้าห้อง: ${escapeHtml(r.hostName)})
-            <span class="muted-label">• ${r.started ? `${phaseLabel(r.phase)} ${r.gameType === 'azul' ? `รอบ ${r.year}` : `ปี ${r.year}`}` : `รอเริ่มเกม (${r.playerCount} คน)`}</span>
+            <span class="muted-label">• ${r.started ? `${phaseLabel(r.phase)} ${r.gameType === 'azul' || r.gameType === 'loveletter' ? `รอบ ${r.year}` : `ปี ${r.year}`}` : `รอเริ่มเกม (${r.playerCount} คน)`}</span>
           </div>
         `;
         const btn = document.createElement('button');
@@ -1229,7 +1925,7 @@ function renderAccountUi() {
         card.innerHTML = `
           <div>
             <div style="font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap">${gameTypeBadgeHtml(s.gameType)} <span>${escapeHtml(s.title)}</span></div>
-            <div class="muted-label">บันทึกเมื่อ ${escapeHtml(dt)} • ${s.gameType === 'azul' ? `รอบที่ ${s.year}` : `ปีที่ ${s.year}`} (${phaseLabel(s.phase)})</div>
+            <div class="muted-label">บันทึกเมื่อ ${escapeHtml(dt)} • ${s.gameType === 'azul' || s.gameType === 'loveletter' ? `รอบที่ ${s.year}` : `ปีที่ ${s.year}`} (${phaseLabel(s.phase)})</div>
             <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px">${playerBadges}</div>
           </div>
         `;
@@ -1272,6 +1968,11 @@ function renderAccountUi() {
       savesList.innerHTML = '';
     }
   }
+  if (isZh()) {
+    localizeSubtree($('account-bar'), 'zh');
+    localizeSubtree($('resume-banner'), 'zh');
+    localizeSubtree($('saved-games-panel'), 'zh');
+  }
 }
 
 async function fetchAccountOverview() {
@@ -1297,7 +1998,9 @@ async function refreshPublicRooms() {
     const allRooms = data.rooms || [];
     const rooms = roomFilterGame === 'all' ? allRooms : allRooms.filter((r) => (r.gameType || 'viticulture') === roomFilterGame);
     if (rooms.length === 0) {
-      list.innerHTML = '<div class="muted-label">ยังไม่มีห้องที่เปิดอยู่ กด "สร้างห้องใหม่" ด้านบนได้เลย</div>';
+      list.innerHTML = `<div class="muted-label">${
+        isZh() ? '当前暂无公开房间，请点击上方按钮「创建房间」开始游戏' : 'ยังไม่มีห้องที่เปิดอยู่ กด "สร้างห้องใหม่" ด้านบนได้เลย'
+      }</div>`;
       return;
     }
     list.innerHTML = '';
@@ -1377,8 +2080,9 @@ async function refreshPublicRooms() {
       card.appendChild(actions);
       list.appendChild(card);
     }
+    if (isZh()) localizeSubtree(list, 'zh');
   } catch {
-    list.innerHTML = '<div class="muted-label">ไม่สามารถโหลดรายการห้องได้ในขณะนี้</div>';
+    list.innerHTML = `<div class="muted-label">${isZh() ? '暂时无法加载房间列表' : 'ไม่สามารถโหลดรายการห้องได้ในขณะนี้'}</div>`;
   }
 }
 
@@ -1420,10 +2124,14 @@ function renderLobby() {
   $('lobby-view').classList.remove('hidden');
   $('game-view').classList.add('hidden');
   $('azul-game-view').classList.add('hidden');
+  $('loveletter-game-view').classList.add('hidden');
   lastPhaseKey = null;
   wasMyTurn = false;
   resetHandTracker();
   resetAzulUiState();
+  resetLoveLetterUiState();
+  resetViticultureZoomState();
+  cancelPendingTouchConfirm();
   updatePageTitle(null, false);
 
   if (!SNAPSHOT) {
@@ -1441,6 +2149,7 @@ function renderLobby() {
         if (!SNAPSHOT && !document.hidden) refreshPublicRooms();
       }, 4000);
     }
+    localizeSubtree($('lobby-view'), getLang());
     return;
   }
 
@@ -1456,8 +2165,13 @@ function renderLobby() {
   const maxPlayers = SNAPSHOT.maxPlayers || (SNAPSHOT.gameType === 'azul' ? 4 : 6);
   const badgeEl = $('waiting-game-badge');
   if (badgeEl) {
-    badgeEl.className = `game-type-badge ${SNAPSHOT.gameType === 'azul' ? 'azul' : ''}`;
-    badgeEl.textContent = SNAPSHOT.gameType === 'azul' ? '💠 Azul: ศาลาฤดูร้อน' : '🍷 วิถีแห่งไวน์';
+    badgeEl.className = `game-type-badge ${SNAPSHOT.gameType === 'azul' ? 'azul' : SNAPSHOT.gameType === 'loveletter' ? 'loveletter' : ''}`;
+    badgeEl.textContent =
+      SNAPSHOT.gameType === 'azul'
+        ? '💠 Azul: ศาลาฤดูร้อน'
+        : SNAPSHOT.gameType === 'loveletter'
+          ? '💌 Love Letter'
+          : '🍷 วิถีแห่งไวน์';
   }
   if ($('waiting-max-players')) $('waiting-max-players').textContent = maxPlayers;
   $('waiting-room-code').textContent = SNAPSHOT.code;
@@ -1527,7 +2241,7 @@ function renderLobby() {
     ? '👁️ คุณกำลังอยู่ในโหมดผู้เข้าชม — รอหัวหน้าห้องเริ่มเกม หรือพูดคุยในแชทด้านล่างได้เลย'
     : 'รอหัวหน้าห้องกดเริ่มเกม...';
   $('btn-add-bot').disabled = SNAPSHOT.lobby.length >= maxPlayers;
-  const minPlayers = SNAPSHOT.minPlayers || (SNAPSHOT.gameType === 'azul' ? 2 : 1);
+  const minPlayers = SNAPSHOT.minPlayers || (SNAPSHOT.gameType === 'azul' || SNAPSHOT.gameType === 'loveletter' ? 2 : 1);
   const startBtn = $('btn-start-game');
   if (startBtn) {
     startBtn.disabled = SNAPSHOT.lobby.length < minPlayers;
@@ -1542,6 +2256,8 @@ function renderLobby() {
     waitChat.innerHTML = formatChatMessagesHtml(SNAPSHOT.chat);
     waitChat.scrollTop = waitChat.scrollHeight;
   }
+  renderLobbyLanguageControls();
+  localizeSubtree($('lobby-view'), getLang());
 }
 
 // --- Rendering: Active Game ---
@@ -2065,14 +2781,28 @@ function render() {
 
   if (SNAPSHOT.gameType === 'azul' || SNAPSHOT.game.gameType === 'azul') {
     $('game-view').classList.add('hidden');
+    $('loveletter-game-view').classList.add('hidden');
     closeIntroOverlay(false);
     const azulRoot = $('azul-game-view');
     azulRoot.classList.remove('hidden');
     renderAzulGame(azulRoot, SNAPSHOT, getAzulCtx());
+    localizeSubtree(azulRoot, getLang());
+    return;
+  }
+
+  if (SNAPSHOT.gameType === 'loveletter' || SNAPSHOT.game.gameType === 'loveletter') {
+    $('game-view').classList.add('hidden');
+    $('azul-game-view').classList.add('hidden');
+    closeIntroOverlay(false);
+    const llRoot = $('loveletter-game-view');
+    llRoot.classList.remove('hidden');
+    renderLoveLetterGame(llRoot, SNAPSHOT, getAzulCtx());
+    localizeSubtree(llRoot, getLang());
     return;
   }
 
   $('azul-game-view').classList.add('hidden');
+  $('loveletter-game-view').classList.add('hidden');
   $('game-view').classList.remove('hidden');
 
   const game = SNAPSHOT.game;
@@ -2147,7 +2877,38 @@ function render() {
       }
     }
   }
+  const hudLangBtn = $('btn-hud-lang');
+  if (hudLangBtn) {
+    hudLangBtn.textContent = t('langSwitchLabel');
+    hudLangBtn.title = t('langSwitchTitle');
+  }
+  const hudPracBtn = $('btn-hud-practice');
+  if (hudPracBtn) hudPracBtn.textContent = t('btnPracticeShort');
+  const coachSlot = $('viti-coach-slot');
+  if (coachSlot) {
+    coachSlot.innerHTML = renderCoachBarHtml(SNAPSHOT);
+    const dismissBtn = coachSlot.querySelector('[data-coach-dismiss]');
+    if (dismissBtn) {
+      dismissBtn.onclick = () => {
+        SFX.click();
+        setPracticeCoachEnabled(false);
+        render();
+      };
+    }
+    const openBtn = coachSlot.querySelector('[data-coach-open-guide]');
+    if (openBtn) {
+      openBtn.onclick = () => {
+        SFX.click();
+        openGameGuideModal('viticulture', getAzulCtx(), { initialTab: 'guide' });
+      };
+    }
+  }
   handleAutomaticModals(game, self);
+  localizeSubtree($('game-view'), getLang());
+  if ($('season-splash')) localizeSubtree($('season-splash'), getLang());
+  if ($('intro-overlay') && !$('intro-overlay').classList.contains('hidden')) {
+    localizeSubtree($('intro-overlay'), getLang());
+  }
 }
 
 function renderScoreboard(game, self) {
@@ -2305,7 +3066,7 @@ function renderWakeUp(game, self, isMyTurn) {
             const okBtn = document.createElement('button');
             okBtn.className = 'btn btn-primary';
             okBtn.textContent = `✅ ยืนยันเลือกแถวที่ ${item.row}`;
-            okBtn.onclick = () => sendAction({ type: 'choose_wakeup', row: item.row });
+            okBtn.onclick = () => sendAction({ type: 'choose_wakeup', row: item.row }, { skipConfirm: true });
 
             footer.append(cancelBtn, okBtn);
           });
@@ -5119,9 +5880,49 @@ function openConfirmModal(title, message, confirmLabel, onConfirm, isDanger = tr
 }
 
 async function init() {
-  CONFIG = await api('/api/config');
+  RAW_CONFIG = await api('/api/config');
+  CONFIG = localizeConfig(RAW_CONFIG, getLang());
   renderColorPicker();
   selectLobbyGame(selectedGameType);
+
+  onLangChange(() => {
+    SFX.click();
+    CONFIG = localizeConfig(RAW_CONFIG, getLang());
+    SNAPSHOT = localizeSnapshot(RAW_SNAPSHOT, getLang());
+    renderColorPicker();
+    if (!SNAPSHOT || !SNAPSHOT.started || !SNAPSHOT.game) {
+      selectLobbyGame(selectedGameType);
+      renderLobby();
+    } else {
+      render();
+    }
+    refreshOpenGuideModal(getAzulCtx());
+  });
+
+  if ($('btn-lobby-guide')) {
+    $('btn-lobby-guide').onclick = () => {
+      SFX.click();
+      openGameGuideModal(selectedGameType, getAzulCtx(), { initialTab: 'guide' });
+    };
+  }
+  if ($('btn-lobby-practice')) {
+    $('btn-lobby-practice').onclick = () => {
+      SFX.click();
+      openGameGuideModal(selectedGameType, getAzulCtx(), { initialTab: 'practice' });
+    };
+  }
+  if ($('btn-lobby-bot-practice')) {
+    $('btn-lobby-bot-practice').onclick = () => startPracticeVsBot(selectedGameType);
+  }
+  if ($('btn-hud-lang')) {
+    $('btn-hud-lang').onclick = () => toggleLang();
+  }
+  if ($('btn-hud-practice')) {
+    $('btn-hud-practice').onclick = () => {
+      SFX.click();
+      openGameGuideModal('viticulture', getAzulCtx(), { initialTab: 'practice' });
+    };
+  }
 
   document.querySelectorAll('.game-hub-card').forEach((card) => {
     card.onclick = () => {
@@ -5320,6 +6121,9 @@ async function init() {
     wasMyTurn = false;
     resetHandTracker();
     resetAzulUiState();
+    resetLoveLetterUiState();
+  resetViticultureZoomState();
+  cancelPendingTouchConfirm();
     closeModal();
     closeIntroOverlay(false);
     render();
@@ -5357,6 +6161,7 @@ async function init() {
     const isSpec = isSpectatorViewer();
     const isHost = !isSpec && SNAPSHOT?.hostId === SNAPSHOT?.viewerId;
     const isAzul = SNAPSHOT?.gameType === 'azul';
+    const isLL = SNAPSHOT?.gameType === 'loveletter';
     openModal(`☰ เมนูเกม (ห้อง ${SNAPSHOT?.code || ''})${isSpec ? ' • ผู้เข้าชม' : ''}`, (body, footer) => {
       const sec = document.createElement('div');
       sec.className = 'menu-section';
@@ -5370,7 +6175,9 @@ async function init() {
           try {
             const title = isAzul
               ? `Azul รอบที่ ${SNAPSHOT.game.round} — ห้อง ${SNAPSHOT.code}`
-              : `ปีที่ ${SNAPSHOT.game.year} — ${phaseLabel(SNAPSHOT.game.phase)} (${SNAPSHOT.code})`;
+              : isLL
+                ? `Love Letter รอบที่ ${SNAPSHOT.game.round} — ห้อง ${SNAPSHOT.code}`
+                : `ปีที่ ${SNAPSHOT.game.year} — ${phaseLabel(SNAPSHOT.game.phase)} (${SNAPSHOT.code})`;
             await api('/api/saves', { roomCode: SNAPSHOT.code, title });
             closeModal();
             showToast('💾 เซฟเกมเก็บไว้เรียบร้อยแล้ว!');
@@ -5409,7 +6216,7 @@ async function init() {
 
       sec.append(rosterBtn, copyBtn);
 
-      if (!isAzul && SNAPSHOT?.game?.familyChronicle) {
+      if (!isAzul && !isLL && SNAPSHOT?.game?.familyChronicle) {
         const treeBtn = document.createElement('button');
         treeBtn.className = 'choice-card';
         treeBtn.innerHTML = '<strong>🌳 ผังตระกูล &amp; ปมขัดแย้ง</strong><div class="muted-label">ดูลำดับสายเลือด พ่อแม่ของแต่ละคน และเรื่องราวความขัดแย้งประจำเกม</div>';
@@ -5420,6 +6227,18 @@ async function init() {
         sec.appendChild(treeBtn);
       }
 
+      const confirmOn = shouldConfirmTouchActions();
+      const confirmPref = getTouchConfirmPref();
+      const confirmBtn = document.createElement('button');
+      confirmBtn.className = 'choice-card';
+      confirmBtn.innerHTML = `<strong>🛡️ ยืนยันทุกการกระทำ (มือถือ/iPad): ${confirmOn ? 'เปิดอยู่' : 'ปิดอยู่'}</strong><div class="muted-label">${confirmPref === 'auto' ? 'โหมดอัตโนมัติ (เปิดบนมือถือ/iPad, ปิดบนคอมพิวเตอร์) — แตะเพื่อสลับ' : 'ตั้งค่าด้วยตนเอง — แตะเพื่อสลับเปิด/ปิด'}</div>`;
+      confirmBtn.onclick = () => {
+        SFX.click();
+        setTouchConfirmPref(confirmOn ? 'off' : 'on');
+        closeModal();
+        showToast(confirmOn ? 'ปิดการยืนยันทุกการกระทำแล้ว' : '🛡️ เปิดการยืนยันทุกการกระทำแล้ว');
+      };
+
       const soundBtn = document.createElement('button');
       soundBtn.className = 'choice-card';
       soundBtn.innerHTML = `<strong>${soundEnabled ? '🔇 ปิดเสียงเอฟเฟกต์' : '🔊 เปิดเสียงเอฟเฟกต์'}</strong>`;
@@ -5428,16 +6247,40 @@ async function init() {
         closeModal();
       };
 
-      const rulesBtn = document.createElement('button');
-      rulesBtn.className = 'choice-card';
-      rulesBtn.innerHTML = '<strong>📖 เปิดคู่มือและกติกาการเล่น</strong>';
-      rulesBtn.onclick = () => {
+      const langBtn = document.createElement('button');
+      langBtn.className = 'choice-card';
+      langBtn.setAttribute('data-no-i18n', '1');
+      langBtn.innerHTML = `<strong>${t('langMenuTitle')}</strong><div class="muted-label">${t('langMenuSub')}</div>`;
+      langBtn.onclick = () => {
         closeModal();
-        if (isAzul) showAzulRulesModal(getAzulCtx());
-        else $('rules-backdrop').classList.remove('hidden');
+        toggleLang();
       };
 
-      sec.append(soundBtn, rulesBtn);
+      const coachOn = isPracticeCoachEnabled();
+      const coachBtn = document.createElement('button');
+      coachBtn.className = 'choice-card';
+      coachBtn.setAttribute('data-no-i18n', '1');
+      coachBtn.innerHTML = `<strong>${coachOn ? t('coachToggleOn') : t('coachToggleOff')}</strong><div class="muted-label">${
+        isZh()
+          ? '在游戏顶部显示实时回合教学提示栏（新手推荐）'
+          : 'แสดงแถบโค้ชแนะนำวิธีเล่นทีละตาด้านบนของหน้าจอ (เหมาะสำหรับมือใหม่)'
+      }</div>`;
+      coachBtn.onclick = () => {
+        SFX.click();
+        setPracticeCoachEnabled(!coachOn);
+        closeModal();
+        render();
+      };
+
+      const rulesBtn = document.createElement('button');
+      rulesBtn.className = 'choice-card';
+      rulesBtn.innerHTML = '<strong>📖 เปิดคู่มือ ตัวอย่าง และฝึกสอนการเล่น</strong>';
+      rulesBtn.onclick = () => {
+        closeModal();
+        openGameGuideModal(isAzul ? 'azul' : isLL ? 'loveletter' : 'viticulture', getAzulCtx(), { initialTab: 'guide' });
+      };
+
+      sec.append(langBtn, coachBtn, confirmBtn, soundBtn, rulesBtn);
 
       const dangerZone = document.createElement('div');
       dangerZone.className = 'menu-danger-zone';
@@ -5556,7 +6399,10 @@ async function init() {
       closeModal();
     }
   });
-  $('btn-hud-rules').onclick = () => $('rules-backdrop').classList.remove('hidden');
+  $('btn-hud-rules').onclick = () => {
+    SFX.click();
+    openGameGuideModal('viticulture', getAzulCtx(), { initialTab: 'guide' });
+  };
   $('btn-hud-chronicle').onclick = () => {
     SFX.click();
     if (SNAPSHOT?.game) startGameIntro(SNAPSHOT.game, { startAtTree: true });
@@ -5572,6 +6418,7 @@ async function init() {
     if (SESSION) verifyAndReconnectRoom();
   });
 
+  initViticultureZoomControls();
   if (SESSION) {
     connectSSE();
   } else if (urlRoom && urlSpectate) {

@@ -19,6 +19,15 @@ let azulRevealedGameKey = null;
 let azulOrderAutoCloseTimer = null;
 let azulOrderShuffleTimer = null;
 
+// Mobile / iPad Board Expand & SVG Partial Zoom/Pan state
+let azulExpandMode = null; // null | 'board' | 'table'
+let azulBoardZoom = 1; // 1.0 .. 2.5
+let azulBoardPanX = 250;
+let azulBoardPanY = 234;
+let azulBoardZone = 'all';
+let azulDraggedRecently = false;
+const AZUL_BASE_VB = { x: -18, y: -34, w: 536, h: 536, cx: 250, cy: 234 };
+
 // Authentic Azul: Summer Pavilion marbled resin jewel tones
 const RESIN_PALETTE = {
   purple: {
@@ -273,11 +282,116 @@ export function resetAzulUiState() {
   azulPrevPlayerScores = null;
   azulPrevPlayerFeatures = null;
   azulRevealedGameKey = null;
+  azulExpandMode = null;
+  azulBoardZoom = 1;
+  azulBoardPanX = AZUL_BASE_VB.cx;
+  azulBoardPanY = AZUL_BASE_VB.cy;
+  azulBoardZone = 'all';
+  azulDraggedRecently = false;
   if (azulPhaseBannerTimer) {
     clearTimeout(azulPhaseBannerTimer);
     azulPhaseBannerTimer = null;
   }
   closeAzulTurnOrderOverlay();
+}
+
+function applyAzulSvgViewBox(svgEl, pctEl = null) {
+  if (!svgEl) return;
+  const z = Math.max(1, Math.min(2.5, Math.round(azulBoardZoom * 100) / 100));
+  azulBoardZoom = z;
+  const vw = AZUL_BASE_VB.w / z;
+  const vh = AZUL_BASE_VB.h / z;
+  const minCx = AZUL_BASE_VB.x + vw / 2;
+  const maxCx = AZUL_BASE_VB.x + AZUL_BASE_VB.w - vw / 2;
+  const minCy = AZUL_BASE_VB.y + vh / 2;
+  const maxCy = AZUL_BASE_VB.y + AZUL_BASE_VB.h - vh / 2;
+  azulBoardPanX = Math.max(minCx, Math.min(maxCx, azulBoardPanX));
+  azulBoardPanY = Math.max(minCy, Math.min(maxCy, azulBoardPanY));
+  const vx = +(azulBoardPanX - vw / 2).toFixed(2);
+  const vy = +(azulBoardPanY - vh / 2).toFixed(2);
+  svgEl.setAttribute('viewBox', `${vx} ${vy} ${vw.toFixed(2)} ${vh.toFixed(2)}`);
+  svgEl.classList.toggle('is-zoomed', z > 1.02);
+  if (pctEl) pctEl.textContent = `${Math.round(z * 100)}%`;
+}
+
+function attachAzulSvgZoomPan(stageEl, svgEl, pctEl) {
+  applyAzulSvgViewBox(svgEl, pctEl);
+
+  let dragging = false;
+  let startX = 0;
+  let startY = 0;
+  let startPanX = azulBoardPanX;
+  let startPanY = azulBoardPanY;
+  let movedPx = 0;
+
+  stageEl.addEventListener('pointerdown', (ev) => {
+    if (azulBoardZoom <= 1.02 || ev.button > 0) return;
+    dragging = true;
+    movedPx = 0;
+    startX = ev.clientX;
+    startY = ev.clientY;
+    startPanX = azulBoardPanX;
+    startPanY = azulBoardPanY;
+  });
+
+  stageEl.addEventListener('pointermove', (ev) => {
+    if (!dragging || azulBoardZoom <= 1.02) return;
+    const dx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    movedPx = Math.max(movedPx, Math.hypot(dx, dy));
+    if (movedPx < 6) return;
+    const rect = svgEl.getBoundingClientRect();
+    const scaleX = (AZUL_BASE_VB.w / azulBoardZoom) / Math.max(1, rect.width);
+    const scaleY = (AZUL_BASE_VB.h / azulBoardZoom) / Math.max(1, rect.height);
+    azulBoardPanX = startPanX - dx * scaleX;
+    azulBoardPanY = startPanY - dy * scaleY;
+    applyAzulSvgViewBox(svgEl, pctEl);
+  });
+
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    if (movedPx >= 8) {
+      azulDraggedRecently = true;
+      setTimeout(() => {
+        azulDraggedRecently = false;
+      }, 120);
+    }
+  };
+  stageEl.addEventListener('pointerup', endDrag);
+  stageEl.addEventListener('pointercancel', endDrag);
+
+  // Two-finger pinch-to-zoom directly on SVG stage
+  let pinchDist = 0;
+  let pinchZoom = 1;
+  stageEl.addEventListener(
+    'touchstart',
+    (ev) => {
+      if (ev.touches.length === 2) {
+        dragging = false;
+        pinchDist = Math.hypot(
+          ev.touches[0].clientX - ev.touches[1].clientX,
+          ev.touches[0].clientY - ev.touches[1].clientY
+        );
+        pinchZoom = azulBoardZoom;
+      }
+    },
+    { passive: true }
+  );
+  stageEl.addEventListener(
+    'touchmove',
+    (ev) => {
+      if (ev.touches.length === 2 && pinchDist > 10) {
+        const cur = Math.hypot(
+          ev.touches[0].clientX - ev.touches[1].clientX,
+          ev.touches[0].clientY - ev.touches[1].clientY
+        );
+        azulBoardZoom = pinchZoom * (cur / pinchDist);
+        applyAzulSvgViewBox(svgEl, pctEl);
+      }
+    },
+    { passive: true }
+  );
 }
 
 function getOrderedPlayersForRound(game) {
@@ -445,6 +559,10 @@ function openAzulTurnOrderOverlay(game, self, ctx, { animateShuffle = false } = 
 }
 
 export function showAzulRulesModal(ctx) {
+  if (ctx.openGameGuideModal) {
+    ctx.openGameGuideModal('azul', { initialTab: 'guide' });
+    return;
+  }
   const AZ = ctx.CONFIG.AZUL;
   ctx.openModal('📖 คู่มือการเล่น Azul: Summer Pavilion (อาซูล: ศาลาฤดูร้อน)', (body, footer) => {
     body.innerHTML = `
@@ -962,9 +1080,15 @@ function renderAzulFactories(container, game, self, canDraft, ctx) {
               });
             }
           });
-          spawnFlyingTiles(flights, ctx);
-          ctx.SFX.tileSlide?.(cnt + wildCnt);
-          ctx.sendAction({ type: 'draft', source: 'factory', factoryIndex: fIdx, color: tileColor });
+          ctx.sendAction(
+            { type: 'draft', source: 'factory', factoryIndex: fIdx, color: tileColor },
+            {
+              onConfirmed: () => {
+                spawnFlyingTiles(flights, ctx);
+                ctx.SFX.tileSlide?.(cnt + wildCnt);
+              },
+            }
+          );
         };
       } else if (canDraft && isWild && hasNonWild) {
         btn.title = 'หยิบสีตัวแทนเดี่ยวไม่ได้เมื่อยังมีสีอื่นอยู่ — คลิกสีอื่นเพื่อรับพ่วง 1 ชิ้น';
@@ -1070,9 +1194,15 @@ function renderAzulFactories(container, game, self, canDraft, ctx) {
               }
             });
           }
-          spawnFlyingTiles(flights, ctx);
-          ctx.SFX.tileSlide?.(cnt + wildCnt);
-          ctx.sendAction({ type: 'draft', source: 'center', color: tileColor });
+          ctx.sendAction(
+            { type: 'draft', source: 'center', color: tileColor },
+            {
+              onConfirmed: () => {
+                spawnFlyingTiles(flights, ctx);
+                ctx.SFX.tileSlide?.(cnt + wildCnt);
+              },
+            }
+          );
         };
       }
       centerTiles.appendChild(btn);
@@ -1182,33 +1312,37 @@ function openPlacementChoiceModal(game, self, starId, spaceIndex, moves, targetS
           </div>
         `;
         btn.onclick = () => {
-          if (targetScreenPos) {
-            const trayRect = document.getElementById('azul-self-tray')?.getBoundingClientRect();
-            if (trayRect) {
-              spawnFlyingTiles(
-                [
-                  {
-                    color: mv.tileColor,
-                    isWild: mv.tileColor === wild,
-                    fromX: trayRect.left + trayRect.width * 0.45,
-                    fromY: trayRect.top + trayRect.height / 2,
-                    toX: targetScreenPos.x,
-                    toY: targetScreenPos.y,
-                    duration: 360,
-                  },
-                ],
-                ctx
-              );
+          const trayRect = document.getElementById('azul-self-tray')?.getBoundingClientRect();
+          ctx.sendAction(
+            {
+              type: 'place_tile',
+              starId,
+              spaceIndex,
+              tileColor: mv.tileColor,
+              wildCount: w,
+            },
+            {
+              onConfirmed: () => {
+                if (targetScreenPos && trayRect) {
+                  spawnFlyingTiles(
+                    [
+                      {
+                        color: mv.tileColor,
+                        isWild: mv.tileColor === wild,
+                        fromX: trayRect.left + trayRect.width * 0.45,
+                        fromY: trayRect.top + trayRect.height / 2,
+                        toX: targetScreenPos.x,
+                        toY: targetScreenPos.y,
+                        duration: 360,
+                      },
+                    ],
+                    ctx
+                  );
+                }
+                ctx.SFX.tilePlace?.();
+              },
             }
-          }
-          ctx.SFX.tilePlace?.();
-          ctx.sendAction({
-            type: 'place_tile',
-            starId,
-            spaceIndex,
-            tileColor: mv.tileColor,
-            wildCount: w,
-          });
+          );
         };
         body.appendChild(btn);
       }
@@ -1277,8 +1411,7 @@ function openKeepTilesModal(game, self, ctx) {
       submit.disabled = keptCount !== 4;
       submit.textContent = `ยืนยันเก็บ (${keptCount}/4) และทิ้งส่วนเกิน ${excess} ชิ้น`;
       submit.onclick = () => {
-        ctx.SFX.tileSlide?.(2);
-        ctx.sendAction({ type: 'keep_tiles', keepColors: kept });
+        ctx.sendAction({ type: 'keep_tiles', keepColors: kept }, { onConfirmed: () => ctx.SFX.tileSlide?.(2) });
       };
       footer.appendChild(submit);
     };
@@ -1535,9 +1668,12 @@ export function renderAzulGame(root, snapshot, ctx) {
 
   if (isMyAction && !azulWasMyTurn) ctx.SFX.yourTurn();
   azulWasMyTurn = isMyAction;
+  const azulTitleName = ctx.t ? ctx.t('gameName_azul') : 'Azul: Summer Pavilion';
   document.title = isMyAction
-    ? '🔔 ตาคุณแล้ว! — Azul: Summer Pavilion'
-    : `รอบ ${game.round}/6 (${getAzulPhaseLabel(game.phase)}) — Azul`;
+    ? (ctx.isZh?.() ? `🔔 轮到你了！ — ${azulTitleName}` : `🔔 ตาคุณแล้ว! — ${azulTitleName}`)
+    : (ctx.isZh?.()
+        ? `第 ${game.round}/6 轮 (${ctx.localizeText?.(getAzulPhaseLabel(game.phase)) || getAzulPhaseLabel(game.phase)}) — ${azulTitleName}`
+        : `รอบ ${game.round}/6 (${getAzulPhaseLabel(game.phase)}) — Azul`);
 
   const roundPillsHtml = AZ.WILD_ORDER.map((c, idx) => {
     const r = idx + 1;
@@ -1547,6 +1683,9 @@ export function renderAzulGame(root, snapshot, ctx) {
   }).join('');
 
   const spectators = snapshot.spectators || [];
+
+  root.classList.toggle('azul-expand-board', azulExpandMode === 'board');
+  root.classList.toggle('azul-expand-table', azulExpandMode === 'table');
 
   root.innerHTML = `
     <header class="azul-hud-bar">
@@ -1565,19 +1704,25 @@ export function renderAzulGame(root, snapshot, ctx) {
         <span class="pill pill-code">${ctx.escapeHtml(snapshot.code)}</span>
         <button id="azul-btn-order" class="btn btn-sm btn-hud" type="button" title="ดูลำดับการเล่นซ้ายไปขวาและผู้เริ่มคนแรก">🎲 ลำดับ</button>
         <button id="azul-btn-spectators" class="btn btn-sm btn-hud ${spectators.length === 0 && !isSpec ? 'hidden' : ''}" type="button">👁️ <span>${spectators.length}</span></button>
+        <button id="azul-btn-practice" class="btn btn-sm btn-practice-accent" type="button" data-no-i18n="1">${ctx.t ? ctx.t('btnPracticeShort') : '🎓 ฝึกสอน'}</button>
         <button id="azul-btn-rules" class="btn btn-sm btn-hud" type="button">📖 กติกา</button>
+        <button id="azul-btn-lang" class="btn btn-sm btn-hud" type="button" data-no-i18n="1" title="${ctx.t ? ctx.t('langSwitchTitle') : ''}">${ctx.t ? ctx.t('langSwitchLabel') : '🌐 中文'}</button>
         <button id="azul-btn-sound" class="btn btn-sm btn-hud" type="button">${ctx.soundEnabled ? '🔊 เสียง' : '🔇 ปิดเสียง'}</button>
         <button id="azul-btn-menu" class="btn btn-sm btn-hud" type="button">☰ เมนู</button>
       </div>
     </header>
 
+    ${ctx.renderCoachBarHtml?.(snapshot) || ''}
     <div id="azul-score-strip" class="azul-score-strip"></div>
 
     <main class="azul-arena">
       <section class="azul-panel azul-panel-table">
         <div class="azul-panel-hdr">
           <span>🏛️ อุปทาน &amp; จานหยิบ (${game.factories.length} จาน)</span>
-          <span class="azul-hdr-counters">👜 ถุง ${game.bagCount} • 🏰 หอคอย ${game.towerCount}</span>
+          <div class="azul-hdr-actions">
+            <span class="azul-hdr-counters">👜 ถุง ${game.bagCount} • 🏰 หอคอย ${game.towerCount}</span>
+            <button id="azul-btn-expand-table" class="btn btn-sm azul-expand-btn" type="button">${azulExpandMode === 'table' ? '✕ ย่อกลับ' : '⤢ ขยายจาน'}</button>
+          </div>
         </div>
         <div id="azul-table-body" class="azul-table-body"></div>
       </section>
@@ -1585,9 +1730,10 @@ export function renderAzulGame(root, snapshot, ctx) {
       <section class="azul-panel azul-panel-board">
         <div class="azul-panel-hdr">
           <span id="azul-board-owner">กระดานศาลาฤดูร้อน</span>
-          <div style="display:flex;align-items:center;gap:6px">
+          <div class="azul-hdr-actions">
             <span id="azul-peek-badge" class="badge-peek hidden">กำลังดูคู่แข่ง</span>
             <button id="azul-btn-my-board" class="btn btn-sm btn-outline hidden" type="button">กลับกระดานฉัน</button>
+            <button id="azul-btn-expand-board" class="btn btn-sm azul-expand-btn" type="button">${azulExpandMode === 'board' ? '✕ ย่อกลับ' : '⤢ ขยายกระดาน'}</button>
           </div>
         </div>
         <div id="azul-board-wrap" class="azul-board-wrap"></div>
@@ -1621,13 +1767,36 @@ export function renderAzulGame(root, snapshot, ctx) {
     ctx.SFX.click();
     openAzulTurnOrderOverlay(game, self, ctx, { animateShuffle: false });
   };
+  root.querySelector('#azul-btn-practice').onclick = () => {
+    ctx.SFX.click();
+    ctx.openGameGuideModal?.('azul', { initialTab: 'practice' });
+  };
   root.querySelector('#azul-btn-rules').onclick = () => {
     ctx.SFX.click();
     showAzulRulesModal(ctx);
   };
+  root.querySelector('#azul-btn-lang').onclick = () => {
+    ctx.toggleLang?.();
+  };
+  const azulCoachDismiss = root.querySelector('[data-coach-dismiss]');
+  if (azulCoachDismiss) {
+    azulCoachDismiss.onclick = () => {
+      ctx.SFX.click();
+      ctx.setPracticeCoachEnabled?.(false);
+    };
+  }
+  const azulCoachGuide = root.querySelector('[data-coach-open-guide]');
+  if (azulCoachGuide) {
+    azulCoachGuide.onclick = () => {
+      ctx.SFX.click();
+      ctx.openGameGuideModal?.('azul', { initialTab: 'guide' });
+    };
+  }
   root.querySelector('#azul-btn-sound').onclick = () => {
     ctx.onToggleSound();
-    root.querySelector('#azul-btn-sound').textContent = ctx.soundEnabled ? '🔊 เสียง' : '🔇 ปิดเสียง';
+    root.querySelector('#azul-btn-sound').textContent = ctx.soundEnabled
+      ? (ctx.t ? ctx.t('soundOn') : '🔊 เสียง')
+      : (ctx.t ? ctx.t('soundOff') : '🔇 ปิดเสียง');
   };
   root.querySelector('#azul-btn-menu').onclick = () => {
     ctx.SFX.click();
@@ -1636,6 +1805,16 @@ export function renderAzulGame(root, snapshot, ctx) {
   root.querySelector('#azul-btn-spectators').onclick = () => {
     ctx.SFX.click();
     ctx.openSpectatorRosterModal();
+  };
+  root.querySelector('#azul-btn-expand-table').onclick = () => {
+    ctx.SFX.click();
+    azulExpandMode = azulExpandMode === 'table' ? null : 'table';
+    renderAzulGame(root, snapshot, ctx);
+  };
+  root.querySelector('#azul-btn-expand-board').onclick = () => {
+    ctx.SFX.click();
+    azulExpandMode = azulExpandMode === 'board' ? null : 'board';
+    renderAzulGame(root, snapshot, ctx);
   };
 
   // Render Scoreboard strip strictly LEFT -> RIGHT in active round turn order (#1 -> #2 -> #3 -> #4)
@@ -1744,23 +1923,29 @@ export function renderAzulGame(root, snapshot, ctx) {
       btn.onclick = () => {
         const r = btn.getBoundingClientRect();
         const trayRect = document.getElementById('azul-self-tray')?.getBoundingClientRect();
-        if (trayRect) {
-          spawnFlyingTiles(
-            [
-              {
-                color: c,
-                isWild: c === game.wildColor,
-                fromX: r.left + r.width / 2,
-                fromY: r.top + r.height / 2,
-                toX: trayRect.left + trayRect.width * 0.45,
-                toY: trayRect.top + trayRect.height / 2,
-              },
-            ],
-            ctx
-          );
-        }
-        ctx.SFX.tileClack?.(1.18);
-        ctx.sendAction({ type: 'pick_bonus_tile', supplyIndex: idx });
+        ctx.sendAction(
+          { type: 'pick_bonus_tile', supplyIndex: idx },
+          {
+            onConfirmed: () => {
+              if (trayRect) {
+                spawnFlyingTiles(
+                  [
+                    {
+                      color: c,
+                      isWild: c === game.wildColor,
+                      fromX: r.left + r.width / 2,
+                      fromY: r.top + r.height / 2,
+                      toX: trayRect.left + trayRect.width * 0.45,
+                      toY: trayRect.top + trayRect.height / 2,
+                    },
+                  ],
+                  ctx
+                );
+              }
+              ctx.SFX.tileClack?.(1.18);
+            },
+          }
+        );
       };
     }
     slotWrap.appendChild(btn);
@@ -1797,6 +1982,24 @@ export function renderAzulGame(root, snapshot, ctx) {
   const legalMap = getLegalMovesMap(game, self, ctx);
   const boardWrap = root.querySelector('#azul-board-wrap');
 
+  // Mobile / iPad Regional Zoom & Focus Toolbar for the 7-Star Pavilion SVG
+  const zoomBar = document.createElement('div');
+  zoomBar.className = 'azul-zoom-bar';
+  zoomBar.innerHTML = `
+    <div class="azul-zoom-zones">
+      <button type="button" class="azul-zbtn ${azulBoardZone === 'all' ? 'active' : ''}" data-azone="all">ทั้งหมด</button>
+      <button type="button" class="azul-zbtn ${azulBoardZone === 'top' ? 'active' : ''}" data-azone="top">บน (แดง/ส้ม/น้ำเงิน)</button>
+      <button type="button" class="azul-zbtn ${azulBoardZone === 'center' ? 'active' : ''}" data-azone="center">กลาง</button>
+      <button type="button" class="azul-zbtn ${azulBoardZone === 'bottom' ? 'active' : ''}" data-azone="bottom">ล่าง (เขียว/ม่วง/เหลือง)</button>
+    </div>
+    <div class="azul-zoom-stepper">
+      <button id="azul-btn-zout" type="button" class="azul-zbtn" aria-label="ย่อกระดาน">−</button>
+      <button id="azul-btn-zreset" type="button" class="azul-zbtn azul-zpct" title="รีเซ็ตซูม">${Math.round(azulBoardZoom * 100)}%</button>
+      <button id="azul-btn-zin" type="button" class="azul-zbtn" aria-label="ขยายกระดาน">+</button>
+    </div>
+  `;
+  boardWrap.appendChild(zoomBar);
+
   const stage = document.createElement('div');
   stage.className = 'azul-svg-stage';
   stage.innerHTML = buildPavilionSvg(
@@ -1809,6 +2012,65 @@ export function renderAzulGame(root, snapshot, ctx) {
     diffs.justClaimedSet,
     ctx
   );
+
+  const svgEl = stage.querySelector('.azul-pavilion-svg');
+  const pctEl = zoomBar.querySelector('#azul-btn-zreset');
+  attachAzulSvgZoomPan(stage, svgEl, pctEl);
+
+  const updateZoneActive = (zone) => {
+    azulBoardZone = zone;
+    zoomBar.querySelectorAll('[data-azone]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-azone') === zone);
+    });
+  };
+  zoomBar.querySelectorAll('[data-azone]').forEach((b) => {
+    b.onclick = () => {
+      ctx.SFX.click();
+      const zone = b.getAttribute('data-azone');
+      updateZoneActive(zone);
+      if (zone === 'all') {
+        azulBoardZoom = 1;
+        azulBoardPanX = AZUL_BASE_VB.cx;
+        azulBoardPanY = AZUL_BASE_VB.cy;
+      } else if (zone === 'top') {
+        azulBoardZoom = Math.max(azulBoardZoom, 1.72);
+        azulBoardPanX = 250;
+        azulBoardPanY = 132;
+      } else if (zone === 'center') {
+        azulBoardZoom = Math.max(azulBoardZoom, 1.85);
+        azulBoardPanX = 250;
+        azulBoardPanY = 235;
+      } else if (zone === 'bottom') {
+        azulBoardZoom = Math.max(azulBoardZoom, 1.72);
+        azulBoardPanX = 250;
+        azulBoardPanY = 338;
+      }
+      applyAzulSvgViewBox(svgEl, pctEl);
+    };
+  });
+  zoomBar.querySelector('#azul-btn-zin').onclick = () => {
+    ctx.SFX.click();
+    azulBoardZoom = Math.min(2.5, azulBoardZoom + 0.35);
+    applyAzulSvgViewBox(svgEl, pctEl);
+  };
+  zoomBar.querySelector('#azul-btn-zout').onclick = () => {
+    ctx.SFX.click();
+    azulBoardZoom = Math.max(1, azulBoardZoom - 0.35);
+    if (azulBoardZoom <= 1.02) {
+      azulBoardPanX = AZUL_BASE_VB.cx;
+      azulBoardPanY = AZUL_BASE_VB.cy;
+      updateZoneActive('all');
+    }
+    applyAzulSvgViewBox(svgEl, pctEl);
+  };
+  pctEl.onclick = () => {
+    ctx.SFX.click();
+    azulBoardZoom = 1;
+    azulBoardPanX = AZUL_BASE_VB.cx;
+    azulBoardPanY = AZUL_BASE_VB.cy;
+    updateZoneActive('all');
+    applyAzulSvgViewBox(svgEl, pctEl);
+  };
 
   // Floating live score-chain preview pill over the SVG stage
   const hoverTip = document.createElement('div');
@@ -1855,36 +2117,43 @@ export function renderAzulGame(root, snapshot, ctx) {
       gEl.onmouseleave = clearChainHighlight;
 
       gEl.onclick = () => {
+        if (azulDraggedRecently) return;
         clearChainHighlight();
         const gRect = gEl.getBoundingClientRect();
         const targetPos = { x: gRect.left + gRect.width / 2, y: gRect.top + gRect.height / 2 };
 
         if (moves.length === 1 && moves[0].minWild === moves[0].maxWild) {
           const trayRect = document.getElementById('azul-self-tray')?.getBoundingClientRect();
-          if (trayRect) {
-            spawnFlyingTiles(
-              [
-                {
-                  color: moves[0].tileColor,
-                  isWild: moves[0].tileColor === game.wildColor,
-                  fromX: trayRect.left + trayRect.width * 0.45,
-                  fromY: trayRect.top + trayRect.height / 2,
-                  toX: targetPos.x,
-                  toY: targetPos.y,
-                  duration: 360,
-                },
-              ],
-              ctx
-            );
-          }
-          ctx.SFX.tilePlace?.();
-          ctx.sendAction({
-            type: 'place_tile',
-            starId,
-            spaceIndex,
-            tileColor: moves[0].tileColor,
-            wildCount: moves[0].minWild,
-          });
+          ctx.sendAction(
+            {
+              type: 'place_tile',
+              starId,
+              spaceIndex,
+              tileColor: moves[0].tileColor,
+              wildCount: moves[0].minWild,
+            },
+            {
+              onConfirmed: () => {
+                if (trayRect) {
+                  spawnFlyingTiles(
+                    [
+                      {
+                        color: moves[0].tileColor,
+                        isWild: moves[0].tileColor === game.wildColor,
+                        fromX: trayRect.left + trayRect.width * 0.45,
+                        fromY: trayRect.top + trayRect.height / 2,
+                        toX: targetPos.x,
+                        toY: targetPos.y,
+                        duration: 360,
+                      },
+                    ],
+                    ctx
+                  );
+                }
+                ctx.SFX.tilePlace?.();
+              },
+            }
+          );
         } else {
           ctx.SFX.tileClack?.(1.05);
           openPlacementChoiceModal(game, self, starId, spaceIndex, moves, targetPos, ctx);
@@ -1936,8 +2205,7 @@ export function renderAzulGame(root, snapshot, ctx) {
     passBtn.disabled = !canPass;
     passBtn.textContent = self.passed ? '✓ ผ่านรอบนี้แล้ว' : '⏭️ ผ่านรอบนี้';
     passBtn.onclick = () => {
-      ctx.SFX.tileClack?.(0.88);
-      ctx.sendAction({ type: 'pass' });
+      ctx.sendAction({ type: 'pass' }, { onConfirmed: () => ctx.SFX.tileClack?.(0.88) });
     };
     trayBar.appendChild(passBtn);
   }
@@ -2038,6 +2306,7 @@ export function renderAzulGame(root, snapshot, ctx) {
   };
 
   // Automatic Modals (Keep-4 tiles, GameOver)
+  if (ctx.isZh?.()) ctx.localizeSubtree?.(root, 'zh');
   if (self && game.pendingKeepTiles?.playerId === self.id) {
     const k = `azul_keep_${game.round}_${sumAzulTiles(self.tiles)}`;
     if (!ctx.isModalOpen() || azulModalLockKey !== k) {
@@ -2061,6 +2330,10 @@ export function renderAzulGame(root, snapshot, ctx) {
   if (game.round === 1 && game.phase === 'draft' && azulRevealedGameKey !== revealKey) {
     azulRevealedGameKey = revealKey;
     openAzulTurnOrderOverlay(game, self, ctx, { animateShuffle: true });
+    if (ctx.isZh?.()) {
+      const ov = document.getElementById('azul-order-overlay');
+      if (ov) ctx.localizeSubtree?.(ov, 'zh');
+    }
   }
 
   azulDismissedGameOver = false;

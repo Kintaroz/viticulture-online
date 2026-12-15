@@ -31,6 +31,14 @@ import {
   createAzulGame,
   sanitizeAzulStateForPlayer,
 } from './azul.js';
+import {
+  LOVELETTER_CARDS,
+  LOVELETTER_TARGET_TOKENS,
+  applyLoveLetterAction,
+  computeLoveLetterBotAction,
+  createLoveLetterGame,
+  sanitizeLoveLetterStateForPlayer,
+} from './loveletter.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, 'public');
@@ -408,11 +416,14 @@ function makeToken() {
 const MAX_SPECTATORS = 20;
 
 function normalizeGameType(raw) {
-  return raw === 'azul' ? 'azul' : 'viticulture';
+  if (raw === 'azul') return 'azul';
+  if (raw === 'loveletter') return 'loveletter';
+  return 'viticulture';
 }
 
 function getGameEngine(gameType) {
-  if (normalizeGameType(gameType) === 'azul') {
+  const normalized = normalizeGameType(gameType);
+  if (normalized === 'azul') {
     return {
       gameType: 'azul',
       minPlayers: 2,
@@ -421,6 +432,17 @@ function getGameEngine(gameType) {
       applyAction: applyAzulAction,
       sanitizeState: sanitizeAzulStateForPlayer,
       computeBotAction: computeAzulBotAction,
+    };
+  }
+  if (normalized === 'loveletter') {
+    return {
+      gameType: 'loveletter',
+      minPlayers: 2,
+      maxPlayers: 6,
+      createGame: createLoveLetterGame,
+      applyAction: applyLoveLetterAction,
+      sanitizeState: sanitizeLoveLetterStateForPlayer,
+      computeBotAction: computeLoveLetterBotAction,
     };
   }
   return {
@@ -658,6 +680,20 @@ export function createApiHandler({
     const next = findPendingBotAction(room.game, gameType);
     if (!next) return;
 
+    let delayMs = botDelayMs;
+    if (botDelayMs >= 200 && gameType === 'loveletter') {
+      const lp = room.game?.lastPlay;
+      const isDramatic = Boolean(
+        lp &&
+          ((lp.cardValue === 1 && lp.targetId) ||
+            (lp.cardValue === 3 && lp.targetId) ||
+            (lp.cardValue === 5 && lp.targetId) ||
+            (lp.cardValue === 7 && lp.targetId) ||
+            lp.eliminatedId)
+      );
+      delayMs = isDramatic ? 3100 : 1450;
+    }
+
     const timer = setTimeout(async () => {
       liveBotTimers.delete(room.code);
       if (closed) return;
@@ -675,7 +711,7 @@ export function createApiHandler({
       } catch (err) {
         if (err?.status !== 404) console.error('Bot action error:', err);
       }
-    }, botDelayMs);
+    }, delayMs);
     liveBotTimers.set(room.code, timer);
   }
 
@@ -754,6 +790,10 @@ export function createApiHandler({
             NUMBER_BONUSES: AZUL_NUMBER_BONUSES,
             BOARD_LAYOUT: AZUL_BOARD_LAYOUT,
           },
+          LOVELETTER: {
+            CARDS: LOVELETTER_CARDS,
+            TARGET_TOKENS: LOVELETTER_TARGET_TOKENS,
+          },
           realtime: serverless ? 'poll' : 'sse',
           storage: roomStore.type || 'memory',
           googleClientId: String(googleClientId || ''),
@@ -830,7 +870,9 @@ export function createApiHandler({
         const defaultTitle =
           gameType === 'azul'
             ? `Azul รอบที่ ${roundOrYear} — ห้อง ${room.code}`
-            : `ปีที่ ${roundOrYear} — ห้อง ${room.code}`;
+            : gameType === 'loveletter'
+              ? `Love Letter รอบที่ ${roundOrYear} — ห้อง ${room.code}`
+              : `ปีที่ ${roundOrYear} — ห้อง ${room.code}`;
         const title = String(body.title || defaultTitle).trim().slice(0, 60);
         const saveData = {
           id: saveId,

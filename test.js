@@ -35,6 +35,14 @@ import {
   getAzulCurrentPlayer,
   sanitizeAzulStateForPlayer,
 } from './azul.js';
+import {
+  LOVELETTER_CARDS,
+  LOVELETTER_TARGET_TOKENS,
+  applyLoveLetterAction,
+  computeLoveLetterBotAction,
+  createLoveLetterGame,
+  sanitizeLoveLetterStateForPlayer,
+} from './loveletter.js';
 
 function makeLobby(count) {
   const colors = ['red', 'gold', 'green', 'blue', 'purple', 'orange'];
@@ -1895,6 +1903,223 @@ function testAzulRandomFirstPlayerAndTurnOrder() {
   assert.deepEqual(sanitizeAzulStateForPlayer(g, 'p1').turnOrder, ['p3', 'p4', 'p1', 'p2']);
 }
 
+function countAllLoveLetterCards(g) {
+  let total = g.deck.length + (g.burnedCard ? 1 : 0) + (g.revealedBurnedCards?.length || 0);
+  for (const p of g.players) {
+    total += (p.hand?.length || 0) + (p.discards?.length || 0);
+  }
+  return total;
+}
+
+function testLoveLetterEngineFullRules() {
+  // 1. Deck totals = 21 & target token thresholds
+  const deckSum = LOVELETTER_CARDS.reduce((s, c) => s + c.count, 0);
+  assert.equal(deckSum, 21);
+  assert.deepEqual(LOVELETTER_TARGET_TOKENS, { 2: 6, 3: 5, 4: 4, 5: 3, 6: 3 });
+
+  const g2 = createLoveLetterGame(makeLobby(2), { randomizeOrder: false });
+  assert.equal(g2.targetTokens, 6);
+  assert.equal(g2.revealedBurnedCards.length, 3);
+  assert.equal(countAllLoveLetterCards(g2), 21);
+
+  assert.equal(createLoveLetterGame(makeLobby(3)).targetTokens, 5);
+  assert.equal(createLoveLetterGame(makeLobby(5)).targetTokens, 3);
+  assert.equal(createLoveLetterGame(makeLobby(6)).targetTokens, 3);
+
+  // 2. Deterministic 4-player rule verification
+  const g = createLoveLetterGame(makeLobby(4), { randomizeOrder: false });
+  assert.equal(g.targetTokens, 4);
+  assert.equal(countAllLoveLetterCards(g), 21);
+  const [p1, p2, p3, p4] = g.players;
+
+  // Mandatory Countess (8) with Prince (5) or King (7)
+  p1.hand = [{ uid: 't1', value: 8, id: 'countess' }, { uid: 't2', value: 7, id: 'king' }];
+  assert.throws(
+    () => applyLoveLetterAction(g, p1.id, { type: 'play_card', handIndex: 1, targetId: p2.id }),
+    /บังคับต้องลงเคาน์เตส/
+  );
+
+  // Set controlled hands & deck for Priest, Handmaid, Guard, Baron, Chancellor, Prince, Princess, Spy tests
+  g.deck = [
+    { uid: 'd1', value: 1, id: 'guard' }, // bottom
+    { uid: 'd2', value: 2, id: 'priest' },
+    { uid: 'd3', value: 4, id: 'handmaid' },
+    { uid: 'd4', value: 1, id: 'guard' },
+    { uid: 'd5', value: 3, id: 'baron' },
+    { uid: 'd6', value: 5, id: 'prince' }, // top -> popped next
+  ];
+  g.burnedCard = { uid: 'burn', value: 7, id: 'king' };
+  p1.hand = [{ uid: 'h1', value: 2, id: 'priest' }, { uid: 'h2', value: 6, id: 'chancellor' }];
+  p2.hand = [{ uid: 'h3', value: 3, id: 'baron' }];
+  p3.hand = [{ uid: 'h4', value: 9, id: 'princess' }];
+  p4.hand = [{ uid: 'h5', value: 0, id: 'spy' }];
+
+  // p1 plays Priest (2) targeting p3 -> strict privacy secret visible ONLY to p1 (and card never leaks in lastPlay!)
+  applyLoveLetterAction(g, p1.id, { type: 'play_card', handIndex: 0, targetId: p3.id });
+  assert.equal(g.lastPlay.seq, 1);
+  assert.equal(g.lastPlay.cardValue, 2);
+  assert.equal(g.lastPlay.targetId, p3.id);
+  assert.equal(g.lastPlay.eliminatedCardValue, null);
+  assert.equal(sanitizeLoveLetterStateForPlayer(g, 'spec_1').playSeq, 1);
+  assert.equal(sanitizeLoveLetterStateForPlayer(g, p1.id).mySecrets.length, 1);
+  assert.equal(sanitizeLoveLetterStateForPlayer(g, p1.id).mySecrets[0].cardValue, 9);
+  assert.equal(sanitizeLoveLetterStateForPlayer(g, p2.id).mySecrets.length, 0);
+  assert.equal(sanitizeLoveLetterStateForPlayer(g, 'spec_1').mySecrets.length, 0);
+  assert.equal(sanitizeLoveLetterStateForPlayer(g, 'spec_1').deck, undefined);
+  assert(sanitizeLoveLetterStateForPlayer(g, 'spec_1').players.every((p) => p.hand === null));
+
+  // Turn moved to p2 (drew d6=prince(5), holds [baron(3), prince(5)])
+  // Give p2 Handmaid(4) instead to test Handmaid protection
+  p2.hand = [{ uid: 'h3', value: 3, id: 'baron' }, { uid: 'd6', value: 4, id: 'handmaid' }];
+  applyLoveLetterAction(g, p2.id, { type: 'play_card', handIndex: 1 });
+  assert.equal(p2.protected, true);
+
+  // p3 (holds [princess(9), d5=baron(3)]) tries Baron against protected p2 -> blocked!
+  assert.throws(
+    () => applyLoveLetterAction(g, p3.id, { type: 'play_card', handIndex: 1, targetId: p2.id }),
+    /สาวรับใช้/
+  );
+  // p3 plays Baron(3) against p4 (holds spy 0) -> p4 eliminated! (and p4 discarding Spy sets p4.playedSpy=true, though eliminated won't get Spy bonus!)
+  applyLoveLetterAction(g, p3.id, { type: 'play_card', handIndex: 1, targetId: p4.id });
+  assert.equal(p4.eliminated, true);
+  assert.equal(p4.playedSpy, true);
+  assert.equal(g.lastPlay.seq, 3);
+  assert.equal(g.lastPlay.baronResult, 'attacker_win');
+  assert.equal(g.lastPlay.eliminatedId, p4.id);
+  assert.equal(g.lastPlay.eliminatedCardValue, 0);
+
+  // p1 (next living after p4; p1 holds [chancellor(6), d4=guard(1)]) plays Chancellor(6): draws 2 (d3=handmaid, d2=priest)
+  applyLoveLetterAction(g, p1.id, { type: 'play_card', handIndex: 0 });
+  assert(g.pendingChancellor && g.pendingChancellor.playerId === p1.id);
+  assert.equal(p1.hand.length, 3); // [guard(1), handmaid(4), priest(2)]
+  // Keep handmaid(4) (index 1), return bottomOrder [2 (priest), 0 (guard)] -> guard at index 0, priest at index 1
+  applyLoveLetterAction(g, p1.id, { type: 'resolve_chancellor', keepIndex: 1, bottomOrder: [2, 0] });
+  assert.equal(g.pendingChancellor, null);
+  assert(g.lastPlay?.outcome?.includes('เลือกเก็บการ์ด 1 ใบ'));
+  assert.deepEqual(p1.hand.map((c) => c.value), [4]);
+  assert.equal(g.deck[1].value, 2); // drawn before index 0!
+  assert.equal(g.deck[0].value, 1);
+
+  // p2 (no longer protected now; holds [baron(3), d1=guard(1)]) cannot guess Guard(1)
+  assert.throws(
+    () => applyLoveLetterAction(g, p2.id, { type: 'play_card', handIndex: 1, targetId: p3.id, guessValue: 1 }),
+    /ห้ามทายทหารยาม/
+  );
+  // p2 guesses p3 holds Princess(9) -> HIT! p3 eliminated!
+  applyLoveLetterAction(g, p2.id, { type: 'play_card', handIndex: 1, targetId: p3.id, guessValue: 9 });
+  assert.equal(p3.eliminated, true);
+  assert.equal(g.lastPlay.hit, true);
+  assert.equal(g.lastPlay.guessValue, 9);
+  assert.equal(g.lastPlay.eliminatedId, p3.id);
+  assert.equal(g.lastPlay.eliminatedCardValue, 9);
+
+  // Now p1 and p2 remain. Verify Prince forcing non-Princess sets princeDiscardedValue & Guard miss sets hit: false
+  p1.playedSpy = true; // Only p1 (surviving) played Spy (p4 was eliminated!)
+  p2.playedSpy = false;
+  // Give p1 [handmaid(4), princess(9)] on p1's turn -> if p1 plays Princess(9), p1 is eliminated leaving only p2!
+  p1.hand[1] = { uid: 'p_nine', value: 9, id: 'princess' };
+  const seqBeforePrincess = g.playSeq;
+  applyLoveLetterAction(g, p1.id, { type: 'play_card', handIndex: 1 });
+  assert.equal(p1.eliminated, true);
+  assert.equal(g.lastPlay.seq, seqBeforePrincess + 1);
+  assert.equal(g.lastPlay.eliminatedId, p1.id);
+  assert.equal(g.lastPlay.eliminatedCardValue, 9);
+  assert.equal(g.phase, 'round_end');
+  assert.deepEqual(g.roundSummary.winnerIds, [p2.id]);
+  assert.equal(p2.tokens, 1);
+  // Wait: p1 got eliminated so Spy sole-survivor bonus must NOT trigger for eliminated p1!
+  assert.equal(g.roundSummary.spyWinnerId, null);
+  assert.equal(p1.tokens, 0);
+
+  // Test next_round + Sole Spy Survivor Bonus when deck empties & Tiebreaker!
+  applyLoveLetterAction(g, p1.id, { type: 'next_round' });
+  assert.equal(g.round, 2);
+  assert.equal(g.phase, 'play');
+  assert.equal(g.roundStarterId, p2.id); // previous round winner starts
+
+  // Setup fast Round 2 Guard MISS check, then Round 2 end where p1 survives & wins tie!
+  g.deck = [{ uid: 'r2_extra', value: 6, id: 'chancellor' }];
+  g.burnedCard = { uid: 'b2', value: 1, id: 'guard' };
+  p1.eliminated = false;
+  p2.eliminated = false;
+  p3.eliminated = true;
+  p4.eliminated = true;
+  p1.hand = [{ uid: 'tie1', value: 5, id: 'prince' }];
+  p1.discards = [{ uid: 'sp1', value: 0, id: 'spy' }, { uid: 'k1', value: 7, id: 'king' }]; // discardSum = 7
+  p1.playedSpy = true;
+  p2.hand = [{ uid: 'tie2', value: 5, id: 'prince' }, { uid: 'gmiss', value: 1, id: 'guard' }];
+  p2.discards = [];
+  p2.playedSpy = false;
+  g.currentTurnIndex = g.players.findIndex((p) => p.id === p2.id);
+
+  // p2 guesses p1 holds Princess(9) -> MISS! p1 stays alive, deck now empty after p1 draws r2_extra
+  applyLoveLetterAction(g, p2.id, { type: 'play_card', handIndex: 1, targetId: p1.id, guessValue: 9 });
+  assert.equal(p1.eliminated, false);
+  assert.equal(g.lastPlay.hit, false);
+  assert.equal(g.lastPlay.eliminatedId, null);
+  assert.equal(g.lastPlay.eliminatedCardValue, null);
+  assert.equal(g.phase, 'play');
+
+  // Now set p1 vs p2 tie hand card (both hold 5), broken by discards -> deck is empty!
+  p1.hand = [{ uid: 'tie1', value: 5, id: 'prince' }];
+  p1.discards = [{ uid: 'sp1', value: 0, id: 'spy' }, { uid: 'k1', value: 7, id: 'king' }]; // discardSum = 7
+  p1.playedSpy = true;
+  p2.hand = [{ uid: 'tie2', value: 5, id: 'prince' }, { uid: 'hmaid', value: 4, id: 'handmaid' }];
+  p2.discards = [{ uid: 'dlow', value: 1, id: 'guard' }]; // discardSum after playing handmaid = 5
+  p2.playedSpy = false;
+  g.currentTurnIndex = g.players.findIndex((p) => p.id === p2.id);
+
+  // p2 plays Handmaid(4) -> deck empty -> showdown! p1 wins tie (7 > 5) + Spy bonus -> p1 gets +2 tokens!
+  applyLoveLetterAction(g, p2.id, { type: 'play_card', handIndex: 1 });
+  assert.equal(g.phase, 'round_end');
+  assert.deepEqual(g.roundSummary.winnerIds, [p1.id]);
+  assert.equal(g.roundSummary.spyWinnerId, p1.id);
+  assert.equal(p1.tokens, 2);
+}
+
+function testLoveLetterRandomOrderAndFullBotSimulation() {
+  const lobby = makeLobby(4);
+  const starters = new Set();
+  const orders = new Set();
+  for (let i = 0; i < 50; i++) {
+    const g = createLoveLetterGame(lobby);
+    const ids = g.players.map((p) => p.id);
+    assert.deepEqual([...ids].sort(), ['p1', 'p2', 'p3', 'p4']);
+    assert.equal(g.initialFirstPlayerId, ids[0]);
+    assert.equal(g.roundStarterId, ids[0]);
+    assert.deepEqual(g.seatingOrder, ids);
+    assert.deepEqual(g.turnOrder, ids);
+    assert.equal(countAllLoveLetterCards(g), 21);
+    starters.add(ids[0]);
+    orders.add(ids.join(','));
+  }
+  assert(starters.size >= 3, `Expected varied random first players, got ${starters.size}`);
+  assert(orders.size >= 8, `Expected varied random seating orders, got ${orders.size}`);
+
+  // Run full 2p, 4p, and 6p all-bot simulations to gameover
+  for (const count of [2, 4, 6]) {
+    const g = createLoveLetterGame(makeLobby(count));
+    let steps = 0;
+    while (g.phase !== 'gameover') {
+      assert(steps++ < 1500, `Love Letter ${count}p bot simulation exceeded limit at R${g.round} ${g.phase}`);
+      assert.equal(countAllLoveLetterCards(g), 21, `21 cards conserved in ${count}p Love Letter`);
+      let acted = false;
+      for (const p of g.players) {
+        const act = computeLoveLetterBotAction(g, p.id);
+        if (act) {
+          applyLoveLetterAction(g, p.id, act);
+          acted = true;
+          break;
+        }
+      }
+      assert(acted, `Deadlock in Love Letter ${count}p simulation at R${g.round} ${g.phase}`);
+    }
+    assert.equal(g.phase, 'gameover');
+    assert(g.standings[0].tokens >= LOVELETTER_TARGET_TOKENS[count]);
+    assert(g.log.some((e) => e.kind === 'vp_gain'), 'Love Letter bot game records structured token gain logs');
+  }
+}
+
 function testAzulFullFourBotSimulation() {
   for (const count of [2, 3, 4]) {
     const g = createAzulGame(makeLobby(count));
@@ -1939,6 +2164,8 @@ async function testMultiGameServerApiAndSaves() {
     const cfg = await reqJson(baseUrl, 'GET', '/api/config');
     assert(cfg.AZUL?.BOARD_LAYOUT?.features?.length === 18);
     assert.equal(cfg.AZUL.COLORS.length, 6);
+    assert.equal(cfg.LOVELETTER?.CARDS?.length, 10);
+    assert.equal(cfg.LOVELETTER?.TARGET_TOKENS?.[2], 6);
     for (const asset of [
       '/assets/azul-banner.jpg',
       '/assets/azul-table-bg.jpg',
@@ -1947,6 +2174,12 @@ async function testMultiGameServerApiAndSaves() {
       '/assets/azul-supply-board.jpg',
       '/azul.css',
       '/azul-ui.js',
+      '/loveletter.css',
+      '/loveletter-ui.js',
+      '/assets/ll-banner.jpg',
+      '/assets/ll-table-bg.jpg',
+      '/assets/ll-card-back.jpg',
+      ...Array.from({ length: 10 }, (_, i) => `/assets/ll-card-${i}.jpg`),
     ]) {
       const r = await fetch(`${baseUrl}${asset}`);
       assert.equal(r.status, 200, `${asset} should serve 200`);
@@ -2023,6 +2256,59 @@ async function testMultiGameServerApiAndSaves() {
     assert.equal(loaded.snapshot.gameType, 'azul');
     assert.equal(loaded.snapshot.game.gameType, 'azul');
     assert.equal(loaded.snapshot.game.factories.length, 9);
+
+    // 5. Love Letter room creation (min 2, max 6), privacy, save & load
+    const llRoom = await reqWithHeaders(
+      baseUrl,
+      'POST',
+      '/api/rooms',
+      { name: 'LLHost', color: 'red', gameType: 'loveletter' },
+      authHdr
+    );
+    assert.equal(llRoom.snapshot.gameType, 'loveletter');
+    assert.equal(llRoom.snapshot.minPlayers, 2);
+    assert.equal(llRoom.snapshot.maxPlayers, 6);
+
+    const llStartFail = await fetch(`${baseUrl}/api/rooms/${llRoom.code}/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${llRoom.token}` },
+      body: JSON.stringify({}),
+    });
+    assert.equal(llStartFail.status, 400);
+
+    await reqJson(baseUrl, 'POST', `/api/rooms/${llRoom.code}/bot`, {}, llRoom.token);
+    await reqJson(baseUrl, 'POST', `/api/rooms/${llRoom.code}/bot`, {}, llRoom.token);
+    const llSpec = await reqJson(baseUrl, 'POST', `/api/rooms/${llRoom.code}/spectate`, { name: 'LLSpec' });
+    assert.equal(llSpec.viewerRole, 'spectator');
+
+    const llStart = await reqJson(baseUrl, 'POST', `/api/rooms/${llRoom.code}/start`, {}, llRoom.token);
+    assert.equal(llStart.snapshot.gameType, 'loveletter');
+    assert.equal(llStart.snapshot.game.deck, undefined);
+    assert.equal(llStart.snapshot.game.targetTokens, 5);
+    assert.equal(llStart.snapshot.game.players.filter((p) => p.hand !== null).length, 1);
+
+    const llSpecState = await reqJson(baseUrl, 'GET', `/api/rooms/${llRoom.code}/state`, null, llSpec.token);
+    assert(llSpecState.snapshot.game.players.every((p) => p.hand === null));
+
+    const llSave = await reqWithHeaders(
+      baseUrl,
+      'POST',
+      '/api/saves',
+      { roomCode: llRoom.code, token: llRoom.token },
+      authHdr
+    );
+    assert.equal(llSave.save.gameType, 'loveletter');
+    assert(llSave.save.title.includes('Love Letter'));
+
+    const llLoaded = await reqWithHeaders(
+      baseUrl,
+      'POST',
+      `/api/saves/${llSave.save.id}/load`,
+      {},
+      authHdr
+    );
+    assert.equal(llLoaded.snapshot.gameType, 'loveletter');
+    assert.equal(llLoaded.snapshot.game.gameType, 'loveletter');
   } finally {
     await new Promise((r) => setTimeout(r, 20));
     server.closeAllConnections();
@@ -2719,9 +3005,55 @@ async function run() {
   console.log('✓ testAzulRandomFirstPlayerAndTurnOrder');
   testAzulFullFourBotSimulation();
   console.log('✓ testAzulFullFourBotSimulation');
+  testLoveLetterEngineFullRules();
+  console.log('✓ testLoveLetterEngineFullRules');
+  testLoveLetterRandomOrderAndFullBotSimulation();
+  console.log('✓ testLoveLetterRandomOrderAndFullBotSimulation');
   await testMultiGameServerApiAndSaves();
   console.log('✓ testMultiGameServerApiAndSaves');
-  console.log('All Viticulture & Azul tests passed!');
+  await testBilingualI18nAndTutorialModules();
+  console.log('✓ testBilingualI18nAndTutorialModules');
+  console.log('All Viticulture, Azul & Love Letter tests passed!');
+}
+
+async function testBilingualI18nAndTutorialModules() {
+  const i18n = await import('./public/i18n.js');
+  const tut = await import('./public/tutorial.js');
+  const cards = await import('./cards.js');
+  const azul = await import('./azul.js');
+  const ll = await import('./loveletter.js');
+  const hasThai = (s) => /[\u0E00-\u0E7F]/.test(String(s || ''));
+
+  const rawCfg = {
+    PLAYER_COLORS: cards.PLAYER_COLORS,
+    WAKE_UP_CHART: cards.WAKE_UP_CHART,
+    STRUCTURES: cards.STRUCTURES,
+    BOARD_ACTIONS: cards.BOARD_ACTIONS,
+    AZUL: { COLOR_META: azul.AZUL_COLOR_META, STAR_NAMES: azul.AZUL_STAR_NAMES, BOARD_LAYOUT: azul.AZUL_BOARD_LAYOUT },
+    LOVELETTER: { CARDS: ll.LOVELETTER_CARDS },
+  };
+  const zhCfg = i18n.localizeConfig(rawCfg, 'zh');
+  for (const s of Object.values(zhCfg.STRUCTURES)) assert.ok(!hasThai(s.name) && !hasThai(s.desc));
+  for (const a of [...zhCfg.BOARD_ACTIONS.summer, ...zhCfg.BOARD_ACTIONS.winter]) assert.ok(!hasThai(a.title));
+  for (const f of zhCfg.AZUL.BOARD_LAYOUT.features) assert.ok(!hasThai(f.name));
+  for (const c of zhCfg.LOVELETTER.CARDS) assert.ok(!hasThai(c.name) && !hasThai(c.desc));
+  for (const deck of Object.values(cards.getAllDecks())) {
+    for (const c of deck) {
+      const z = i18n.localizeCard(c, 'zh');
+      assert.ok(!hasThai(z.name), `Leftover Thai in ${c.id}: ${z.name}`);
+      if (z.desc) assert.ok(!hasThai(z.desc), `Leftover Thai desc in ${c.id}: ${z.desc}`);
+    }
+  }
+  for (const c of [...cards.MAMAS, ...cards.PAPAS]) {
+    const z = i18n.localizeCard(c, 'zh');
+    assert.ok(!hasThai(z.name) && !hasThai(z.desc), `Leftover Thai in ${c.id}: ${z.desc}`);
+  }
+  i18n.setLang('zh');
+  assert.strictEqual(i18n.getLang(), 'zh');
+  const check = tut.getTutorialSelfCheck();
+  assert.deepStrictEqual(check.drillCounts, { viticulture: 4, azul: 4, loveletter: 4 });
+  i18n.setLang('th');
+  assert.strictEqual(i18n.getLang(), 'th');
 }
 
 run().catch((err) => {
