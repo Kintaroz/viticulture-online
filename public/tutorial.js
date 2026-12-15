@@ -196,10 +196,10 @@ function renderLoveLetterGuide(ctx) {
       <div class="tut-goal-card tone-ll">
         <div class="tut-goal-icon">💌</div>
         <div>
-          <h4>${L('เป้าหมายของเกม (21 การ์ด • 0–9)', '游戏目标（21 张卡牌 • 0–9 点）')}</h4>
+          <h4>${L('เป้าหมายของเกม (เลือกสั้น/ยาว/คลาสสิกได้!)', '游戏目标（可选短局 / 长局 / 经典规则！）')}</h4>
           <p>${L(
-            `ชิง <strong>ตราประทับความโปรดปราน</strong> ให้ครบตามจำนวนผู้เล่น: 2 คน=<strong>${targets[2]}</strong> • 3 คน=<strong>${targets[3]}</strong> • 4 คน=<strong>${targets[4]}</strong> • 5–6 คน=<strong>${targets[5]}</strong> ตรา!`,
-            `率先集齐规定数量的<strong>倾慕印章</strong>即可获胜：2人=<strong>${targets[2]}</strong>枚 • 3人=<strong>${targets[3]}</strong>枚 • 4人=<strong>${targets[4]}</strong>枚 • 5–6人=<strong>${targets[5]}</strong>枚！`
+            `<strong>⚡ เกมสั้น = 5 แต้มชนะ</strong> • <strong>👑 เกมยาว = 8 แต้มชนะ</strong> (ทายทหารยามถูกได้ทันที <strong>+1 แต้ม</strong>, เล่นจน<strong>ปล่อยหมดกอง</strong>แล้วชนะเทียบแต้มรับ <strong>+2 แต้ม</strong>, สายลับ 0 รอดคนเดียว <strong>+1 แต้ม</strong>) หรือเลือก <strong>📜 คลาสสิก</strong> (2 คน=${targets[2]} • 3 คน=${targets[3]} • 4 คน=${targets[4]} • 5–6 คน=${targets[5]} ตรา)`,
+            `<strong>⚡ 快速局 = 5 分获胜</strong> • <strong>👑 长局 = 8 分获胜</strong>（侍卫猜中立得 <strong>+1 分</strong>，打到<strong>牌库抽空比点获胜 +2 分</strong>，唯一存活且打出间谍 <strong>+1 分</strong>）；或选择 <strong>📜 经典规则</strong>（2人=${targets[2]} / 3人=${targets[3]} / 4人=${targets[4]} / 5–6人=${targets[5]} 印章）`
           )}</p>
         </div>
       </div>

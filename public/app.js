@@ -29,6 +29,7 @@ let SESSION = loadSession();
 let ACCOUNT_OVERVIEW = { user: null, isAdmin: false, activeRooms: [], saves: [] };
 let RAW_SNAPSHOT = null;
 let SNAPSHOT = null;
+let SNAPSHOT_TIMER_RECEIVED_AT = Date.now();
 let EVENT_SOURCE = null;
 let POLL_TIMER = null;
 let PUBLIC_ROOMS_TIMER = null;
@@ -47,6 +48,14 @@ const savedGameType = (() => {
   }
 })();
 let selectedGameType = savedGameType === 'azul' || savedGameType === 'loveletter' ? savedGameType : 'viticulture';
+const savedLLMode = (() => {
+  try {
+    return localStorage.getItem('boardgame_ll_mode');
+  } catch {
+    return null;
+  }
+})();
+let selectedLoveLetterMode = savedLLMode === 'long' || savedLLMode === 'classic' ? savedLLMode : 'short';
 let roomFilterGame = 'all';
 let openGameMenuFn = null;
 
@@ -646,6 +655,49 @@ function localizeSnapshot(rawSnap, lang = getLang()) {
   return clone;
 }
 
+function formatThinkTime(ms) {
+  const totalSec = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad2 = (n) => String(n).padStart(2, '0');
+  return hrs > 0 ? `${hrs}:${pad2(mins)}:${pad2(secs)}` : `${mins}:${pad2(secs)}`;
+}
+
+function getPlayerThinkMs(snapshot, playerId, now = Date.now()) {
+  const tt = snapshot?.turnTimers;
+  if (!tt || !playerId) return 0;
+  let ms = Math.max(0, Number(tt.totalsMs?.[playerId]) || 0);
+  if (Array.isArray(tt.activeIds) && tt.activeIds.includes(playerId)) {
+    ms += Math.max(0, now - SNAPSHOT_TIMER_RECEIVED_AT);
+  }
+  return ms;
+}
+
+function thinkTimerChipHtml(snapshot, playerId, { compact = false } = {}) {
+  if (!snapshot?.turnTimers || !playerId) return '';
+  const isActive = Array.isArray(snapshot.turnTimers.activeIds) && snapshot.turnTimers.activeIds.includes(playerId);
+  const ms = getPlayerThinkMs(snapshot, playerId);
+  const label = isZh() ? '累计思考时间（分:秒）' : 'เวลาคิดสะสมทั้งหมด (นาที:วินาที)';
+  return `<span class="think-timer-chip ${compact ? 'is-compact' : ''} ${isActive ? 'is-ticking' : ''}" data-timer-player-id="${escapeHtml(playerId)}" data-no-i18n="1" title="${label}">⏱️ ${formatThinkTime(ms)}</span>`;
+}
+
+function updateLiveThinkTimers() {
+  if (!SNAPSHOT?.started || !SNAPSHOT?.turnTimers) return;
+  const now = Date.now();
+  const activeSet = new Set(SNAPSHOT.turnTimers.activeIds || []);
+  document.querySelectorAll('[data-timer-player-id]').forEach((el) => {
+    const pid = el.getAttribute('data-timer-player-id');
+    if (!pid) return;
+    const ms = getPlayerThinkMs(SNAPSHOT, pid, now);
+    const nextText = `⏱️ ${formatThinkTime(ms)}`;
+    if (el.textContent !== nextText) el.textContent = nextText;
+    el.classList.toggle('is-ticking', activeSet.has(pid));
+  });
+}
+
+setInterval(updateLiveThinkTimers, 1000);
+
 function applyRoomSnapshot(snapshot, version = null, { force = false } = {}) {
   if (!snapshot) return false;
   const rawVer = version !== undefined && version !== null ? version : snapshot.version;
@@ -661,6 +713,7 @@ function applyRoomSnapshot(snapshot, version = null, { force = false } = {}) {
   else if (!sameRoom) LAST_ROOM_VERSION = null;
   RAW_SNAPSHOT = snapshot;
   SNAPSHOT = localizeSnapshot(snapshot, getLang());
+  SNAPSHOT_TIMER_RECEIVED_AT = Date.now();
   render();
   return true;
 }
@@ -1722,6 +1775,59 @@ function renderLobbyLanguageControls() {
   if ($('btn-lobby-bot-practice')) $('btn-lobby-bot-practice').textContent = t('btnPlayBotPractice');
 }
 
+function getLoveLetterModeMeta(mode) {
+  const zh = isZh();
+  if (mode === 'long') {
+    return {
+      shortLabel: zh ? '👑 长局 (8分)' : '👑 เกมยาว (8 แต้ม)',
+      desc: zh
+        ? '先达 8 分获胜 • 侍卫猜中额外 +1 分 • 牌库抽空比点赢 +2 分 • 间谍存活 +1 分'
+        : 'ครบ 8 แต้มก่อนชนะ • ทายทหารยามถูก +1 แต้ม • ปล่อยหมดกองชนะเทียบแต้ม +2 แต้ม • สายลับ +1',
+    };
+  }
+  if (mode === 'classic') {
+    return {
+      shortLabel: zh ? '📜 经典规则' : '📜 คลาสสิก',
+      desc: zh
+        ? '2019 标准原版规则（2人=6 / 3人=5 / 4人=4 / 5–6人=3 印章 • 赢轮 +1 • 间谍 +1）'
+        : 'กติกามาตรฐาน 2019 (2 คน=6 • 3 คน=5 • 4 คน=4 • 5–6 คน=3 ตรา • ชนะรอบ +1 • สายลับ +1)',
+    };
+  }
+  return {
+    shortLabel: zh ? '⚡ 快速局 (5分)' : '⚡ เกมสั้น (5 แต้ม)',
+    desc: zh
+      ? '先达 5 分获胜 • 侍卫猜中额外 +1 分 • 牌库抽空比点赢 +2 分 • 间谍存活 +1 分'
+      : 'ครบ 5 แต้มก่อนชนะ • ทายทหารยามถูก +1 แต้ม • ปล่อยหมดกองชนะเทียบแต้ม +2 แต้ม • สายลับ +1',
+  };
+}
+
+function renderLobbyLoveLetterModeControls() {
+  const grp = $('ll-mode-group');
+  if (!grp) return;
+  const isLL = selectedGameType === 'loveletter';
+  grp.classList.toggle('hidden', !isLL);
+  if (!isLL) return;
+  const lbl = $('ll-mode-label');
+  if (lbl) lbl.textContent = isZh() ? '情书局制（短局 / 长局 / 经典）' : 'รูปแบบเกม Love Letter (สั้น / ยาว / คลาสสิก)';
+  document.querySelectorAll('#ll-mode-pills [data-ll-mode]').forEach((btn) => {
+    const m = btn.getAttribute('data-ll-mode');
+    btn.textContent = getLoveLetterModeMeta(m).shortLabel;
+    btn.classList.toggle('active', m === selectedLoveLetterMode);
+    btn.onclick = () => {
+      SFX.click();
+      selectedLoveLetterMode = m;
+      try {
+        localStorage.setItem('boardgame_ll_mode', m);
+      } catch {
+        // Ignore storage errors
+      }
+      renderLobbyLoveLetterModeControls();
+    };
+  });
+  const descEl = $('ll-mode-desc');
+  if (descEl) descEl.textContent = getLoveLetterModeMeta(selectedLoveLetterMode).desc;
+}
+
 async function startPracticeVsBot(gameType = selectedGameType) {
   const gt = gameType === 'azul' ? 'azul' : gameType === 'loveletter' ? 'loveletter' : 'viticulture';
   try {
@@ -1729,7 +1835,8 @@ async function startPracticeVsBot(gameType = selectedGameType) {
     showToast(t('practiceStarting'));
     const nameInput = $('player-name')?.value?.trim();
     const playerName = nameInput || (isZh() ? '新手玩家' : 'ผู้เล่นฝึกหัด');
-    const created = await api('/api/rooms', { name: playerName, color: selectedColor, gameType: gt });
+    const gameOptions = gt === 'loveletter' ? { gameMode: selectedLoveLetterMode } : {};
+    const created = await api('/api/rooms', { name: playerName, color: selectedColor, gameType: gt, gameOptions });
     saveSession({ code: created.code, playerId: created.playerId, token: created.token, role: 'player' });
     const botCount = gt === 'loveletter' ? 2 : 1;
     for (let i = 0; i < botCount; i++) {
@@ -1772,6 +1879,7 @@ function selectLobbyGame(gameType) {
   if ($('btn-create-room')) $('btn-create-room').textContent = t(`createRoom_${selectedGameType}`);
   if ($('guide-rules-title')) $('guide-rules-title').textContent = t(`guideTitle_${selectedGameType}`);
   if ($('guide-rules-list')) $('guide-rules-list').innerHTML = t(`guideHtml_${selectedGameType}`);
+  renderLobbyLoveLetterModeControls();
   renderLobbyLanguageControls();
 }
 
@@ -1819,6 +1927,9 @@ function getAzulCtx() {
       setPracticeCoachEnabled(v);
       render();
     },
+    formatThinkTime,
+    getPlayerThinkMs,
+    thinkTimerChipHtml,
     onRefreshRender: () => render(),
   };
 }
@@ -2234,6 +2345,51 @@ function renderLobby() {
       item.className = `spectator-name-item ${s.id === SNAPSHOT.viewerId ? 'is-self' : ''}`;
       item.textContent = `👁️ ${s.name}${s.id === SNAPSHOT.viewerId ? ' (คุณ)' : ''}`;
       specList.appendChild(item);
+    }
+  }
+
+  const waitLlOpts = $('waiting-ll-options');
+  if (waitLlOpts) {
+    const isLLRoom = SNAPSHOT.gameType === 'loveletter';
+    waitLlOpts.classList.toggle('hidden', !isLLRoom);
+    if (isLLRoom) {
+      const curMode = SNAPSHOT.gameOptions?.gameMode || 'short';
+      const canEdit = isHost && !isSpec;
+      const meta = getLoveLetterModeMeta(curMode);
+      waitLlOpts.innerHTML = `
+        <div class="waiting-ll-options-title">💌 ${isZh() ? '局制与计分规则' : 'รูปแบบเกม & กติกาแต้ม'}</div>
+        <div class="ll-mode-pills">
+          ${['short', 'long', 'classic']
+            .map(
+              (m) => `
+            <button type="button" class="ll-mode-pill ${m === curMode ? 'active' : ''}" data-wait-ll-mode="${m}" ${canEdit ? '' : 'disabled'}>
+              ${getLoveLetterModeMeta(m).shortLabel}
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+        <div class="ll-mode-desc">${meta.desc}</div>
+      `;
+      if (canEdit) {
+        waitLlOpts.querySelectorAll('[data-wait-ll-mode]').forEach((btn) => {
+          btn.onclick = async () => {
+            const nextMode = btn.getAttribute('data-wait-ll-mode');
+            if (!nextMode || nextMode === curMode) return;
+            SFX.click();
+            selectedLoveLetterMode = nextMode;
+            try {
+              localStorage.setItem('boardgame_ll_mode', nextMode);
+            } catch {}
+            try {
+              const res = await api(`/api/rooms/${SNAPSHOT.code}/options`, { gameOptions: { gameMode: nextMode } });
+              applyApiSnapshot(res);
+            } catch (err) {
+              showToast(err.message, true);
+            }
+          };
+        });
+      }
     }
   }
 
@@ -2945,6 +3101,7 @@ function renderScoreboard(game, self) {
         ${residualIcon(p.residual)}
         <span title="คนงานเหลือ">${meepleSvg(c.hex, '#24140a', 'regular', 14)} ${wTotal}</span>
         <span>${cardIcon('vine', hc.vine)}${cardIcon('summerVisitor', hc.summerVisitor)}${cardIcon('order', hc.order)}${cardIcon('winterVisitor', hc.winterVisitor)}</span>
+        ${thinkTimerChipHtml(SNAPSHOT, p.id, { compact: true })}
         ${p.passed ? '<span class="badge-passed">ผ่าน</span>' : ''}
       </div>
     `;
@@ -4273,7 +4430,7 @@ function openGameOverModal(game, gameOverKey = `gameover_${game.year}`) {
     const table = document.createElement('table');
     table.className = 'standings-table';
     table.innerHTML = `
-      <thead><tr><th>อันดับ</th><th>ผู้เล่น</th><th>VP</th><th>ลีรา</th><th>ค่าไวน์</th><th>ค่างุ่น</th></tr></thead>
+      <thead><tr><th>อันดับ</th><th>ผู้เล่น</th><th>VP</th><th>ลีรา</th><th>ค่าไวน์</th><th>ค่างุ่น</th><th>⏱️ เวลาคิด</th></tr></thead>
       <tbody>
         ${game.standings.map((s, idx) => `
           <tr>
@@ -4283,6 +4440,7 @@ function openGameOverModal(game, gameOverKey = `gameover_${game.year}`) {
             <td>${liraIcon(s.lira)}</td>
             <td>${s.cellarSum}</td>
             <td>${s.grapeSum}</td>
+            <td>${thinkTimerChipHtml(SNAPSHOT, s.id, { compact: true })}</td>
           </tr>
         `).join('')}
       </tbody>
@@ -6059,7 +6217,8 @@ async function init() {
     try {
       SFX.click();
       const name = $('player-name').value.trim();
-      const res = await api('/api/rooms', { name, color: selectedColor, gameType: selectedGameType });
+      const gameOptions = selectedGameType === 'loveletter' ? { gameMode: selectedLoveLetterMode } : {};
+      const res = await api('/api/rooms', { name, color: selectedColor, gameType: selectedGameType, gameOptions });
       saveSession({ code: res.code, playerId: res.playerId, token: res.token, role: 'player' });
       applyRoomSnapshot(res.snapshot, res.version, { force: true });
       connectSSE();

@@ -97,6 +97,15 @@
           <label id="lobby-color-label">เลือกสีประจำไร่องุ่น</label>
           <div id="color-picker" class="color-picker"></div>
         </div>
+        <div id="ll-mode-group" class="form-group hidden" data-no-i18n="1">
+          <label id="ll-mode-label">รูปแบบเกม Love Letter (สั้น / ยาว)</label>
+          <div id="ll-mode-pills" class="ll-mode-pills" role="radiogroup">
+            <button type="button" class="ll-mode-pill active" data-ll-mode="short">⚡ เกมสั้น (5 แต้ม)</button>
+            <button type="button" class="ll-mode-pill" data-ll-mode="long">👑 เกมยาว (8 แต้ม)</button>
+            <button type="button" class="ll-mode-pill" data-ll-mode="classic">📜 คลาสสิก</button>
+          </div>
+          <div id="ll-mode-desc" class="ll-mode-desc"></div>
+        </div>
 
         <div class="entry-actions">
           <button id="btn-create-room" class="btn btn-primary btn-lg">สร้างห้อง วิถีแห่งไวน์</button>
@@ -149,6 +158,8 @@
         <h4>👁️ ผู้เข้าชมในห้อง (<span id="waiting-spectator-count">0</span>)</h4>
         <div id="waiting-spectator-list" class="spectator-roster-list"></div>
       </div>
+
+      <div id="waiting-ll-options" class="waiting-ll-options hidden" data-no-i18n="1"></div>
 
       <div id="host-controls" class="host-controls hidden">
         <button id="btn-add-bot" class="btn btn-outline">+ เพิ่มบอท (Bot)</button>

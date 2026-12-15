@@ -3227,4 +3227,90 @@ body.is-touch-layout .viti-mat-expand-btn,
   color: #dcfce7;
 }
 
+/* Love Letter Short/Long/Classic Mode Selector */
+.ll-mode-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.ll-mode-pill {
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1.5px solid var(--border);
+  background: #faf3e4;
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  text-align: center;
+}
+.ll-mode-pill:hover:not(:disabled) {
+  border-color: #9f1239;
+  background: #fff1f2;
+}
+.ll-mode-pill.active {
+  background: linear-gradient(135deg, #9f1239 0%, #7c1d26 100%);
+  color: #fff;
+  border-color: #7c1d26;
+  box-shadow: 0 2px 8px rgba(159, 18, 57, 0.28);
+}
+.ll-mode-pill:disabled {
+  opacity: 0.75;
+  cursor: default;
+}
+.ll-mode-desc {
+  margin-top: 6px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  color: #881337;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.waiting-ll-options {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffaf0;
+  border: 1.5px solid #e7c9a0;
+}
+.waiting-ll-options-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #7c1d26;
+  margin-bottom: 7px;
+}
+
+/* Per-Player Accumulated Thinking Timer Chip (All 3 Games) */
+.think-timer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(42, 24, 16, 0.08);
+  border: 1px solid rgba(120, 88, 56, 0.32);
+  color: #4a3325;
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.think-timer-chip.is-compact {
+  font-size: 0.65rem;
+  padding: 0 5px;
+  line-height: 1.45;
+}
+.think-timer-chip.is-ticking {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #92400e;
+  box-shadow: 0 0 0 1.5px rgba(245, 158, 11, 0.35);
+}
+
 

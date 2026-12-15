@@ -1030,6 +1030,24 @@ function openSecretsHistoryModal(secrets, ctx) {
   });
 }
 
+async function triggerLoveLetterRestart(snapshot, mode, ctx, btn = null) {
+  if (btn) btn.disabled = true;
+  try {
+    ctx.SFX.click();
+    const res = await ctx.api(`/api/rooms/${snapshot.code}/restart`, { mode });
+    ctx.closeModal();
+    llDismissedGameOver = false;
+    llDismissedRoundSummaryKey = null;
+    llModalLockKey = null;
+    llPendingPlayIndex = null;
+    clearShowdownHoldTimer();
+    ctx.applyApiSnapshot(res);
+  } catch (err) {
+    ctx.showToast(err.message, true);
+    if (btn) btn.disabled = false;
+  }
+}
+
 function openRoundSummaryModal(game, snapshot, isSpec, ctx) {
   const sum = game.roundSummary;
   if (!sum) return;
@@ -1044,9 +1062,17 @@ function openRoundSummaryModal(game, snapshot, isSpec, ctx) {
 
     const burnedDef = sum.burnedCard ? cardMeta(sum.burnedCard.value, ctx) : null;
 
+    const winPts = sum.winPoints || 1;
+    const winPtsLabel =
+      sum.isDeckOut && winPts > 1
+        ? `+${winPts} แต้ม (ปล่อยหมดกอง!)`
+        : game.bonusScoring
+          ? `+${winPts} แต้ม`
+          : `+${winPts} ตราประทับ`;
+
     body.innerHTML = `
       <div style="text-align:center;margin-bottom:10px">
-        <div style="font-size:1.12rem;font-weight:800;color:#7c1d26">👑 ผู้ชนะรอบที่ ${sum.round}: ${ctx.escapeHtml(winNames)} (+1 ตราประทับ)</div>
+        <div style="font-size:1.12rem;font-weight:800;color:#7c1d26">👑 ผู้ชนะรอบที่ ${sum.round}: ${ctx.escapeHtml(winNames)} (${winPtsLabel})</div>
         <div class="muted-label">${ctx.escapeHtml(sum.reason)}</div>
         ${spyWinner ? `<div style="margin-top:4px;font-weight:800;color:#1e3a8a">🕵️ โบนัสสายลับ (0): ${ctx.escapeHtml(spyWinner)} ได้เพิ่ม +1 ตราประทับ!</div>` : ''}
         ${burnedDef ? `<div class="muted-label" style="margin-top:4px">ไพ่ลับที่คว่ำไว้ข้างกองตั้งแต่ต้นรอบคือ: <strong>${burnedDef.value}. ${ctx.escapeHtml(burnedDef.name)}</strong></div>` : ''}
@@ -1090,10 +1116,12 @@ function openRoundSummaryModal(game, snapshot, isSpec, ctx) {
       nextBtn.className = 'btn btn-primary';
       nextBtn.textContent = '💌 เริ่มรอบถัดไป';
       nextBtn.onclick = () => {
-        ctx.sendAction({ type: 'next_round' }, { onConfirmed: () => ctx.SFX.cardSwoosh?.() });
+        ctx.sendAction({ type: 'next_round' }, { skipConfirm: true, onConfirmed: () => ctx.SFX.cardSwoosh?.() });
       };
       footer.appendChild(nextBtn);
     }
+  }, true, () => {
+    llDismissedRoundSummaryKey = `${game.round}_${game.gameInstanceId}`;
   });
 }
 
@@ -1116,13 +1144,14 @@ function openLoveLetterGameOverModal(game, snapshot, isHost, isSpec, ctx) {
       const row = document.createElement('div');
       row.className = 'standing-row';
       row.innerHTML = `
-        <div><strong>#${s.rank} ${ctx.escapeHtml(s.name)}</strong>${s.isBot ? ' 🤖' : ''}</div>
-        <span style="font-weight:800;color:#991b1b">🔴 ${s.tokens} / ${game.targetTokens} ตราประทับ</span>
+        <div><strong>#${s.rank} ${ctx.escapeHtml(s.name)}</strong>${s.isBot ? ' 🤖' : ''} ${ctx.thinkTimerChipHtml?.(snapshot, s.id, { compact: true }) || ''}</div>
+        <span style="font-weight:800;color:#991b1b">🔴 ${s.tokens} / ${game.targetTokens} ${game.bonusScoring ? 'แต้ม' : 'ตราประทับ'}</span>
       `;
       body.appendChild(row);
     }
 
     const viewBtn = document.createElement('button');
+    viewBtn.type = 'button';
     viewBtn.className = 'btn btn-outline';
     viewBtn.textContent = 'ดูโต๊ะ';
     viewBtn.onclick = () => {
@@ -1132,17 +1161,27 @@ function openLoveLetterGameOverModal(game, snapshot, isHost, isSpec, ctx) {
     footer.appendChild(viewBtn);
 
     if (isHost && !isSpec) {
+      const lobbyBtn = document.createElement('button');
+      lobbyBtn.type = 'button';
+      lobbyBtn.className = 'btn btn-outline';
+      lobbyBtn.textContent = '🏠 กลับห้องรอ';
+      lobbyBtn.onclick = () => triggerLoveLetterRestart(snapshot, 'lobby', ctx, lobbyBtn);
+      footer.appendChild(lobbyBtn);
+
       const rematch = document.createElement('button');
+      rematch.type = 'button';
       rematch.className = 'btn btn-primary';
       rematch.textContent = '🔄 เล่นใหม่อีกครั้ง';
-      rematch.onclick = async () => {
-        const res = await ctx.api(`/api/rooms/${snapshot.code}/restart`, { mode: 'rematch' });
-        llDismissedGameOver = false;
-        ctx.closeModal();
-        ctx.applyApiSnapshot(res);
-      };
+      rematch.onclick = () => triggerLoveLetterRestart(snapshot, 'rematch', ctx, rematch);
       footer.appendChild(rematch);
+    } else if (!isSpec) {
+      const waitTag = document.createElement('span');
+      waitTag.className = 'muted-label';
+      waitTag.textContent = '⏳ รอหัวหน้าห้องกดเล่นใหม่อีกครั้ง...';
+      footer.appendChild(waitTag);
     }
+  }, true, () => {
+    llDismissedGameOver = true;
   });
 }
 
@@ -1275,12 +1314,22 @@ export function renderLoveLetterGame(root, snapshot, ctx) {
           </div>
         `;
 
+  const llModeTag =
+    game.gameMode === 'short'
+      ? '⚡ สั้น'
+      : game.gameMode === 'long'
+        ? '👑 ยาว'
+        : '📜 คลาสสิก';
+  const llGoalText = game.bonusScoring
+    ? `🎯 ${llModeTag} • ครบ ${game.targetTokens} แต้ม (ทายถูก +${game.guardHitPoints} / หมดกอง +${game.deckOutPoints})`
+    : `🎯 ครบ ${game.targetTokens} ตราประทับ`;
+
   root.innerHTML = `
     <header class="ll-hud-bar">
       <div class="ll-hud-left">
         <span class="brand-mini">💌 Love Letter</span>
         <span class="pill pill-year">รอบ ${game.round}</span>
-        <span class="pill ll-pill-goal">🎯 ครบ ${game.targetTokens} ตราประทับ</span>
+        <span class="pill ll-pill-goal">${llGoalText}</span>
         <div class="turn-pill-banner ${isMyAction ? 'my-turn' : ''}">
           <span class="turn-hero-crest" style="background:${ctx.colorInfo(focusPlayer?.color).hex}"></span>
           <span class="turn-hero-title">${ctx.escapeHtml(bannerTitle)}</span>
@@ -1441,7 +1490,7 @@ export function renderLoveLetterGame(root, snapshot, ctx) {
       `<span class="ll-wax-seal ${i < p.tokens ? 'filled' : ''}"></span>`
     ).join('');
 
-    const recentDiscards = (p.discards || []).slice(-5);
+    const recentDiscards = p.discards || [];
     const discardsHtml =
       recentDiscards.length > 0
         ? recentDiscards
@@ -1460,6 +1509,7 @@ export function renderLoveLetterGame(root, snapshot, ctx) {
         <span class="ll-seat-rank ${rankIdx === 0 ? 'rank-first' : ''}">${rankIdx === 0 ? '👑 #1' : `#${rankIdx + 1}`}</span>
         <span class="color-dot" style="background:${cInfo.hex}"></span>
         <strong class="ll-seat-name">${ctx.escapeHtml(p.name)}${isSelfSeat ? ' (คุณ)' : p.isBot ? ' 🤖' : ''}</strong>
+        ${ctx.thinkTimerChipHtml?.(snapshot, p.id, { compact: true }) || ''}
       </div>
       <div class="ll-seat-hand-row">
         ${buildHandFanHtml(p)}
@@ -1470,7 +1520,7 @@ export function renderLoveLetterGame(root, snapshot, ctx) {
         </div>
       </div>
       <div class="ll-seat-mid">
-        <div class="ll-tokens-row" title="ตราประทับ ${p.tokens}/${game.targetTokens}">${sealsHtml}<span class="ll-token-count">${p.tokens}/${game.targetTokens}</span></div>
+        <div class="ll-tokens-row ${game.targetTokens >= 7 ? 'is-long' : ''}" title="${game.bonusScoring ? 'คะแนน' : 'ตราประทับ'} ${p.tokens}/${game.targetTokens}">${sealsHtml}<span class="ll-token-count">${p.tokens}/${game.targetTokens}</span></div>
       </div>
       <div class="ll-seat-discards">${discardsHtml}</div>
     `;
@@ -1523,7 +1573,24 @@ export function renderLoveLetterGame(root, snapshot, ctx) {
       : `<div>ไพ่คว่ำสำรอง: <strong>${game.burnedAvailable ? '1 ใบ' : 'ถูกจั่วแล้ว'}</strong></div>`;
 
   let spotlightHtml = '';
-  if (game.phase === 'round_end' && game.roundSummary) {
+  if (game.phase === 'gameover') {
+    const winners = (game.standings || []).filter((s) => s.rank === 1);
+    const winNames = winners.map((w) => w.name).join(' & ');
+    spotlightHtml = `
+      <div class="ll-spotlight-card">
+        <div class="ll-round-end-banner">
+          <div>
+            <div class="ll-spotlight-title">🏆 จบเกม: ${ctx.escapeHtml(winNames)} ชนะ!</div>
+            <div class="ll-spotlight-desc">ครบ ${winners[0]?.tokens || game.targetTokens} ตราประทับ</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button id="ll-btn-show-gameover" type="button" class="btn btn-sm btn-outline" style="color:#fff8ee;border-color:#e2b862">🏆 สรุปผล</button>
+            ${isHost && !isSpec ? '<button id="ll-btn-rematch-inline" type="button" class="btn btn-sm btn-primary">🔄 เล่นใหม่อีกครั้ง</button>' : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (game.phase === 'round_end' && game.roundSummary) {
     const winNames = (game.roundSummary.winnerIds || [])
       .map((id) => game.roundSummary.revealedHands.find((h) => h.playerId === id)?.name)
       .filter(Boolean)
@@ -1579,7 +1646,15 @@ export function renderLoveLetterGame(root, snapshot, ctx) {
     openRoundSummaryModal(game, snapshot, isSpec, ctx);
   });
   centerEl.querySelector('#ll-btn-next-round-inline')?.addEventListener('click', () => {
-    ctx.sendAction({ type: 'next_round' }, { onConfirmed: () => ctx.SFX.cardSwoosh?.() });
+    ctx.sendAction({ type: 'next_round' }, { skipConfirm: true, onConfirmed: () => ctx.SFX.cardSwoosh?.() });
+  });
+  centerEl.querySelector('#ll-btn-show-gameover')?.addEventListener('click', () => {
+    ctx.SFX.click();
+    llDismissedGameOver = false;
+    openLoveLetterGameOverModal(game, snapshot, isHost, isSpec, ctx);
+  });
+  centerEl.querySelector('#ll-btn-rematch-inline')?.addEventListener('click', (ev) => {
+    triggerLoveLetterRestart(snapshot, 'rematch', ctx, ev.currentTarget);
   });
 
   // Render 10-card Deduction Reference Strip
@@ -1606,7 +1681,58 @@ export function renderLoveLetterGame(root, snapshot, ctx) {
 
   // Render Hand Stage
   const handBody = root.querySelector('#ll-hand-body');
-  if (isSpec) {
+  if (game.phase === 'gameover') {
+    const winners = (game.standings || []).filter((s) => s.rank === 1);
+    const winNames = winners.map((w) => w.name).join(' & ');
+    handBody.innerHTML = `
+      <div class="ll-phase-action-bar">
+        <div>
+          <div class="ll-phase-action-bar-title">🏆 จบเกม Love Letter — ${ctx.escapeHtml(winNames)} ชนะ!</div>
+          <div class="ll-phase-action-bar-sub">เก็บครบ ${winners[0]?.tokens || game.targetTokens} ตราประทับความโปรดปราน</div>
+        </div>
+        <div class="ll-phase-action-bar-btns">
+          <button id="ll-hand-btn-gameover" type="button" class="btn btn-sm btn-outline" style="color:#fff8ee;border-color:#e2b862">🏆 ดูผลสรุป</button>
+          ${isHost && !isSpec ? '<button id="ll-hand-btn-lobby" type="button" class="btn btn-sm btn-outline" style="color:#fff8ee;border-color:#e2b862">🏠 กลับห้องรอ</button>' : ''}
+          ${isHost && !isSpec ? '<button id="ll-hand-btn-rematch" type="button" class="btn btn-sm btn-primary">🔄 เล่นใหม่อีกครั้ง</button>' : ''}
+        </div>
+      </div>
+    `;
+    handBody.querySelector('#ll-hand-btn-gameover')?.addEventListener('click', () => {
+      ctx.SFX.click();
+      llDismissedGameOver = false;
+      openLoveLetterGameOverModal(game, snapshot, isHost, isSpec, ctx);
+    });
+    handBody.querySelector('#ll-hand-btn-lobby')?.addEventListener('click', (ev) => {
+      triggerLoveLetterRestart(snapshot, 'lobby', ctx, ev.currentTarget);
+    });
+    handBody.querySelector('#ll-hand-btn-rematch')?.addEventListener('click', (ev) => {
+      triggerLoveLetterRestart(snapshot, 'rematch', ctx, ev.currentTarget);
+    });
+  } else if (game.phase === 'round_end' && game.roundSummary) {
+    const winNames = (game.roundSummary.winnerIds || [])
+      .map((id) => game.roundSummary.revealedHands.find((h) => h.playerId === id)?.name)
+      .filter(Boolean)
+      .join(' & ');
+    handBody.innerHTML = `
+      <div class="ll-phase-action-bar">
+        <div>
+          <div class="ll-phase-action-bar-title">💌 จบรอบที่ ${game.round} — ${ctx.escapeHtml(winNames)} ชนะรอบ!</div>
+          <div class="ll-phase-action-bar-sub">${ctx.escapeHtml(game.roundSummary.reason)}</div>
+        </div>
+        <div class="ll-phase-action-bar-btns">
+          <button id="ll-hand-btn-summary" type="button" class="btn btn-sm btn-outline" style="color:#fff8ee;border-color:#e2b862">🔍 ดูไพ่ทุกคน</button>
+          ${!isSpec ? '<button id="ll-hand-btn-next-round" type="button" class="btn btn-sm btn-primary">💌 เริ่มรอบถัดไป</button>' : ''}
+        </div>
+      </div>
+    `;
+    handBody.querySelector('#ll-hand-btn-summary')?.addEventListener('click', () => {
+      ctx.SFX.click();
+      openRoundSummaryModal(game, snapshot, isSpec, ctx);
+    });
+    handBody.querySelector('#ll-hand-btn-next-round')?.addEventListener('click', () => {
+      ctx.sendAction({ type: 'next_round' }, { skipConfirm: true, onConfirmed: () => ctx.SFX.cardSwoosh?.() });
+    });
+  } else if (isSpec) {
     handBody.innerHTML = '<div class="muted-label" style="color:#f4dfc0">👁️ คุณกำลังเข้าชมเกมในฐานะผู้ชม ไพ่ลับในมือผู้เล่นทุกคนถูกซ่อนอยู่</div>';
   } else if (self.eliminated) {
     handBody.innerHTML = '<div class="muted-label" style="color:#fecaca;font-size:0.9rem;font-weight:700">💀 คุณตกรอบในรอบนี้แล้ว — รอรอบถัดไป!</div>';

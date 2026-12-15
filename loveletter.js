@@ -133,6 +133,30 @@ export const LOVELETTER_TARGET_TOKENS = {
   6: 3,
 };
 
+export const LOVELETTER_MODES = {
+  short: {
+    id: 'short',
+    targetTokens: 5,
+    bonusScoring: true,
+    deckOutPoints: 2,
+    guardHitPoints: 1,
+  },
+  long: {
+    id: 'long',
+    targetTokens: 8,
+    bonusScoring: true,
+    deckOutPoints: 2,
+    guardHitPoints: 1,
+  },
+  classic: {
+    id: 'classic',
+    targetTokens: null,
+    bonusScoring: false,
+    deckOutPoints: 1,
+    guardHitPoints: 0,
+  },
+};
+
 function shuffle(list) {
   const arr = [...list];
   for (let i = arr.length - 1; i > 0; i--) {
@@ -307,7 +331,7 @@ function finalizeLoveLetterGame(state) {
   );
 }
 
-function resolveRoundEnd(state, endReason) {
+function resolveRoundEnd(state, endReason, { isDeckOut = false } = {}) {
   const survivors = state.players.filter((p) => !p.eliminated);
   let winners = [];
 
@@ -333,19 +357,25 @@ function resolveRoundEnd(state, endReason) {
     }
   }
 
+  const winPoints = isDeckOut && state.deckOutPoints > 1 ? state.deckOutPoints : 1;
   const tokensAwarded = [];
   for (const w of winners) {
     const before = w.tokens;
-    w.tokens += 1;
-    tokensAwarded.push({ playerId: w.id, name: w.name, reason: 'ชนะรอบ' });
-    addLLLog(state, `💌 ${w.name} +1 ตราประทับ (${before} → ${w.tokens}) จากชนะรอบที่ ${state.round} (${endReason})`, {
-      kind: 'vp_gain',
-      playerId: w.id,
-      delta: 1,
-      before,
-      after: w.tokens,
-      reason: `ชนะรอบที่ ${state.round}`,
-    });
+    w.tokens += winPoints;
+    const winReason = isDeckOut && winPoints > 1 ? 'ชนะรอบ (ปล่อยหมดกอง)' : 'ชนะรอบ';
+    tokensAwarded.push({ playerId: w.id, name: w.name, points: winPoints, reason: winReason });
+    addLLLog(
+      state,
+      `💌 ${w.name} +${winPoints} ${state.bonusScoring ? 'แต้ม' : 'ตราประทับ'} (${before} → ${w.tokens}) จากชนะรอบที่ ${state.round} (${endReason})`,
+      {
+        kind: 'vp_gain',
+        playerId: w.id,
+        delta: winPoints,
+        before,
+        after: w.tokens,
+        reason: `ชนะรอบที่ ${state.round}`,
+      }
+    );
   }
 
   // Official 2019 Spy (0) Bonus: if EXACTLY ONE surviving player played or discarded a Spy, they gain +1 Favor Token
@@ -356,15 +386,19 @@ function resolveRoundEnd(state, endReason) {
     spyWinnerId = sp.id;
     const before = sp.tokens;
     sp.tokens += 1;
-    tokensAwarded.push({ playerId: sp.id, name: sp.name, reason: 'โบนัสสายลับ (0)' });
-    addLLLog(state, `🕵️ ${sp.name} +1 ตราประทับโบนัส (${before} → ${sp.tokens}) จากสายลับ (0) เพียงผู้เดียวที่รอดจนจบรอบ!`, {
-      kind: 'vp_gain',
-      playerId: sp.id,
-      delta: 1,
-      before,
-      after: sp.tokens,
-      reason: 'โบนัสสายลับ (0)',
-    });
+    tokensAwarded.push({ playerId: sp.id, name: sp.name, points: 1, reason: 'โบนัสสายลับ (0)' });
+    addLLLog(
+      state,
+      `🕵️ ${sp.name} +1 ${state.bonusScoring ? 'แต้มโบนัส' : 'ตราประทับโบนัส'} (${before} → ${sp.tokens}) จากสายลับ (0) เพียงผู้เดียวที่รอดจนจบรอบ!`,
+      {
+        kind: 'vp_gain',
+        playerId: sp.id,
+        delta: 1,
+        before,
+        after: sp.tokens,
+        reason: 'โบนัสสายลับ (0)',
+      }
+    );
   }
 
   const revealedHands = state.players.map((p) => ({
@@ -381,6 +415,8 @@ function resolveRoundEnd(state, endReason) {
   state.roundSummary = {
     round: state.round,
     reason: endReason,
+    isDeckOut: Boolean(isDeckOut),
+    winPoints,
     winnerIds: winners.map((w) => w.id),
     spyWinnerId,
     tokensAwarded,
@@ -401,11 +437,15 @@ function resolveRoundEnd(state, endReason) {
 function advanceTurnOrEndRound(state) {
   const survivors = state.players.filter((p) => !p.eliminated);
   if (survivors.length <= 1) {
-    resolveRoundEnd(state, 'เหลือผู้เล่นคนสุดท้าย');
+    resolveRoundEnd(state, 'เหลือผู้เล่นคนสุดท้าย', { isDeckOut: false });
     return;
   }
   if (state.deck.length === 0) {
-    resolveRoundEnd(state, 'กองจั่วหมด — เปิดไพ่เทียบแต้ม');
+    resolveRoundEnd(state, 'กองจั่วหมด — เปิดไพ่เทียบแต้ม', { isDeckOut: true });
+    return;
+  }
+  if (state.players.some((p) => p.tokens >= state.targetTokens)) {
+    finalizeLoveLetterGame(state);
     return;
   }
 
@@ -424,18 +464,23 @@ function advanceTurnOrEndRound(state) {
   resolveRoundEnd(state, 'จบรอบ');
 }
 
-export function createLoveLetterGame(lobbyPlayers, { randomizeOrder = true } = {}) {
+export function createLoveLetterGame(lobbyPlayers, { randomizeOrder = true, gameMode = 'classic' } = {}) {
   if (!Array.isArray(lobbyPlayers) || lobbyPlayers.length < 2 || lobbyPlayers.length > 6) {
     throw new Error('Love Letter รองรับผู้เล่น 2–6 คน (กด + เพิ่มบอทได้)');
   }
 
   const orderedPlayers = randomizeOrder ? shuffle(lobbyPlayers) : [...lobbyPlayers];
   const seatingOrder = orderedPlayers.map((p) => p.id);
-  const targetTokens = LOVELETTER_TARGET_TOKENS[orderedPlayers.length] || 4;
+  const modeCfg = LOVELETTER_MODES[gameMode] || LOVELETTER_MODES.classic;
+  const targetTokens = modeCfg.targetTokens || LOVELETTER_TARGET_TOKENS[orderedPlayers.length] || 4;
 
   const state = {
     gameType: 'loveletter',
     gameInstanceId: `ll_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    gameMode: modeCfg.id,
+    bonusScoring: Boolean(modeCfg.bonusScoring),
+    deckOutPoints: modeCfg.deckOutPoints || 1,
+    guardHitPoints: modeCfg.guardHitPoints || 0,
     round: 1,
     targetTokens,
     phase: 'play', // 'play' | 'round_end' | 'gameover'
@@ -609,8 +654,29 @@ export function applyLoveLetterAction(state, playerId, action) {
         eliminatedId = target.id;
         eliminatedName = target.name;
         eliminatedCardValue = targetCard.value;
-        outcomeText = `ทายถูกว่า ${target.name} ถือ ${cardLabel(guessValue)} — ตกรอบทันที!`;
-        addLLLog(state, `⚔️ ${player.name} ลง ทหารยาม (1) ทายว่า ${target.name} ถือ ${cardLabel(guessValue)} → ถูกต้อง!`);
+        let bonusNote = '';
+        if (state.guardHitPoints > 0) {
+          const before = player.tokens;
+          player.tokens += state.guardHitPoints;
+          bonusNote = ` (+${state.guardHitPoints} แต้มทายถูก!)`;
+          addLLLog(
+            state,
+            `🎯 ${player.name} +${state.guardHitPoints} แต้มโบนัส (${before} → ${player.tokens}) จากทายทหารยามถูก!`,
+            {
+              kind: 'vp_gain',
+              playerId: player.id,
+              delta: state.guardHitPoints,
+              before,
+              after: player.tokens,
+              reason: 'ทายทหารยามถูก',
+            }
+          );
+        }
+        outcomeText = `ทายถูกว่า ${target.name} ถือ ${cardLabel(guessValue)} — ตกรอบทันที!${bonusNote}`;
+        addLLLog(
+          state,
+          `⚔️ ${player.name} ลง ทหารยาม (1) ทายว่า ${target.name} ถือ ${cardLabel(guessValue)} → ถูกต้อง!${bonusNote}`
+        );
         eliminatePlayer(state, target, `ถูกทหารยามทายถูก (${cardLabel(guessValue)})`);
       } else {
         guardHit = false;
@@ -830,6 +896,10 @@ export function sanitizeLoveLetterStateForPlayer(state, viewerPlayerId) {
   return {
     gameType: 'loveletter',
     gameInstanceId: state.gameInstanceId || null,
+    gameMode: state.gameMode || 'classic',
+    bonusScoring: Boolean(state.bonusScoring),
+    deckOutPoints: state.deckOutPoints || 1,
+    guardHitPoints: state.guardHitPoints || 0,
     round: state.round,
     targetTokens: state.targetTokens,
     phase: state.phase,

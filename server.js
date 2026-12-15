@@ -33,6 +33,7 @@ import {
 } from './azul.js';
 import {
   LOVELETTER_CARDS,
+  LOVELETTER_MODES,
   LOVELETTER_TARGET_TOKENS,
   applyLoveLetterAction,
   computeLoveLetterBotAction,
@@ -456,6 +457,127 @@ function getGameEngine(gameType) {
   };
 }
 
+function sanitizeGameOptions(gameType, raw) {
+  if (normalizeGameType(gameType) !== 'loveletter') return {};
+  const m = String(raw?.gameMode || '').trim().toLowerCase();
+  const gameMode = m === 'short' || m === 'long' || m === 'classic' ? m : 'short';
+  return { gameMode };
+}
+
+function getActiveThinkingPlayerIds(game, gameType) {
+  if (!game || game.phase === 'gameover') return [];
+  const gt = normalizeGameType(gameType || game.gameType);
+  const players = Array.isArray(game.players) ? game.players : [];
+  if (players.length === 0) return [];
+
+  if (gt === 'azul') {
+    if (game.pendingBonusPick?.playerId) return [game.pendingBonusPick.playerId];
+    if (game.pendingKeepTiles?.playerId) return [game.pendingKeepTiles.playerId];
+    const cur = players[game.currentTurnIndex];
+    return cur ? [cur.id] : [];
+  }
+
+  if (gt === 'loveletter') {
+    if (game.phase === 'round_end') return [];
+    if (game.pendingChancellor?.playerId) return [game.pendingChancellor.playerId];
+    const cur = players[game.currentTurnIndex];
+    return cur && !cur.eliminated ? [cur.id] : [];
+  }
+
+  // Viticulture
+  if (game.phase === 'setup') {
+    return players.filter((p) => !p.papaChosen).map((p) => p.id);
+  }
+  if (game.phase === 'autumn') {
+    return players.filter((p) => (p.autumnDrawsRemaining || 0) > 0).map((p) => p.id);
+  }
+  if (game.phase === 'discard') {
+    return players
+      .filter((p) => {
+        const h = p.hand;
+        if (!h) return (p.handCount || 0) > 7;
+        const cnt = (h.vine?.length || 0) + (h.order?.length || 0) + (h.summerVisitor?.length || 0) + (h.winterVisitor?.length || 0);
+        return cnt > 7;
+      })
+      .map((p) => p.id);
+  }
+  if (game.pendingSwindler?.pendingOpponentIds?.length) return [...game.pendingSwindler.pendingOpponentIds];
+  if (game.pendingQueen?.targetPlayerId) return [game.pendingQueen.targetPlayerId];
+  if (game.pendingGuestSpeaker?.pendingOpponentIds?.length) return [...game.pendingGuestSpeaker.pendingOpponentIds];
+  if (game.pendingOpponentChoice?.pendingOpponentIds?.length) return [...game.pendingOpponentChoice.pendingOpponentIds];
+  if (game.pendingCaravan?.playerId) return [game.pendingCaravan.playerId];
+  if (game.pendingVisitorStep?.playerId) return [game.pendingVisitorStep.playerId];
+  if (game.pendingBonusVisitor?.playerId) return [game.pendingBonusVisitor.playerId];
+  const cur = players[game.currentTurnIndex];
+  return cur ? [cur.id] : [];
+}
+
+function initTurnTimers(room, now = Date.now(), preservedTotals = null) {
+  if (!room?.game) {
+    if (room) room.turnTimers = null;
+    return;
+  }
+  const totalsMs = {};
+  for (const p of room.game.players || []) {
+    totalsMs[p.id] = Math.max(0, Number(preservedTotals?.[p.id]) || 0);
+  }
+  const activeIds = getActiveThinkingPlayerIds(room.game, room.gameType);
+  room.turnTimers = {
+    totalsMs,
+    activeIds,
+    sinceAt: activeIds.length > 0 ? now : null,
+  };
+}
+
+function commitTurnTimers(room, now = Date.now()) {
+  if (!room?.game) return;
+  if (!room.turnTimers) {
+    initTurnTimers(room, now);
+    return;
+  }
+  const tt = room.turnTimers;
+  if (tt.sinceAt && Array.isArray(tt.activeIds) && tt.activeIds.length > 0) {
+    const delta = Math.max(0, now - tt.sinceAt);
+    for (const id of tt.activeIds) {
+      tt.totalsMs[id] = (tt.totalsMs[id] || 0) + delta;
+    }
+  }
+  tt.sinceAt = now;
+}
+
+function refreshTurnTimers(room, now = Date.now()) {
+  if (!room?.game) {
+    if (room) room.turnTimers = null;
+    return;
+  }
+  if (!room.turnTimers) {
+    initTurnTimers(room, now);
+    return;
+  }
+  const activeIds = getActiveThinkingPlayerIds(room.game, room.gameType);
+  room.turnTimers.activeIds = activeIds;
+  room.turnTimers.sinceAt = activeIds.length > 0 ? now : null;
+}
+
+function buildTurnTimerSnapshot(room, now = Date.now()) {
+  if (!room?.game) return null;
+  const tt = room.turnTimers;
+  const totalsMs = {};
+  for (const p of room.game.players || []) {
+    totalsMs[p.id] = Math.max(0, Number(tt?.totalsMs?.[p.id]) || 0);
+  }
+  const activeIds = tt ? [...(tt.activeIds || [])] : getActiveThinkingPlayerIds(room.game, room.gameType);
+  const elapsed = tt?.sinceAt && activeIds.length > 0 ? Math.max(0, now - tt.sinceAt) : 0;
+  for (const id of activeIds) {
+    totalsMs[id] = (totalsMs[id] || 0) + elapsed;
+  }
+  return {
+    totalsMs,
+    activeIds,
+    serverNow: now,
+  };
+}
+
 function buildSnapshot(room, viewerId) {
   const spectators = Array.isArray(room.spectators) ? room.spectators : [];
   const viewerRole = spectators.some((s) => s.id === viewerId) ? 'spectator' : 'player';
@@ -464,6 +586,7 @@ function buildSnapshot(room, viewerId) {
   return {
     code: room.code,
     gameType,
+    gameOptions: room.gameOptions || sanitizeGameOptions(gameType, null),
     minPlayers: engine.minPlayers,
     maxPlayers: engine.maxPlayers,
     version: room.version || 0,
@@ -474,6 +597,7 @@ function buildSnapshot(room, viewerId) {
     spectators: spectators.map(({ id, name }) => ({ id, name })),
     started: Boolean(room.game),
     game: room.game ? engine.sanitizeState(room.game, viewerId) : null,
+    turnTimers: room.game ? buildTurnTimerSnapshot(room) : null,
     chat: room.chat,
   };
 }
@@ -494,7 +618,10 @@ function runBotsSync(room, maxSteps = 60) {
   for (let i = 0; i < maxSteps && room.game; i++) {
     const pending = findPendingBotAction(room.game, engine.gameType);
     if (!pending) break;
+    const now = Date.now();
+    commitTurnTimers(room, now);
     engine.applyAction(room.game, pending.playerId, pending.action);
+    refreshTurnTimers(room, now);
     room.version = (room.version || 0) + 1;
   }
 }
@@ -703,7 +830,10 @@ export function createApiHandler({
           const engine = getGameEngine(r.gameType || r.game?.gameType);
           const pending = findPendingBotAction(r.game, engine.gameType);
           if (!pending) return { skipSave: true };
+          const now = Date.now();
+          commitTurnTimers(r, now);
           engine.applyAction(r.game, pending.playerId, pending.action);
+          refreshTurnTimers(r, now);
         });
         if (!saved) return;
         broadcastRoom(latest);
@@ -793,6 +923,7 @@ export function createApiHandler({
           LOVELETTER: {
             CARDS: LOVELETTER_CARDS,
             TARGET_TOKENS: LOVELETTER_TARGET_TOKENS,
+            MODES: LOVELETTER_MODES,
           },
           realtime: serverless ? 'poll' : 'sse',
           storage: roomStore.type || 'memory',
@@ -890,6 +1021,7 @@ export function createApiHandler({
             userId: userId || null,
           })),
           game: room.game,
+          turnTimers: buildTurnTimerSnapshot(room),
           chat: room.chat || [],
         };
         const meta = {
@@ -956,6 +1088,7 @@ export function createApiHandler({
           lastActivityAt: now,
           version: 1,
         };
+        initTurnTimers(room, now, save.turnTimers?.totalsMs || null);
         if (serverless) runBotsSync(room);
         await roomStore.set(code, room);
         scheduleBots(room);
@@ -1039,6 +1172,7 @@ export function createApiHandler({
         const room = {
           code,
           gameType,
+          gameOptions: sanitizeGameOptions(gameType, body.gameOptions),
           hostId: playerId,
           lobby: [{ id: playerId, name: cleanName, color, isBot: false, token, userId: identity?.uid || null, claimed: true }],
           spectators: [],
@@ -1061,7 +1195,7 @@ export function createApiHandler({
         return true;
       }
 
-      const match = pathname.match(/^\/api\/rooms\/([A-Za-z0-9]+)\/(join|spectate|rejoin|bot|kick|leave|start|action|chat|restart|close|events|state)$/);
+      const match = pathname.match(/^\/api\/rooms\/([A-Za-z0-9]+)\/(join|spectate|rejoin|bot|kick|leave|options|start|action|chat|restart|close|events|state)$/);
       if (match) {
         const [, rawCode, endpoint] = match;
         const code = rawCode.toUpperCase();
@@ -1283,13 +1417,27 @@ export function createApiHandler({
             return true;
           }
 
+          if (endpoint === 'options') {
+            const { room, result: memberId } = await mutateRoom(code, (r) => {
+              const member = authenticateMember(r, req, body.token);
+              if (r.hostId !== member.id) throw Object.assign(new Error('เฉพาะหัวหน้าห้องเท่านั้น'), { status: 403 });
+              if (r.game) throw Object.assign(new Error('เกมเริ่มไปแล้ว'), { status: 400 });
+              r.gameOptions = sanitizeGameOptions(r.gameType, body.gameOptions || body);
+              return { result: member.id };
+            });
+            broadcastRoom(room);
+            sendJson(res, 200, { ok: true, version: room.version, snapshot: buildSnapshot(room, memberId) });
+            return true;
+          }
+
           if (endpoint === 'start') {
             const { room, result: memberId } = await mutateRoom(code, (r) => {
               const member = authenticateMember(r, req, body.token);
               const engine = getGameEngine(r.gameType || r.game?.gameType);
               if (r.hostId !== member.id) throw Object.assign(new Error('เฉพาะหัวหน้าห้องเท่านั้นที่เริ่มเกมได้'), { status: 403 });
               if (r.game) throw Object.assign(new Error('เกมเริ่มไปแล้ว'), { status: 400 });
-              r.game = engine.createGame(r.lobby);
+              r.game = engine.createGame(r.lobby, r.gameOptions || {});
+              initTurnTimers(r);
               if (serverless) runBotsSync(r);
               return { result: member.id };
             });
@@ -1304,7 +1452,10 @@ export function createApiHandler({
               const member = authenticateMember(r, req, body.token);
               const engine = getGameEngine(r.gameType || r.game?.gameType);
               if (!r.game) throw Object.assign(new Error('เกมยังไม่เริ่ม'), { status: 400 });
+              const now = Date.now();
+              commitTurnTimers(r, now);
               engine.applyAction(r.game, member.id, body.action || {});
+              refreshTurnTimers(r, now);
               if (serverless) runBotsSync(r);
               return { result: member.id };
             });
@@ -1412,7 +1563,9 @@ export function createApiHandler({
               const member = authenticateMember(r, req, body.token);
               const engine = getGameEngine(r.gameType || r.game?.gameType);
               if (r.hostId !== member.id) throw Object.assign(new Error('เฉพาะหัวหน้าห้องเท่านั้น'), { status: 403 });
-              r.game = body.mode === 'rematch' ? engine.createGame(r.lobby) : null;
+              r.game = body.mode === 'rematch' ? engine.createGame(r.lobby, r.gameOptions || {}) : null;
+              if (r.game) initTurnTimers(r);
+              else r.turnTimers = null;
               if (serverless && r.game) runBotsSync(r);
               return { result: member.id };
             });

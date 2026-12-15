@@ -1446,7 +1446,7 @@ function openAzulGameOverModal(game, snapshot, isHost, isSpec, ctx) {
       row.className = 'standing-row';
       row.innerHTML = `
         <div>
-          <strong>#${s.rank} ${ctx.escapeHtml(s.name)}</strong>
+          <strong>#${s.rank} ${ctx.escapeHtml(s.name)}</strong> ${ctx.thinkTimerChipHtml?.(snapshot, s.id, { compact: true }) || ''}
           <div class="hand-card-meta">
             วางแล้ว ${s.tilesPlaced}/42 ช่อง • โบนัสดาว: ${ctx.escapeHtml(starSummary)} • โบนัสเลข: ${ctx.escapeHtml(numSummary)}
           </div>
@@ -1869,6 +1869,7 @@ export function renderAzulGame(root, snapshot, ctx) {
       <div class="azul-score-stats">
         <span class="azul-stat-chip" title="วางบนศาลาแล้ว ${placedCount}/42 ช่อง">✦ ${placedCount}/42</span>
         <span class="azul-stat-chip" title="กระเบื้องในมือ ${tileCount} ชิ้น${savedCount ? ` + เก็บมุมกระดาน ${savedCount} ชิ้น` : ''}">💎 ${tileCount}${savedCount ? `+${savedCount}` : ''}</span>
+        ${ctx.thinkTimerChipHtml?.(snapshot, p.id, { compact: true }) || ''}
         <span class="azul-score-val">${p.score} แต้ม</span>
       </div>
     `;

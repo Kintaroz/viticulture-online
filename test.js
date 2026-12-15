@@ -3013,7 +3013,94 @@ async function run() {
   console.log('✓ testMultiGameServerApiAndSaves');
   await testBilingualI18nAndTutorialModules();
   console.log('✓ testBilingualI18nAndTutorialModules');
+  testLoveLetterShortLongModesAndBonusScoring();
+  console.log('✓ testLoveLetterShortLongModesAndBonusScoring');
+  await testTurnThinkingTimersAcrossAllGames();
+  console.log('✓ testTurnThinkingTimersAcrossAllGames');
   console.log('All Viticulture, Azul & Love Letter tests passed!');
+}
+
+async function testTurnThinkingTimersAcrossAllGames() {
+  const server = createAppServer({ botDelayMs: 5000, serverless: false });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    for (const gameType of ['viticulture', 'azul', 'loveletter']) {
+      const created = await reqJson(baseUrl, 'POST', '/api/rooms', { name: 'TimerHost', color: 'red', gameType });
+      const { code, token, playerId } = created;
+      await reqJson(baseUrl, 'POST', `/api/rooms/${code}/bot`, {}, token);
+      const started = await reqJson(baseUrl, 'POST', `/api/rooms/${code}/start`, {}, token);
+      const tt1 = started.snapshot.turnTimers;
+      assert.ok(tt1 && typeof tt1.totalsMs === 'object', `${gameType} should include turnTimers on start`);
+      assert.ok(Array.isArray(tt1.activeIds) && tt1.activeIds.length >= 1, `${gameType} should have >=1 active timer`);
+      assert.ok(tt1.totalsMs[playerId] >= 0, `${gameType} host timer initialized`);
+
+      await new Promise((r) => setTimeout(r, 120));
+      const polled = await reqJson(baseUrl, 'GET', `/api/rooms/${code}/state`, null, token);
+      const tt2 = polled.snapshot.turnTimers;
+      const activeId = tt1.activeIds[0];
+      assert.ok(
+        tt2.totalsMs[activeId] > tt1.totalsMs[activeId],
+        `${gameType} active player ${activeId} timer should increase (${tt1.totalsMs[activeId]} -> ${tt2.totalsMs[activeId]})`
+      );
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
+}
+
+function testLoveLetterShortLongModesAndBonusScoring() {
+  const lobby = [
+    { id: 'p1', name: 'A', color: 'red', isBot: false },
+    { id: 'p2', name: 'B', color: 'blue', isBot: false },
+    { id: 'p3', name: 'C', color: 'green', isBot: false },
+  ];
+
+  // Short mode: 5 pts target, Guard hit = +1, Deck-out win = +2
+  const s = createLoveLetterGame(lobby, { randomizeOrder: false, gameMode: 'short' });
+  assert.strictEqual(s.targetTokens, 5);
+  assert.strictEqual(s.gameMode, 'short');
+  assert.strictEqual(s.bonusScoring, true);
+  assert.strictEqual(s.deckOutPoints, 2);
+  assert.strictEqual(s.guardHitPoints, 1);
+
+  // Guard hit gives +1 immediately
+  s.players[0].hand = [{ uid: 'g1', value: 1, id: 'guard' }, { uid: 'k1', value: 7, id: 'king' }];
+  s.players[1].hand = [{ uid: 'p_2', value: 5, id: 'prince' }];
+  s.players[2].hand = [{ uid: 'c_3', value: 4, id: 'handmaid' }];
+  s.currentTurnIndex = 0;
+  applyLoveLetterAction(s, 'p1', { type: 'play_card', handIndex: 0, targetId: 'p2', guessValue: 5 });
+  assert.strictEqual(s.players[1].eliminated, true);
+  assert.strictEqual(s.players[0].tokens, 1, 'Guard hit should award +1 bonus point in short mode');
+
+  // Deck-out showdown gives +2 points to winner
+  s.deck = [];
+  s.currentTurnIndex = 2; // p3 plays Handmaid, deck is 0 -> showdown between p1 (King 7) and p3 (Spy 0)
+  s.players[2].hand = [{ uid: 'hm', value: 4, id: 'handmaid' }, { uid: 'sp', value: 0, id: 'spy' }];
+  applyLoveLetterAction(s, 'p3', { type: 'play_card', handIndex: 0 });
+  assert.strictEqual(s.phase, 'round_end');
+  assert.strictEqual(s.roundSummary.isDeckOut, true);
+  assert.strictEqual(s.roundSummary.winPoints, 2);
+  assert.strictEqual(s.players[0].tokens, 3, 'p1 had 1 from Guard hit + 2 from deck-out showdown = 3');
+
+  // Guard hit reaching 5 pts immediately triggers gameover
+  applyLoveLetterAction(s, 'p1', { type: 'next_round' });
+  s.players[0].tokens = 4;
+  s.players[0].hand = [{ uid: 'g2', value: 1, id: 'guard' }, { uid: 'k2', value: 7, id: 'king' }];
+  s.players[1].hand = [{ uid: 'pr2', value: 5, id: 'prince' }];
+  s.players[2].hand = [{ uid: 'hm2', value: 4, id: 'handmaid' }];
+  s.currentTurnIndex = 0;
+  applyLoveLetterAction(s, 'p1', { type: 'play_card', handIndex: 0, targetId: 'p2', guessValue: 5 });
+  assert.strictEqual(s.players[0].tokens, 5);
+  assert.strictEqual(s.phase, 'gameover', 'Reaching 5 pts via Guard hit should immediately win the game');
+
+  // Long mode: 8 pts target
+  const lg = createLoveLetterGame(lobby, { randomizeOrder: false, gameMode: 'long' });
+  assert.strictEqual(lg.targetTokens, 8);
+  assert.strictEqual(lg.bonusScoring, true);
+  assert.strictEqual(lg.deckOutPoints, 2);
+  assert.strictEqual(lg.guardHitPoints, 1);
 }
 
 async function testBilingualI18nAndTutorialModules() {

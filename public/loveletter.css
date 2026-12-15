@@ -260,7 +260,7 @@ body.is-touch-layout .ll-expand-btn,
 /* Center Hub inside the Oval Table — Horizontal Strip keeps Vertical Height Compact */
 .ll-table-center {
   position: relative;
-  z-index: 2;
+  z-index: 6;
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -402,7 +402,7 @@ body.is-touch-layout .ll-expand-btn,
   --seat-scale: 1;
   transform: translate(var(--seat-tx), var(--seat-ty)) scale(var(--seat-scale));
   z-index: 4;
-  width: clamp(148px, 21%, 192px);
+  width: clamp(162px, 23%, 224px);
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -670,6 +670,10 @@ body.is-touch-layout .ll-expand-btn,
   border-color: #fde68a;
   box-shadow: 0 1px 3px rgba(107, 15, 26, 0.6);
 }
+.ll-tokens-row.is-long .ll-wax-seal {
+  width: 9px;
+  height: 9px;
+}
 
 .ll-token-count {
   font-size: 0.65rem;
@@ -728,23 +732,56 @@ body.is-touch-layout .ll-expand-btn,
   display: flex;
   align-items: center;
   gap: 3px;
-  flex-wrap: nowrap;
-  overflow: hidden;
-  min-height: 17px;
+  flex-wrap: wrap;
+  overflow: visible;
+  min-height: 18px;
 }
 
 .ll-discard-chip {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 0 4px;
-  height: 16px;
+  padding: 1px 5px;
+  min-height: 17px;
+  line-height: 1.25;
+  white-space: nowrap;
+  flex-shrink: 0;
   border-radius: 4px;
-  font-size: 0.61rem;
+  font-size: 0.62rem;
   font-weight: 800;
   color: #fff;
   border: 1px solid rgba(255, 232, 184, 0.55);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.ll-phase-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(124, 29, 38, 0.92) 0%, rgba(74, 12, 24, 0.96) 100%);
+  border: 1.5px solid #e6be6c;
+  color: #fff8eb;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+.ll-phase-action-bar-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #fde68a;
+}
+.ll-phase-action-bar-sub {
+  font-size: 0.78rem;
+  color: #f8e9d2;
+}
+.ll-phase-action-bar-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .ll-discard-empty {
