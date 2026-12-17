@@ -19,6 +19,8 @@ import {
 } from './game.js';
 import {
   AZUL_BOARD_LAYOUT,
+  AZUL_BOT_DIFFICULTIES,
+  AZUL_BOT_DIFFICULTY_ORDER,
   AZUL_COLORS,
   AZUL_COLOR_META,
   AZUL_NUMBER_BONUSES,
@@ -29,6 +31,7 @@ import {
   applyAzulAction,
   computeAzulBotAction,
   createAzulGame,
+  normalizeAzulBotDifficulty,
   sanitizeAzulStateForPlayer,
 } from './azul.js';
 import {
@@ -458,10 +461,16 @@ function getGameEngine(gameType) {
 }
 
 function sanitizeGameOptions(gameType, raw) {
-  if (normalizeGameType(gameType) !== 'loveletter') return {};
-  const m = String(raw?.gameMode || '').trim().toLowerCase();
-  const gameMode = m === 'short' || m === 'long' || m === 'classic' ? m : 'short';
-  return { gameMode };
+  const gt = normalizeGameType(gameType);
+  if (gt === 'loveletter') {
+    const m = String(raw?.gameMode || '').trim().toLowerCase();
+    const gameMode = m === 'short' || m === 'long' || m === 'classic' ? m : 'short';
+    return { gameMode };
+  }
+  if (gt === 'azul') {
+    return { botDifficulty: normalizeAzulBotDifficulty(raw?.botDifficulty, 'hard') };
+  }
+  return {};
 }
 
 function getActiveThinkingPlayerIds(game, gameType) {
@@ -919,6 +928,8 @@ export function createApiHandler({
             STAR_BONUSES: AZUL_STAR_BONUSES,
             NUMBER_BONUSES: AZUL_NUMBER_BONUSES,
             BOARD_LAYOUT: AZUL_BOARD_LAYOUT,
+            BOT_DIFFICULTIES: AZUL_BOT_DIFFICULTIES,
+            BOT_DIFFICULTY_ORDER: AZUL_BOT_DIFFICULTY_ORDER,
           },
           LOVELETTER: {
             CARDS: LOVELETTER_CARDS,

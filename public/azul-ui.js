@@ -1442,11 +1442,18 @@ function openAzulGameOverModal(game, snapshot, isHost, isSpec, ctx) {
       const numSummary = bd.numberBonuses.length
         ? bd.numberBonuses.map((b) => `เลข ${b.number} (+${b.points})`).join(', ')
         : 'ไม่มี';
+      const plObj = game.players.find((pl) => pl.id === s.id);
+      const botMeta = plObj?.isBot && ctx.getAzulBotDifficultyMeta
+        ? ctx.getAzulBotDifficultyMeta(plObj.botDifficulty || game.botDifficulty || 'hard')
+        : null;
+      const botChipHtml = botMeta
+        ? ` <span class="azul-bot-diff-chip diff-${ctx.escapeHtml(botMeta.id)}" data-no-i18n="1">🤖 ${ctx.escapeHtml(botMeta.shortLabel)}</span>`
+        : '';
       const row = document.createElement('div');
       row.className = 'standing-row';
       row.innerHTML = `
         <div>
-          <strong>#${s.rank} ${ctx.escapeHtml(s.name)}</strong> ${ctx.thinkTimerChipHtml?.(snapshot, s.id, { compact: true }) || ''}
+          <strong>#${s.rank} ${ctx.escapeHtml(s.name)}</strong>${botChipHtml} ${ctx.thinkTimerChipHtml?.(snapshot, s.id, { compact: true }) || ''}
           <div class="hand-card-meta">
             วางแล้ว ${s.tilesPlaced}/42 ช่อง • โบนัสดาว: ${ctx.escapeHtml(starSummary)} • โบนัสเลข: ${ctx.escapeHtml(numSummary)}
           </div>
@@ -1857,11 +1864,20 @@ export function renderAzulGame(root, snapshot, ctx) {
       }
     }
 
+    const botDiffMeta =
+      p.isBot && ctx.getAzulBotDifficultyMeta
+        ? ctx.getAzulBotDifficultyMeta(p.botDifficulty || game.botDifficulty || 'hard')
+        : null;
+    const botDiffBadgeHtml = botDiffMeta
+      ? `<span class="azul-bot-diff-chip diff-${ctx.escapeHtml(botDiffMeta.id)}" data-no-i18n="1" title="${ctx.escapeHtml(botDiffMeta.desc)}">${ctx.escapeHtml(botDiffMeta.shortLabel)}</span>`
+      : '';
+
     card.innerHTML = `
       <div class="azul-score-player-meta">
         <span class="azul-order-rank ${idx === 0 ? 'rank-first' : ''}" title="${idx === 0 ? 'อันดับที่ 1 — เริ่มเล่นคนแรกของรอบนี้' : `ลำดับการเล่นที่ ${idx + 1} (เรียงซ้ายไปขวา)`}">${idx === 0 ? '👑 #1' : `#${idx + 1}`}</span>
         <span class="azul-score-peg" style="background:${cInfo.hex}"></span>
         <strong class="azul-score-name">${ctx.escapeHtml(p.name)}${p.isBot ? ' 🤖' : ''}</strong>
+        ${botDiffBadgeHtml}
         ${seatRelBadge}
         ${p.hasFirstPlayerToken ? firstPlayerTileHtml({ mini: true }) : ''}
         ${p.passed ? '<span class="badge-passed">✓ ผ่าน</span>' : ''}

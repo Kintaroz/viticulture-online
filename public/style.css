@@ -3284,6 +3284,104 @@ body.is-touch-layout .viti-mat-expand-btn,
   margin-bottom: 7px;
 }
 
+/* Azul Bot Difficulty Selector */
+.azul-opt-pills {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.azul-opt-pill {
+  padding: 7px 6px;
+  border-radius: 8px;
+  border: 1.5px solid #b6d3dc;
+  background: #f2f9fb;
+  color: #164255;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  text-align: center;
+  white-space: nowrap;
+}
+.azul-opt-pill:hover:not(:disabled) {
+  border-color: #0e7490;
+  background: #e0f4fa;
+}
+.azul-opt-pill.active {
+  background: linear-gradient(135deg, #0e7490 0%, #155e75 100%);
+  color: #fff;
+  border-color: #155e75;
+  box-shadow: 0 2px 8px rgba(14, 116, 144, 0.28);
+}
+.azul-opt-pill.active[data-azul-diff="master"],
+.azul-opt-pill.active[data-wait-azul-diff="master"] {
+  background: linear-gradient(135deg, #b45309 0%, #7c2d12 100%);
+  border-color: #7c2d12;
+  box-shadow: 0 2px 8px rgba(180, 83, 9, 0.32);
+}
+.azul-opt-pill:disabled {
+  opacity: 0.75;
+  cursor: default;
+}
+.azul-opt-desc {
+  margin-top: 6px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: #ecfeff;
+  border: 1px solid #a5f3fc;
+  color: #155e75;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.waiting-azul-options {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f0faff;
+  border: 1.5px solid #99d5e8;
+}
+.waiting-azul-options-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #155e75;
+  margin-bottom: 7px;
+}
+.azul-bot-diff-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+  background: rgba(14, 116, 144, 0.14);
+  border: 1px solid rgba(14, 116, 144, 0.35);
+  color: #115e75;
+}
+.azul-bot-diff-chip.diff-master {
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  border-color: #d97706;
+  color: #78350f;
+}
+.azul-bot-diff-chip.diff-hard {
+  background: #ffedd5;
+  border-color: #ea580c;
+  color: #9a3412;
+}
+.azul-bot-diff-chip.diff-easy {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #166534;
+}
+@media (max-width: 480px) {
+  .azul-opt-pills {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 /* Per-Player Accumulated Thinking Timer Chip (All 3 Games) */
 .think-timer-chip {
   display: inline-flex;

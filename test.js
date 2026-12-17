@@ -24,6 +24,8 @@ import {
 import { createAppServer, createUpstashStore } from './server.js';
 import {
   AZUL_BOARD_LAYOUT,
+  AZUL_BOT_DIFFICULTIES,
+  AZUL_BOT_DIFFICULTY_ORDER,
   AZUL_COLORS,
   AZUL_NUMBER_BONUSES,
   AZUL_STAR_BONUSES,
@@ -3017,7 +3019,103 @@ async function run() {
   console.log('✓ testLoveLetterShortLongModesAndBonusScoring');
   await testTurnThinkingTimersAcrossAllGames();
   console.log('✓ testTurnThinkingTimersAcrossAllGames');
+  await testAzulBotDifficultyLevelsAndApi();
+  console.log('✓ testAzulBotDifficultyLevelsAndApi');
   console.log('All Viticulture, Azul & Love Letter tests passed!');
+}
+
+async function testAzulBotDifficultyLevelsAndApi() {
+  assert.deepEqual(AZUL_BOT_DIFFICULTY_ORDER, ['easy', 'normal', 'hard', 'master']);
+  for (const key of AZUL_BOT_DIFFICULTY_ORDER) {
+    assert(AZUL_BOT_DIFFICULTIES[key]?.name && AZUL_BOT_DIFFICULTIES[key]?.nameZh);
+  }
+
+  // 1) Engine benchmark: mixed 4-bot games across all 4 difficulty tiers
+  const totals = { easy: 0, normal: 0, hard: 0, master: 0 };
+  const gamesCount = 8;
+  for (let i = 0; i < gamesCount; i++) {
+    const lobby = [
+      { id: 'b_easy', name: 'Easy', color: 'red', isBot: true, botDifficulty: 'easy' },
+      { id: 'b_normal', name: 'Normal', color: 'blue', isBot: true, botDifficulty: 'normal' },
+      { id: 'b_hard', name: 'Hard', color: 'green', isBot: true, botDifficulty: 'hard' },
+      { id: 'b_master', name: 'Master', color: 'gold', isBot: true, botDifficulty: 'master' },
+    ];
+    const g = createAzulGame(lobby, { randomizeOrder: true });
+    let steps = 0;
+    while (g.phase !== 'gameover') {
+      assert(steps++ < 1200, 'Azul multi-difficulty bot game exceeded step limit');
+      const pid = g.pendingBonusPick?.playerId || g.pendingKeepTiles?.playerId || getAzulCurrentPlayer(g)?.id;
+      assert(pid, 'Missing active player in Azul multi-difficulty game');
+      const act = computeAzulBotAction(g, pid);
+      assert(act, `Missing bot action for ${pid}`);
+      applyAzulAction(g, pid, act);
+    }
+    for (const p of g.players) {
+      totals[p.botDifficulty] += p.score;
+    }
+  }
+  const avgEasy = totals.easy / gamesCount;
+  const avgNormal = totals.normal / gamesCount;
+  const avgHard = totals.hard / gamesCount;
+  const avgMaster = totals.master / gamesCount;
+  assert.ok(
+    avgMaster > avgNormal + 12,
+    `Master bot (${avgMaster.toFixed(1)}) should significantly outperform Normal bot (${avgNormal.toFixed(1)})`
+  );
+  assert.ok(
+    avgHard > avgEasy + 12,
+    `Hard bot (${avgHard.toFixed(1)}) should significantly outperform Easy bot (${avgEasy.toFixed(1)})`
+  );
+  assert.ok(
+    avgMaster > avgEasy + 20,
+    `Master bot (${avgMaster.toFixed(1)}) should crush Easy bot (${avgEasy.toFixed(1)})`
+  );
+
+  // 2) Live API: config, room creation, waiting-room option update, start, and rematch preservation
+  const server = createAppServer({ botDelayMs: 5000, serverless: false });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const cfg = await reqJson(baseUrl, 'GET', '/api/config');
+    assert.deepEqual(cfg.AZUL.BOT_DIFFICULTY_ORDER, ['easy', 'normal', 'hard', 'master']);
+    assert.ok(cfg.AZUL.BOT_DIFFICULTIES.master);
+
+    const created = await reqJson(baseUrl, 'POST', '/api/rooms', {
+      name: 'AzulHost',
+      color: 'red',
+      gameType: 'azul',
+      gameOptions: { botDifficulty: 'easy' },
+    });
+    assert.equal(created.snapshot.gameOptions.botDifficulty, 'easy');
+
+    const updated = await reqJson(
+      baseUrl,
+      'POST',
+      `/api/rooms/${created.code}/options`,
+      { gameOptions: { botDifficulty: 'master' } },
+      created.token
+    );
+    assert.equal(updated.snapshot.gameOptions.botDifficulty, 'master');
+
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/bot`, {}, created.token);
+    const started = await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/start`, {}, created.token);
+    assert.equal(started.snapshot.game.botDifficulty, 'master');
+    const botPlayer = started.snapshot.game.players.find((p) => p.isBot);
+    assert.equal(botPlayer.botDifficulty, 'master');
+
+    const rematch = await reqJson(
+      baseUrl,
+      'POST',
+      `/api/rooms/${created.code}/restart`,
+      { mode: 'rematch' },
+      created.token
+    );
+    assert.equal(rematch.snapshot.game.botDifficulty, 'master');
+    assert.equal(rematch.snapshot.game.players.find((p) => p.isBot).botDifficulty, 'master');
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
 }
 
 async function testTurnThinkingTimersAcrossAllGames() {

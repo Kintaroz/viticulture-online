@@ -47,6 +47,49 @@ export const AZUL_FEATURE_REWARDS = {
   window: 3,
 };
 
+export const AZUL_BOT_DIFFICULTIES = {
+  easy: {
+    id: 'easy',
+    name: 'ง่าย',
+    nameZh: '简单',
+    badge: '🌱',
+    desc: 'เล่นสบายๆ ไม่คำนวณล่วงหน้า เหมาะสำหรับมือใหม่ฝึกหัด',
+    descZh: '轻松休闲，不做深度规划，适合新手练习',
+  },
+  normal: {
+    id: 'normal',
+    name: 'ปกติ',
+    nameZh: '普通',
+    badge: '⚖️',
+    desc: 'เล่นตามแผนพื้นฐาน สมดุล สนุกกำลังดี',
+    descZh: '均衡的基础策略，节奏舒适',
+  },
+  hard: {
+    id: 'hard',
+    name: 'ยาก',
+    nameZh: '困难',
+    badge: '🔥',
+    desc: 'วางแผนวางกระเบื้องหลายจังหวะ เก็บโบนัสเสา/รูปปั้น/หน้าต่างแม่นยำ',
+    descZh: '多步连招规划，精准抢占柱子/雕像/窗户奖励',
+  },
+  master: {
+    id: 'master',
+    name: 'เซียน',
+    nameZh: '大师',
+    badge: '👑',
+    desc: 'คำนวณคอมโบทั้งรอบ บริหารโจ๊กเกอร์ เก็บดาวเต็ม และอ่านเกมตัดสีคู่แข่ง',
+    descZh: '全局连招推演、精准百搭分配、星芒冲分与针对性卡色',
+  },
+};
+
+export const AZUL_BOT_DIFFICULTY_ORDER = ['easy', 'normal', 'hard', 'master'];
+
+export function normalizeAzulBotDifficulty(raw, fallback = 'hard') {
+  const key = String(raw || '').trim().toLowerCase();
+  if (AZUL_BOT_DIFFICULTIES[key]) return key;
+  return AZUL_BOT_DIFFICULTIES[fallback] ? fallback : 'hard';
+}
+
 const degToRad = (d) => (d * Math.PI) / 180;
 
 function makePetalGeometry(cx, cy, angleDeg, s, scale = 0.91) {
@@ -507,11 +550,12 @@ function commitPassForPlayer(state, player, keepColors = null) {
   advanceAzulPlacementOrRound(state);
 }
 
-export function createAzulGame(lobbyPlayers, { randomizeOrder = true } = {}) {
+export function createAzulGame(lobbyPlayers, { randomizeOrder = true, botDifficulty = 'hard' } = {}) {
   if (!Array.isArray(lobbyPlayers) || lobbyPlayers.length < 2 || lobbyPlayers.length > 4) {
     throw new Error('Azul: Summer Pavilion รองรับผู้เล่น 2–4 คน (กด + เพิ่มบอทได้)');
   }
 
+  const roomBotDifficulty = normalizeAzulBotDifficulty(botDifficulty, 'hard');
   const orderedPlayers = randomizeOrder ? shuffle(lobbyPlayers) : [...lobbyPlayers];
   const seatingOrder = orderedPlayers.map((p) => p.id);
   const rawBag = [];
@@ -522,6 +566,7 @@ export function createAzulGame(lobbyPlayers, { randomizeOrder = true } = {}) {
   const state = {
     gameType: 'azul',
     gameInstanceId: `azul_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    botDifficulty: roomBotDifficulty,
     round: 1,
     maxRounds: 6,
     wildColor: AZUL_WILD_ORDER[0],
@@ -544,6 +589,7 @@ export function createAzulGame(lobbyPlayers, { randomizeOrder = true } = {}) {
       name: lp.name,
       color: lp.color,
       isBot: Boolean(lp.isBot),
+      botDifficulty: lp.isBot ? normalizeAzulBotDifficulty(lp.botDifficulty || roomBotDifficulty, roomBotDifficulty) : null,
       score: 5,
       tiles: emptyTileMap(),
       savedTiles: emptyTileMap(),
@@ -829,6 +875,7 @@ export function sanitizeAzulStateForPlayer(state, _viewerPlayerId) {
   return {
     gameType: 'azul',
     gameInstanceId: state.gameInstanceId || null,
+    botDifficulty: normalizeAzulBotDifficulty(state.botDifficulty, 'hard'),
     round: state.round,
     maxRounds: state.maxRounds,
     wildColor: state.wildColor,
@@ -853,12 +900,658 @@ export function sanitizeAzulStateForPlayer(state, _viewerPlayerId) {
   };
 }
 
-export function computeAzulBotAction(state, playerId) {
-  if (!state || state.phase === 'gameover') return null;
-  const player = getAzulPlayer(state, playerId);
+// ============================================================================
+// Multi-Difficulty Azul: Summer Pavilion Bot AI (easy / normal / hard / master)
+// ============================================================================
 
+const FEATURES_BY_SPACE = (() => {
+  const map = new Map();
+  for (const feat of AZUL_BOARD_LAYOUT.features) {
+    for (const [sId, spIdx] of feat.spaces) {
+      const key = `${sId}:${spIdx}`;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(feat);
+    }
+  }
+  return map;
+})();
+
+function cloneAzulBoardFast(board) {
+  return {
+    center: [...board.center],
+    purple: [...board.purple],
+    green: [...board.green],
+    orange: [...board.orange],
+    yellow: [...board.yellow],
+    blue: [...board.blue],
+    red: [...board.red],
+  };
+}
+
+function cloneTileMapFast(tiles) {
+  return {
+    purple: tiles.purple || 0,
+    green: tiles.green || 0,
+    orange: tiles.orange || 0,
+    yellow: tiles.yellow || 0,
+    blue: tiles.blue || 0,
+    red: tiles.red || 0,
+  };
+}
+
+function countSupplyMap(supply) {
+  const counts = emptyTileMap();
+  for (const c of supply || []) {
+    if (c && counts[c] !== undefined) counts[c] += 1;
+  }
+  return counts;
+}
+
+function getBoardSignature(board, tiles) {
+  let sig = '';
+  for (const sId of AZUL_STAR_ORDER) {
+    const ring = board[sId];
+    for (let i = 0; i < 6; i++) sig += ring[i] ? ring[i][0] : '.';
+  }
+  sig += '|';
+  for (const c of AZUL_COLORS) sig += `${tiles[c] || 0},`;
+  return sig;
+}
+
+function getLegalPlacementsFromRaw(board, tiles, wildColor) {
+  const wildAvail = tiles[wildColor] || 0;
+  const centerUsed = getAzulCenterColorsPlaced(board);
+  const legal = [];
+
+  for (const starId of AZUL_STAR_ORDER) {
+    const ring = board[starId];
+    const candidateColors =
+      starId === 'center'
+        ? AZUL_COLORS.filter((c) => !centerUsed.has(c))
+        : [starId];
+
+    for (let spaceIndex = 0; spaceIndex < 6; spaceIndex++) {
+      if (ring[spaceIndex] !== null) continue;
+      const cost = spaceIndex + 1;
+      for (const tileColor of candidateColors) {
+        const haveColor = tiles[tileColor] || 0;
+        if (haveColor < 1) continue;
+        if (tileColor === wildColor) {
+          if (haveColor >= cost) {
+            legal.push({ starId, spaceIndex, tileColor, cost, minWild: 0, maxWild: 0 });
+          }
+        } else if (haveColor + wildAvail >= cost) {
+          const minWild = Math.max(0, cost - haveColor);
+          const maxWild = Math.min(wildAvail, cost - 1);
+          legal.push({ starId, spaceIndex, tileColor, cost, minWild, maxWild });
+        }
+      }
+    }
+  }
+  return legal;
+}
+
+function evaluateAzulBoardPosition(board, claimedFeatures, round, maxRounds, isMaster = true) {
+  const roundsLeft = Math.max(0, maxRounds - round);
+  let val = 0;
+
+  // 1. Star completion bonuses (exact on completion, non-linear feasible progress earlier)
+  for (const starId of AZUL_STAR_ORDER) {
+    const ring = board[starId];
+    const bonus = AZUL_STAR_BONUSES[starId];
+    let filled = 0;
+    let remCost = 0;
+    let highPlaced = 0;
+    let adjacentPairs = 0;
+    for (let i = 0; i < 6; i++) {
+      if (ring[i] !== null) {
+        filled += 1;
+        if (i >= 3) highPlaced += 1;
+        if (ring[(i + 1) % 6] !== null) adjacentPairs += 1;
+      } else {
+        remCost += i + 1;
+      }
+    }
+
+    if (filled === 6) {
+      val += bonus;
+    } else if (roundsLeft > 0 && filled > 0) {
+      const budget = roundsLeft * (isMaster ? 10.5 : 8.5) + 3;
+      const feasibility = remCost <= budget ? 1 : Math.max(0.08, budget / (remCost * 1.35));
+      const frac = filled / 6;
+      // Strongly prefer concentrating on 2-3 high-value stars rather than scattering 1 tile everywhere
+      val += bonus * Math.pow(frac, 2.05) * (isMaster ? 0.82 : 0.7) * feasibility;
+      if (filled >= 3 && highPlaced >= 1) val += highPlaced * (isMaster ? 0.85 : 0.4) * feasibility;
+      // Contiguous petals set up big 3-6pt chain scores later
+      val += adjacentPairs * (isMaster ? 0.55 : 0.25);
+    }
+  }
+
+  // 2. Number set bonuses (all 7 stars for 1s=+4, 2s=+8, 3s=+12, 4s=+16)
+  for (let idx = 0; idx < 4; idx++) {
+    const num = idx + 1;
+    const bonus = AZUL_NUMBER_BONUSES[num];
+    let filled = 0;
+    for (const starId of AZUL_STAR_ORDER) {
+      if (board[starId][idx] !== null) filled += 1;
+    }
+    if (filled === 7) {
+      val += bonus;
+    } else if (roundsLeft > 0 && filled >= 2) {
+      const missingCost = (7 - filled) * num;
+      const budget = roundsLeft * 8.5 + 2;
+      const feasibility = missingCost <= budget ? 1 : Math.max(0.06, budget / (missingCost * 1.5));
+      const frac = filled / 7;
+      val += bonus * Math.pow(frac, 2.35) * (isMaster ? 0.78 : 0.62) * feasibility;
+    }
+  }
+
+  // 3. Almost-complete bonus features (Pillars +1, Statues +2, Windows +3)
+  if (roundsLeft > 0) {
+    const roundScale = roundsLeft >= 2 ? 1 : 0.68;
+    for (const feat of AZUL_BOARD_LAYOUT.features) {
+      if (claimedFeatures[feat.id]) continue;
+      let filled = 0;
+      for (const [sId, spIdx] of feat.spaces) {
+        if (board[sId][spIdx] !== null) filled += 1;
+      }
+      if (filled === 0) continue;
+      const missing = feat.spaces.length - filled;
+      if (feat.kind === 'window' && missing === 1) {
+        val += (isMaster ? 3.8 : 2.8) * roundScale;
+      } else if (feat.kind === 'statue') {
+        if (missing === 1) val += (isMaster ? 2.5 : 1.9) * roundScale;
+        else if (missing === 2) val += 0.55 * roundScale;
+      } else if (feat.kind === 'pillar') {
+        if (missing === 1) val += (isMaster ? 1.35 : 1.0) * roundScale;
+        else if (missing === 2) val += 0.28 * roundScale;
+      }
+    }
+  }
+
+  return val;
+}
+
+function scoreKeptFourSubset(kept, board, round, maxRounds) {
+  if (round >= maxRounds) return 0;
+  const nextWild = AZUL_WILD_ORDER[round];
+  const centerUsed = getAzulCenterColorsPlaced(board);
+  const wildKept = kept[nextWild] || 0;
+  let score = 0;
+
+  for (const c of AZUL_COLORS) {
+    const qty = kept[c] || 0;
+    if (qty <= 0) continue;
+    if (c === nextWild) {
+      // Next round's wild tiles are gold!
+      score += qty * 2.85;
+      continue;
+    }
+
+    const ring = board[c];
+    let filled = 0;
+    let openCostSum = 0;
+    let minOpenCost = 99;
+    let windowHalf = false;
+    for (let i = 0; i < 6; i++) {
+      if (ring[i] !== null) filled += 1;
+      else {
+        openCostSum += i + 1;
+        if (i + 1 < minOpenCost) minOpenCost = i + 1;
+      }
+    }
+    if ((ring[4] !== null) !== (ring[5] !== null)) windowHalf = true;
+    const canCenter = !centerUsed.has(c) && board.center.some((x) => x === null);
+
+    if (filled === 6 && !canCenter) {
+      // Completely dead color next round
+      score -= qty * 0.65;
+      continue;
+    }
+
+    // Useful color
+    const usable = Math.min(qty, openCostSum + (canCenter ? 6 : 0));
+    const excess = qty - usable;
+    const starFocus = filled >= 4 ? 1.05 : filled >= 2 ? 0.55 : 0.2;
+    const bonusFactor = (AZUL_STAR_BONUSES[c] - 12) * 0.06;
+    score += usable * (1.2 + starFocus + bonusFactor);
+    if (windowHalf && usable >= 2) score += 0.85;
+    if (usable + wildKept >= minOpenCost && minOpenCost <= 6) score += 0.7;
+    if (canCenter && filled === 6) score += 0.5;
+    if (excess > 0) score -= excess * 0.5;
+  }
+  return score;
+}
+
+function evaluateBestKeepOutcome(tiles, board, round, maxRounds) {
+  const total = sumTileMap(tiles);
+  if (round >= maxRounds) {
+    return { value: -total, keepColors: emptyTileMap() };
+  }
+  if (total === 0) {
+    return { value: 0, keepColors: emptyTileMap() };
+  }
+  if (total <= 4) {
+    return {
+      value: scoreKeptFourSubset(tiles, board, round, maxRounds),
+      keepColors: cloneTileMapFast(tiles),
+    };
+  }
+
+  const penalty = -(total - 4);
+  const avail = AZUL_COLORS.map((c) => tiles[c] || 0);
+  let bestSubVal = -1e9;
+  let bestKeep = null;
+  const cur = [0, 0, 0, 0, 0, 0];
+
+  function dfs(idx, rem) {
+    if (rem === 0) {
+      const kept = {
+        purple: cur[0],
+        green: cur[1],
+        orange: cur[2],
+        yellow: cur[3],
+        blue: cur[4],
+        red: cur[5],
+      };
+      const v = scoreKeptFourSubset(kept, board, round, maxRounds);
+      if (v > bestSubVal) {
+        bestSubVal = v;
+        bestKeep = kept;
+      }
+      return;
+    }
+    if (idx === 6) return;
+    // Prune if remaining available tiles cannot sum to rem
+    let tailAvail = 0;
+    for (let j = idx; j < 6; j++) tailAvail += avail[j];
+    if (tailAvail < rem) return;
+
+    const maxTake = Math.min(avail[idx], rem);
+    for (let take = maxTake; take >= 0; take--) {
+      cur[idx] = take;
+      dfs(idx + 1, rem - take);
+    }
+    cur[idx] = 0;
+  }
+
+  dfs(0, 4);
+  return {
+    value: penalty + (bestSubVal > -1e8 ? bestSubVal : 0),
+    keepColors: bestKeep || emptyTileMap(),
+  };
+}
+
+function pickBestSimulatedBonusColor(supplyCounts, board, claimedFeatures, tiles, wildColor, round, maxRounds) {
+  const nextWild = round < maxRounds ? AZUL_WILD_ORDER[round] : null;
+  const centerUsed = getAzulCenterColorsPlaced(board);
+  const wildAvail = tiles[wildColor] || 0;
+  let bestColor = null;
+  let bestScore = -1e9;
+
+  for (const c of AZUL_COLORS) {
+    if ((supplyCounts[c] || 0) <= 0) continue;
+    let val = 0;
+    const have = tiles[c] || 0;
+    const ring = board[c];
+    let filled = 0;
+    let unlocksSpace = 0;
+    let completesStar = false;
+    let completesFeature = 0;
+
+    for (let i = 0; i < 6; i++) {
+      if (ring[i] !== null) {
+        filled += 1;
+      } else {
+        const cost = i + 1;
+        const canBefore = c === wildColor ? have >= cost : have >= 1 && have + wildAvail >= cost;
+        const canAfter = c === wildColor ? have + 1 >= cost : have + 1 >= 1 && have + 1 + wildAvail >= cost;
+        if (!canBefore && canAfter) {
+          unlocksSpace = Math.max(unlocksSpace, cost);
+          const feats = FEATURES_BY_SPACE.get(`${c}:${i}`) || [];
+          for (const f of feats) {
+            if (claimedFeatures[f.id]) continue;
+            const fFilled = f.spaces.filter(([sId, spIdx]) => board[sId][spIdx] !== null).length;
+            if (fFilled + 1 === f.spaces.length) completesFeature = Math.max(completesFeature, f.reward);
+          }
+          if (filled === 5) completesStar = true;
+        }
+      }
+    }
+
+    if (c === wildColor) {
+      val += 5.8;
+      // Extra if wild unlocks a placement on another color we hold
+      for (const oc of AZUL_COLORS) {
+        if (oc === wildColor || (tiles[oc] || 0) < 1) continue;
+        const oRing = board[oc];
+        for (let i = 0; i < 6; i++) {
+          if (oRing[i] !== null) continue;
+          const cost = i + 1;
+          if ((tiles[oc] || 0) + wildAvail === cost - 1) {
+            val += 2.6 + (oRing.filter(Boolean).length >= 4 ? 2.5 : 0);
+            break;
+          }
+        }
+      }
+    } else {
+      val += 1.2;
+      if (unlocksSpace > 0) val += 3.2 + unlocksSpace * 0.45;
+      if (completesStar) val += AZUL_STAR_BONUSES[c] * 0.35;
+      if (completesFeature > 0) val += completesFeature * 2.2;
+      if (filled < 6) val += (filled / 6) * 2.5 + (AZUL_STAR_BONUSES[c] - 12) * 0.14;
+      if (!centerUsed.has(c)) val += have === 0 ? 1.8 : 0.7;
+      if (c === nextWild && round < maxRounds) val += 2.4;
+      if (filled === 6 && centerUsed.has(c)) val -= 2.5;
+    }
+
+    if (val > bestScore) {
+      bestScore = val;
+      bestColor = c;
+    }
+  }
+  return bestColor;
+}
+
+function planBestPlacementRound(state, player, { beamWidth = 14, maxDepth = 6, allowWildSplits = true, isMaster = true } = {}) {
+  const wildColor = state.wildColor;
+  const nextWild = state.round < state.maxRounds ? AZUL_WILD_ORDER[state.round] : null;
+  const initBoard = cloneAzulBoardFast(player.board);
+  const initClaimed = { ...(player.claimedFeatures || {}) };
+  const initTiles = cloneTileMapFast(player.tiles);
+  const initSupply = countSupplyMap(state.supply);
+
+  const evalTerminal = (node) => {
+    const keepRes = evaluateBestKeepOutcome(node.tiles, node.board, state.round, state.maxRounds);
+    const boardVal = evaluateAzulBoardPosition(node.board, node.claimed, state.round, state.maxRounds, isMaster);
+    return node.gScore + keepRes.value + boardVal;
+  };
+
+  const root = {
+    board: initBoard,
+    claimed: initClaimed,
+    tiles: initTiles,
+    supply: initSupply,
+    gScore: 0,
+    firstAction: null,
+    depth: 0,
+  };
+
+  let bestTotalValue = evalTerminal(root);
+  let bestFirstAction = null; // null => pass
+
+  let frontier = [root];
+
+  for (let depth = 0; depth < maxDepth && frontier.length > 0; depth++) {
+    const nextMap = new Map();
+
+    for (const node of frontier) {
+      const legal = getLegalPlacementsFromRaw(node.board, node.tiles, wildColor);
+      if (legal.length === 0) continue;
+
+      const centerUsed = getAzulCenterColorsPlaced(node.board);
+
+      for (const mv of legal) {
+        const wildChoices = [mv.minWild];
+        if (allowWildSplits && mv.maxWild > mv.minWild) {
+          const haveColor = node.tiles[mv.tileColor] || 0;
+          // Option A: leave 1 of tileColor in hand if tileColor can also be placed on another space/center
+          const neededWildToKeepOne = mv.cost - (haveColor - 1);
+          if (neededWildToKeepOne > mv.minWild && neededWildToKeepOne <= mv.maxWild) {
+            const hasAnotherUse =
+              (mv.starId === 'center' && node.board[mv.tileColor].some((x) => x === null)) ||
+              (mv.starId !== 'center' &&
+                (!centerUsed.has(mv.tileColor) ||
+                  node.board[mv.tileColor].filter((x) => x === null).length >= 2));
+            if (hasAnotherUse) wildChoices.push(neededWildToKeepOne);
+          }
+          // Option B: spend maxWild to preserve nextWild color (or dump excess current wilds)
+          if (
+            !wildChoices.includes(mv.maxWild) &&
+            (mv.tileColor === nextWild || (node.tiles[wildColor] || 0) >= 3 || state.round === state.maxRounds)
+          ) {
+            wildChoices.push(mv.maxWild);
+          }
+        }
+
+        for (const wildUsed of wildChoices) {
+          const colorUsed = mv.cost - wildUsed;
+          const nextBoard = cloneAzulBoardFast(node.board);
+          nextBoard[mv.starId][mv.spaceIndex] = mv.tileColor;
+
+          const nextTiles = cloneTileMapFast(node.tiles);
+          nextTiles[mv.tileColor] -= colorUsed;
+          if (wildUsed > 0) nextTiles[wildColor] -= wildUsed;
+
+          const immediatePts = getAzulConnectedScore(nextBoard, mv.starId, mv.spaceIndex);
+
+          let nextClaimed = node.claimed;
+          let nextSupply = node.supply;
+          let bonusCount = 0;
+          const touchingFeats = FEATURES_BY_SPACE.get(`${mv.starId}:${mv.spaceIndex}`);
+          if (touchingFeats) {
+            for (const feat of touchingFeats) {
+              if (nextClaimed[feat.id]) continue;
+              let done = true;
+              for (const [sId, spIdx] of feat.spaces) {
+                if (nextBoard[sId][spIdx] === null) {
+                  done = false;
+                  break;
+                }
+              }
+              if (done) {
+                if (nextClaimed === node.claimed) nextClaimed = { ...node.claimed };
+                nextClaimed[feat.id] = true;
+                bonusCount += feat.reward;
+              }
+            }
+          }
+
+          if (bonusCount > 0) {
+            nextSupply = cloneTileMapFast(node.supply);
+            for (let b = 0; b < bonusCount; b++) {
+              const picked = pickBestSimulatedBonusColor(
+                nextSupply,
+                nextBoard,
+                nextClaimed,
+                nextTiles,
+                wildColor,
+                state.round,
+                state.maxRounds
+              );
+              if (!picked) break;
+              nextTiles[picked] += 1;
+              nextSupply[picked] -= 1;
+            }
+          }
+
+          const firstAction = node.firstAction || {
+            type: 'place_tile',
+            starId: mv.starId,
+            spaceIndex: mv.spaceIndex,
+            tileColor: mv.tileColor,
+            wildCount: wildUsed,
+          };
+
+          const child = {
+            board: nextBoard,
+            claimed: nextClaimed,
+            tiles: nextTiles,
+            supply: nextSupply,
+            gScore: node.gScore + immediatePts,
+            firstAction,
+            depth: depth + 1,
+          };
+
+          const totalVal = evalTerminal(child);
+          if (totalVal > bestTotalValue + 1e-6) {
+            bestTotalValue = totalVal;
+            bestFirstAction = firstAction;
+          }
+
+          // Beam ranking favors states with high current score + remaining playable tiles + board potential
+          const tilesLeft = sumTileMap(nextTiles);
+          const beamScore = totalVal + (tilesLeft > 0 ? Math.min(tilesLeft, 8) * 0.25 : 0);
+          const sig = getBoardSignature(nextBoard, nextTiles);
+          const existing = nextMap.get(sig);
+          if (!existing || beamScore > existing.beamScore) {
+            nextMap.set(sig, { child, beamScore });
+          }
+        }
+      }
+    }
+
+    if (nextMap.size === 0) break;
+    frontier = [...nextMap.values()]
+      .sort((a, b) => b.beamScore - a.beamScore)
+      .slice(0, beamWidth)
+      .map((x) => x.child);
+  }
+
+  return { bestTotalValue, firstAction: bestFirstAction };
+}
+
+function computeOpponentColorUrgency(state, selfId) {
+  const wild = state.wildColor;
+  const urgency = emptyTileMap();
+  const opps = state.players.filter((p) => p.id !== selfId);
+  if (opps.length === 0) return urgency;
+  const scale = 1 / Math.max(1, opps.length);
+
+  for (const opp of opps) {
+    const oppWild = opp.tiles[wild] || 0;
+    const centerUsed = getAzulCenterColorsPlaced(opp.board);
+
+    for (const c of AZUL_COLORS) {
+      const ring = opp.board[c];
+      let filled = 0;
+      let remCost = 0;
+      for (let i = 0; i < 6; i++) {
+        if (ring[i] !== null) filled += 1;
+        else remCost += i + 1;
+      }
+      let u = 0;
+      if (filled === 5) {
+        u += AZUL_STAR_BONUSES[c] * 0.22;
+      } else if (filled === 4) {
+        u += AZUL_STAR_BONUSES[c] * 0.1;
+      } else if (filled < 6) {
+        u += 0.35;
+      }
+      // Window 1/2 completion threat
+      if ((ring[4] !== null) !== (ring[5] !== null)) {
+        u += 2.2;
+      }
+      // Already holding tiles of color c towards an open space
+      const oppHave = opp.tiles[c] || 0;
+      if (filled < 6 && oppHave > 0 && oppHave + oppWild < remCost) {
+        u += Math.min(oppHave, 3) * 0.45;
+      }
+      if (!centerUsed.has(c)) u += 0.3;
+      if (c === wild) u += 2.4;
+
+      urgency[c] += u * scale;
+    }
+  }
+  return urgency;
+}
+
+function computeAzulBotActionEasy(state, player) {
   if (state.pendingBonusPick) {
-    if (state.pendingBonusPick.playerId !== playerId) return null;
+    if (state.pendingBonusPick.playerId !== player.id) return null;
+    const validIdx = [];
+    for (let i = 0; i < state.supply.length; i++) {
+      if (state.supply[i]) validIdx.push(i);
+    }
+    if (validIdx.length === 0) return null;
+    // Prefer open star loosely with random choice
+    let bestIdx = validIdx[0];
+    let bestVal = -1e9;
+    for (const i of validIdx) {
+      const c = state.supply[i];
+      const open = player.board[c].some((x) => x === null) ? 1.5 : 0;
+      const val = open + (c === state.wildColor ? 1.2 : 0) + Math.random() * 4.0;
+      if (val > bestVal) {
+        bestVal = val;
+        bestIdx = i;
+      }
+    }
+    return { type: 'pick_bonus_tile', supplyIndex: bestIdx };
+  }
+
+  if (state.pendingKeepTiles) {
+    if (state.pendingKeepTiles.playerId !== player.id) return null;
+    const pool = [];
+    for (const c of AZUL_COLORS) {
+      const cnt = player.tiles[c] || 0;
+      for (let i = 0; i < cnt; i++) pool.push({ c, pri: Math.random() * 3 });
+    }
+    pool.sort((a, b) => b.pri - a.pri);
+    const keepColors = emptyTileMap();
+    for (const item of pool.slice(0, 4)) keepColors[item.c] += 1;
+    return { type: 'keep_tiles', keepColors };
+  }
+
+  const active = getAzulCurrentPlayer(state);
+  if (!active || active.id !== player.id) return null;
+
+  if (state.phase === 'draft') {
+    const wild = state.wildColor;
+    const moves = [];
+    const collect = (pool, source, factoryIndex = undefined) => {
+      if (!pool || pool.length === 0) return;
+      const hasNonWild = pool.some((c) => c !== wild);
+      for (const color of new Set(pool)) {
+        if (color === wild && hasNonWild) continue;
+        const cnt = color === wild ? 1 : pool.filter((c) => c === color).length;
+        const pen = source === 'center' && state.firstPlayerTokenInCenter ? cnt : 0;
+        const score = cnt * 1.1 - pen * 0.6 + Math.random() * 4.5;
+        moves.push({
+          score,
+          action:
+            source === 'factory'
+              ? { type: 'draft', source: 'factory', factoryIndex, color }
+              : { type: 'draft', source: 'center', color },
+        });
+      }
+    };
+    state.factories.forEach((f, idx) => collect(f, 'factory', idx));
+    collect(state.center, 'center');
+    if (moves.length === 0) return null;
+    moves.sort((a, b) => b.score - a.score);
+    return moves[0].action;
+  }
+
+  if (state.phase === 'place') {
+    if (player.passed) return null;
+    const legal = getAzulLegalPlacements(state, player);
+    if (legal.length === 0) return { type: 'pass' };
+    let best = legal[0];
+    let bestVal = -1e9;
+    for (const mv of legal) {
+      const sim = cloneAzulBoardFast(player.board);
+      sim[mv.starId][mv.spaceIndex] = mv.tileColor;
+      const pts = getAzulConnectedScore(sim, mv.starId, mv.spaceIndex);
+      const val = pts + Math.random() * 4.2;
+      if (val > bestVal) {
+        bestVal = val;
+        best = mv;
+      }
+    }
+    return {
+      type: 'place_tile',
+      starId: best.starId,
+      spaceIndex: best.spaceIndex,
+      tileColor: best.tileColor,
+      wildCount: best.minWild,
+    };
+  }
+  return null;
+}
+
+function computeAzulBotActionNormal(state, player) {
+  if (state.pendingBonusPick) {
+    if (state.pendingBonusPick.playerId !== player.id) return null;
     let bestIdx = -1;
     let bestScore = -1e9;
     const centerUsed = getAzulCenterColorsPlaced(player.board);
@@ -879,7 +1572,7 @@ export function computeAzulBotAction(state, playerId) {
   }
 
   if (state.pendingKeepTiles) {
-    if (state.pendingKeepTiles.playerId !== playerId) return null;
+    if (state.pendingKeepTiles.playerId !== player.id) return null;
     const nextWild = state.round < state.maxRounds ? AZUL_WILD_ORDER[state.round] : null;
     const pool = [];
     for (const c of AZUL_COLORS) {
@@ -897,7 +1590,7 @@ export function computeAzulBotAction(state, playerId) {
   }
 
   const active = getAzulCurrentPlayer(state);
-  if (!active || active.id !== playerId) return null;
+  if (!active || active.id !== player.id) return null;
 
   if (state.phase === 'draft') {
     const wild = state.wildColor;
@@ -942,15 +1635,14 @@ export function computeAzulBotAction(state, playerId) {
     const roundsLeft = state.maxRounds - state.round + 1;
 
     for (const move of legal) {
-      const simBoard = structuredClone(player.board);
+      const simBoard = cloneAzulBoardFast(player.board);
       simBoard[move.starId][move.spaceIndex] = move.tileColor;
       const immediate = getAzulConnectedScore(simBoard, move.starId, move.spaceIndex);
 
       let featurePts = 0;
-      for (const feat of AZUL_BOARD_LAYOUT.features) {
+      const touchingFeats = FEATURES_BY_SPACE.get(`${move.starId}:${move.spaceIndex}`) || [];
+      for (const feat of touchingFeats) {
         if (player.claimedFeatures[feat.id]) continue;
-        const touches = feat.spaces.some(([sId, spIdx]) => sId === move.starId && spIdx === move.spaceIndex);
-        if (!touches) continue;
         const filled = feat.spaces.filter(([sId, spIdx]) => simBoard[sId][spIdx] !== null).length;
         if (filled === feat.spaces.length) featurePts += feat.reward * 2.8;
         else featurePts += (filled / feat.spaces.length) * feat.reward * 0.5;
@@ -966,7 +1658,7 @@ export function computeAzulBotAction(state, playerId) {
         move.spaceIndex < 4
           ? (numFilledCount / 7) * (AZUL_NUMBER_BONUSES[move.spaceIndex + 1] * 0.3)
           : 0;
-      const wildSaved = move.maxWild - move.minWild; // preferring minWild preserves wilds unless roundsLeft === 1
+      const wildSaved = move.maxWild - move.minWild;
       const totalVal =
         immediate * 2.1 +
         featurePts +
@@ -991,6 +1683,274 @@ export function computeAzulBotAction(state, playerId) {
       wildCount: bestPlacement.minWild,
     };
   }
+  return null;
+}
+
+function computeAzulBotActionAdvanced(state, player, difficulty) {
+  const isMaster = difficulty === 'master';
+  const wild = state.wildColor;
+  const nextWild = state.round < state.maxRounds ? AZUL_WILD_ORDER[state.round] : null;
+
+  // 1. Bonus tile pick from Supply: simulate each distinct supply color through the placement planner!
+  if (state.pendingBonusPick) {
+    if (state.pendingBonusPick.playerId !== player.id) return null;
+    const seenColors = new Map(); // color -> first supplyIndex
+    const supplyCounts = emptyTileMap();
+    for (let i = 0; i < state.supply.length; i++) {
+      const c = state.supply[i];
+      if (!c) continue;
+      supplyCounts[c] += 1;
+      if (!seenColors.has(c)) seenColors.set(c, i);
+    }
+    if (seenColors.size === 0) return null;
+
+    const oppUrgency = isMaster ? computeOpponentColorUrgency(state, player.id) : null;
+    let bestIdx = -1;
+    let bestVal = -1e9;
+
+    for (const [c, idx] of seenColors.entries()) {
+      const nextTiles = cloneTileMapFast(player.tiles);
+      nextTiles[c] += 1;
+      const simSupply = [...state.supply];
+      simSupply[idx] = null;
+      const simState = { ...state, supply: simSupply };
+      const simPlayer = { ...player, tiles: nextTiles };
+      const plan = planBestPlacementRound(simState, simPlayer, {
+        beamWidth: isMaster ? 14 : 8,
+        maxDepth: isMaster ? 6 : 4,
+        allowWildSplits: isMaster,
+        isMaster,
+      });
+      let val = plan.bestTotalValue;
+      if (isMaster && oppUrgency && supplyCounts[c] === 1) {
+        val += oppUrgency[c] * 0.25;
+      }
+      if (val > bestVal) {
+        bestVal = val;
+        bestIdx = idx;
+      }
+    }
+    return bestIdx === -1 ? null : { type: 'pick_bonus_tile', supplyIndex: bestIdx };
+  }
+
+  // 2. Keep-4 Corner Tiles: exact combinatorial optimization over all 4-tile subsets
+  if (state.pendingKeepTiles) {
+    if (state.pendingKeepTiles.playerId !== player.id) return null;
+    const res = evaluateBestKeepOutcome(player.tiles, player.board, state.round, state.maxRounds);
+    return { type: 'keep_tiles', keepColors: res.keepColors };
+  }
+
+  const active = getAzulCurrentPlayer(state);
+  if (!active || active.id !== player.id) return null;
+
+  // 3. Draft Phase: exact placement-planner delta + remaining pool synergy + (Master) hate-draft & spillover control
+  if (state.phase === 'draft') {
+    const draftBeam = isMaster ? 8 : 5;
+    const draftDepth = isMaster ? 5 : 4;
+    const basePlan = planBestPlacementRound(state, player, {
+      beamWidth: draftBeam,
+      maxDepth: draftDepth,
+      allowWildSplits: isMaster,
+      isMaster,
+    });
+    const baseVal = basePlan.bestTotalValue;
+
+    // Count remaining tiles on table for multi-draft synergy
+    const tablePool = emptyTileMap();
+    let nonEmptyFactories = 0;
+    for (const f of state.factories) {
+      if (f.length > 0) {
+        nonEmptyFactories += 1;
+        for (const c of f) tablePool[c] += 1;
+      }
+    }
+    for (const c of state.center) tablePool[c] += 1;
+    const totalSourcesLeft = nonEmptyFactories + (state.center.length > 0 ? 1 : 0);
+    const approxDraftsLeft = Math.max(0, (totalSourcesLeft - 1) / state.players.length);
+
+    const oppUrgency = isMaster ? computeOpponentColorUrgency(state, player.id) : null;
+    const centerCounts = emptyTileMap();
+    for (const c of state.center) centerCounts[c] += 1;
+    const centerUsedSelf = getAzulCenterColorsPlaced(player.board);
+
+    const seenFactorySigs = new Set();
+    let bestMove = null;
+    let bestScore = -1e9;
+
+    const evalOption = (pool, source, factoryIndex = undefined) => {
+      if (!pool || pool.length === 0) return;
+      if (source === 'factory') {
+        const sig = [...pool].sort().join(',');
+        if (seenFactorySigs.has(sig)) return;
+        seenFactorySigs.add(sig);
+      }
+
+      const hasNonWild = pool.some((c) => c !== wild);
+      const presentColors = [...new Set(pool)];
+
+      for (const color of presentColors) {
+        if (color === wild && hasNonWild) continue;
+
+        const taken = [];
+        const leftover = [];
+        if (color === wild) {
+          let tookOne = false;
+          for (const t of pool) {
+            if (!tookOne && t === wild) {
+              taken.push(t);
+              tookOne = true;
+            } else {
+              leftover.push(t);
+            }
+          }
+        } else {
+          let tookWild = false;
+          for (const t of pool) {
+            if (t === color) taken.push(t);
+            else if (t === wild && !tookWild) {
+              taken.push(t);
+              tookWild = true;
+            } else leftover.push(t);
+          }
+        }
+
+        const nextTiles = cloneTileMapFast(player.tiles);
+        for (const t of taken) nextTiles[t] += 1;
+
+        const afterPlan = planBestPlacementRound(state, { ...player, tiles: nextTiles }, {
+          beamWidth: draftBeam,
+          maxDepth: draftDepth,
+          allowWildSplits: isMaster,
+          isMaster,
+        });
+
+        let score = afterPlan.bestTotalValue - baseVal;
+
+        // First-player token trade-off: exact penalty vs going-first advantage
+        if (source === 'center' && state.firstPlayerTokenInCenter) {
+          score -= taken.length * 1.02;
+          const firstPlayerAdvantage =
+            state.round < state.maxRounds
+              ? 2.8 + (state.players.length - 2) * 0.45
+              : 0.8; // In Round 6, only helps grab Supply bonus tiles first
+          score += firstPlayerAdvantage;
+        }
+
+        // Draft-phase accumulation & multi-turn tile volume synergy:
+        // During early/mid draft, building toward 4/5/6 spaces (and taking high-volume pulls + wilds)
+        // is much stronger than what the partial-hand placement planner alone can place immediately!
+        if (approxDraftsLeft >= 0.4) {
+          const draftWeight = Math.min(1, approxDraftsLeft / 1.8);
+          const colorCnt = color === wild ? 1 : taken.filter((t) => t === color).length;
+          const wildTaken = color === wild ? 1 : taken.filter((t) => t === wild).length;
+          const ring = player.board[color];
+          let filledOnStar = 0;
+          let minOpenCost = 99;
+          let hasWindowTarget = (ring[4] !== null) !== (ring[5] !== null);
+          for (let i = 0; i < 6; i++) {
+            if (ring[i] !== null) filledOnStar += 1;
+            else if (i + 1 < minOpenCost) minOpenCost = i + 1;
+          }
+          const openOnStar = 6 - filledOnStar;
+          const canUseCenter = !centerUsedSelf.has(color) && player.board.center.some((x) => x === null);
+          const remSameOnTable = Math.max(0, tablePool[color] - colorCnt);
+          const remWildOnTable = Math.max(0, tablePool[wild] - wildTaken);
+
+          // Raw tile volume matters in Azul when tiles are usable!
+          if (openOnStar > 0 || canUseCenter || color === wild) {
+            score += taken.length * (isMaster ? 0.95 : 0.45) * draftWeight;
+          }
+
+          // Building toward a high-cost (4/5/6) space on a star we're focusing on or Window
+          if (openOnStar > 0 && color !== wild && minOpenCost >= 4) {
+            const curTotal = nextTiles[color] + nextTiles[wild];
+            const stillShort = Math.max(0, minOpenCost - curTotal);
+            if (stillShort > 0 && stillShort <= remSameOnTable + remWildOnTable + 1) {
+              const starBonusPull = filledOnStar >= 3 ? (AZUL_STAR_BONUSES[color] * 0.14) : 1.0;
+              const windowPull = hasWindowTarget ? 2.2 : 0;
+              score += (colorCnt * 0.85 + starBonusPull + windowPull) * (isMaster ? 0.65 : 0.35) * draftWeight;
+            }
+          }
+
+          if (wildTaken > 0) score += (isMaster ? 1.45 : 0.7) * draftWeight;
+          if (color === nextWild && state.round < state.maxRounds) {
+            score += colorCnt * (isMaster ? 0.55 : 0.3) * draftWeight;
+          }
+        }
+
+        // Master tactical layer: opponent denial + factory spillover control
+        if (isMaster && oppUrgency) {
+          const oppScale = state.players.length === 2 ? 0.52 : state.players.length === 3 ? 0.3 : 0.2;
+          // 1) Denial value of tiles we take away from opponents
+          for (const t of taken) {
+            score += oppUrgency[t] * oppScale;
+          }
+          // 2) Spillover risk when taking from a factory (leftover drops into Center for next player!)
+          if (source === 'factory' && leftover.length > 0) {
+            const addedCounts = emptyTileMap();
+            for (const l of leftover) addedCounts[l] += 1;
+            let spillRisk = 0;
+            for (const c of AZUL_COLORS) {
+              if (addedCounts[c] <= 0) continue;
+              if (c === wild) {
+                // Dropping a wild into Center when Center didn't have one is very generous to opponents
+                spillRisk += centerCounts[wild] === 0 ? 1.8 : 0.6;
+              } else {
+                const newCenterQty = centerCounts[c] + addedCounts[c];
+                // Creating a 3+ pile of a color opponents want in Center is dangerous
+                if (newCenterQty >= 2) {
+                  spillRisk += (newCenterQty - 1) * (0.45 + oppUrgency[c] * 0.35);
+                }
+              }
+            }
+            score -= spillRisk * oppScale;
+          }
+        }
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestMove =
+            source === 'factory'
+              ? { type: 'draft', source: 'factory', factoryIndex, color }
+              : { type: 'draft', source: 'center', color };
+        }
+      }
+    };
+
+    state.factories.forEach((f, idx) => evalOption(f, 'factory', idx));
+    evalOption(state.center, 'center');
+    return bestMove;
+  }
+
+  // 4. Placement Phase: full multi-move beam-search round planner!
+  if (state.phase === 'place') {
+    if (player.passed) return null;
+    const legal = getAzulLegalPlacements(state, player);
+    if (legal.length === 0) return { type: 'pass' };
+
+    const plan = planBestPlacementRound(state, player, {
+      beamWidth: isMaster ? 18 : 10,
+      maxDepth: isMaster ? 6 : 5,
+      allowWildSplits: true,
+      isMaster,
+    });
+
+    if (!plan.firstAction) return { type: 'pass' };
+    return plan.firstAction;
+  }
 
   return null;
+}
+
+export function computeAzulBotAction(state, playerId, difficultyOverride = null) {
+  if (!state || state.phase === 'gameover') return null;
+  const player = getAzulPlayer(state, playerId);
+  const difficulty = normalizeAzulBotDifficulty(
+    difficultyOverride || player.botDifficulty || state.botDifficulty,
+    'hard'
+  );
+
+  if (difficulty === 'easy') return computeAzulBotActionEasy(state, player);
+  if (difficulty === 'normal') return computeAzulBotActionNormal(state, player);
+  return computeAzulBotActionAdvanced(state, player, difficulty);
 }

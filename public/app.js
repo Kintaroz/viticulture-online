@@ -56,6 +56,14 @@ const savedLLMode = (() => {
   }
 })();
 let selectedLoveLetterMode = savedLLMode === 'long' || savedLLMode === 'classic' ? savedLLMode : 'short';
+const savedAzulBotDiff = (() => {
+  try {
+    return localStorage.getItem('boardgame_azul_bot_difficulty');
+  } catch {
+    return null;
+  }
+})();
+let selectedAzulBotDifficulty = ['easy', 'normal', 'hard', 'master'].includes(savedAzulBotDiff) ? savedAzulBotDiff : 'hard';
 let roomFilterGame = 'all';
 let openGameMenuFn = null;
 
@@ -1828,6 +1836,73 @@ function renderLobbyLoveLetterModeControls() {
   if (descEl) descEl.textContent = getLoveLetterModeMeta(selectedLoveLetterMode).desc;
 }
 
+function getAzulBotDifficultyMeta(diff) {
+  const key = ['easy', 'normal', 'hard', 'master'].includes(diff) ? diff : 'hard';
+  const zh = isZh();
+  const map = {
+    easy: {
+      id: 'easy',
+      badge: '🌱',
+      shortLabel: zh ? '🌱 简单' : '🌱 ง่าย',
+      desc: zh
+        ? '轻松休闲，不做深度规划，适合新手练习基本规则'
+        : 'เล่นสบายๆ ไม่คำนวณล่วงหน้า เหมาะสำหรับมือใหม่ฝึกหัด',
+    },
+    normal: {
+      id: 'normal',
+      badge: '⚖️',
+      shortLabel: zh ? '⚖️ 普通' : '⚖️ ปกติ',
+      desc: zh
+        ? '均衡的基础策略，按单步得分与奖励选择，节奏舒适'
+        : 'เล่นตามแผนพื้นฐาน สมดุล สนุกกำลังดี (ระดับบอทดั้งเดิม)',
+    },
+    hard: {
+      id: 'hard',
+      badge: '🔥',
+      shortLabel: zh ? '🔥 困难' : '🔥 ยาก',
+      desc: zh
+        ? '多步连招规划，精准抢占柱子/雕像/窗户奖励并合理分配百搭'
+        : 'วางแผนหลายจังหวะ เก็บโบนัสเสา/รูปปั้น/หน้าต่างแม่นยำ บริหารตัวแทนดี',
+    },
+    master: {
+      id: 'master',
+      badge: '👑',
+      shortLabel: zh ? '👑 大师' : '👑 เซียน',
+      desc: zh
+        ? '全局连招推演、极限百搭拆分、冲刺高分星芒并针对性卡对手颜色'
+        : 'คำนวณคอมโบทั้งรอบ บริหารโจ๊กเกอร์สุดคม เก็บดาวเต็ม และอ่านเกมตัดสีคู่แข่ง',
+    },
+  };
+  return map[key];
+}
+
+function renderLobbyAzulBotControls() {
+  const grp = $('azul-bot-group');
+  if (!grp) return;
+  const isAzul = selectedGameType === 'azul';
+  grp.classList.toggle('hidden', !isAzul);
+  if (!isAzul) return;
+  const lbl = $('azul-bot-label');
+  if (lbl) lbl.textContent = isZh() ? '花砖物语 AI 机器人难度' : 'ระดับความเก่งของบอท Azul';
+  document.querySelectorAll('#azul-bot-pills [data-azul-diff]').forEach((btn) => {
+    const d = btn.getAttribute('data-azul-diff');
+    btn.textContent = getAzulBotDifficultyMeta(d).shortLabel;
+    btn.classList.toggle('active', d === selectedAzulBotDifficulty);
+    btn.onclick = () => {
+      SFX.click();
+      selectedAzulBotDifficulty = d;
+      try {
+        localStorage.setItem('boardgame_azul_bot_difficulty', d);
+      } catch {
+        // Ignore storage errors
+      }
+      renderLobbyAzulBotControls();
+    };
+  });
+  const descEl = $('azul-bot-desc');
+  if (descEl) descEl.textContent = getAzulBotDifficultyMeta(selectedAzulBotDifficulty).desc;
+}
+
 async function startPracticeVsBot(gameType = selectedGameType) {
   const gt = gameType === 'azul' ? 'azul' : gameType === 'loveletter' ? 'loveletter' : 'viticulture';
   try {
@@ -1835,7 +1910,12 @@ async function startPracticeVsBot(gameType = selectedGameType) {
     showToast(t('practiceStarting'));
     const nameInput = $('player-name')?.value?.trim();
     const playerName = nameInput || (isZh() ? '新手玩家' : 'ผู้เล่นฝึกหัด');
-    const gameOptions = gt === 'loveletter' ? { gameMode: selectedLoveLetterMode } : {};
+    const gameOptions =
+      gt === 'loveletter'
+        ? { gameMode: selectedLoveLetterMode }
+        : gt === 'azul'
+          ? { botDifficulty: selectedAzulBotDifficulty }
+          : {};
     const created = await api('/api/rooms', { name: playerName, color: selectedColor, gameType: gt, gameOptions });
     saveSession({ code: created.code, playerId: created.playerId, token: created.token, role: 'player' });
     const botCount = gt === 'loveletter' ? 2 : 1;
@@ -1880,6 +1960,7 @@ function selectLobbyGame(gameType) {
   if ($('guide-rules-title')) $('guide-rules-title').textContent = t(`guideTitle_${selectedGameType}`);
   if ($('guide-rules-list')) $('guide-rules-list').innerHTML = t(`guideHtml_${selectedGameType}`);
   renderLobbyLoveLetterModeControls();
+  renderLobbyAzulBotControls();
   renderLobbyLanguageControls();
 }
 
@@ -1930,6 +2011,7 @@ function getAzulCtx() {
     formatThinkTime,
     getPlayerThinkMs,
     thinkTimerChipHtml,
+    getAzulBotDifficultyMeta,
     onRefreshRender: () => render(),
   };
 }
@@ -2303,7 +2385,14 @@ function renderLobby() {
     left.className = 'waiting-player-left';
     left.innerHTML = `<span class="color-dot" style="background:${c.hex}"></span><strong>${escapeHtml(p.name)}</strong>`;
     if (p.id === SNAPSHOT.hostId) left.innerHTML += ' <span class="badge-passed">หัวหน้าห้อง</span>';
-    if (p.isBot) left.innerHTML += ' <span class="badge-passed">🤖 BOT</span>';
+    if (p.isBot) {
+      left.innerHTML += ' <span class="badge-passed">🤖 BOT</span>';
+      if (SNAPSHOT.gameType === 'azul') {
+        const diffKey = SNAPSHOT.gameOptions?.botDifficulty || 'hard';
+        const diffMeta = getAzulBotDifficultyMeta(diffKey);
+        left.innerHTML += ` <span class="azul-bot-diff-chip diff-${escapeHtml(diffMeta.id)}" data-no-i18n="1">${escapeHtml(diffMeta.shortLabel)}</span>`;
+      }
+    }
     row.appendChild(left);
 
     if (isHost && p.id !== SNAPSHOT.hostId) {
@@ -2383,6 +2472,51 @@ function renderLobby() {
             } catch {}
             try {
               const res = await api(`/api/rooms/${SNAPSHOT.code}/options`, { gameOptions: { gameMode: nextMode } });
+              applyApiSnapshot(res);
+            } catch (err) {
+              showToast(err.message, true);
+            }
+          };
+        });
+      }
+    }
+  }
+
+  const waitAzulOpts = $('waiting-azul-options');
+  if (waitAzulOpts) {
+    const isAzulRoom = SNAPSHOT.gameType === 'azul';
+    waitAzulOpts.classList.toggle('hidden', !isAzulRoom);
+    if (isAzulRoom) {
+      const curDiff = SNAPSHOT.gameOptions?.botDifficulty || 'hard';
+      const canEdit = isHost && !isSpec;
+      const meta = getAzulBotDifficultyMeta(curDiff);
+      waitAzulOpts.innerHTML = `
+        <div class="waiting-azul-options-title">🤖 ${isZh() ? 'AI 机器人难度等级' : 'ระดับความเก่งของบอท Azul'}</div>
+        <div class="azul-opt-pills">
+          ${['easy', 'normal', 'hard', 'master']
+            .map(
+              (d) => `
+            <button type="button" class="azul-opt-pill ${d === curDiff ? 'active' : ''}" data-wait-azul-diff="${d}" ${canEdit ? '' : 'disabled'}>
+              ${getAzulBotDifficultyMeta(d).shortLabel}
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+        <div class="azul-opt-desc">${meta.desc}</div>
+      `;
+      if (canEdit) {
+        waitAzulOpts.querySelectorAll('[data-wait-azul-diff]').forEach((btn) => {
+          btn.onclick = async () => {
+            const nextDiff = btn.getAttribute('data-wait-azul-diff');
+            if (!nextDiff || nextDiff === curDiff) return;
+            SFX.click();
+            selectedAzulBotDifficulty = nextDiff;
+            try {
+              localStorage.setItem('boardgame_azul_bot_difficulty', nextDiff);
+            } catch {}
+            try {
+              const res = await api(`/api/rooms/${SNAPSHOT.code}/options`, { gameOptions: { botDifficulty: nextDiff } });
               applyApiSnapshot(res);
             } catch (err) {
               showToast(err.message, true);
@@ -6217,7 +6351,12 @@ async function init() {
     try {
       SFX.click();
       const name = $('player-name').value.trim();
-      const gameOptions = selectedGameType === 'loveletter' ? { gameMode: selectedLoveLetterMode } : {};
+      const gameOptions =
+        selectedGameType === 'loveletter'
+          ? { gameMode: selectedLoveLetterMode }
+          : selectedGameType === 'azul'
+            ? { botDifficulty: selectedAzulBotDifficulty }
+            : {};
       const res = await api('/api/rooms', { name, color: selectedColor, gameType: selectedGameType, gameOptions });
       saveSession({ code: res.code, playerId: res.playerId, token: res.token, role: 'player' });
       applyRoomSnapshot(res.snapshot, res.version, { force: true });
