@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320">
+    <defs>
+      <radialGradient id="g" cx="50%" cy="46%" r="58%">
+        <stop offset="0%" stop-color="#ea580c"/>
+        <stop offset="55%" stop-color="#7c3614"/>
+        <stop offset="100%" stop-color="#331205"/>
+      </radialGradient>
+      <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#fff0b5"/>
+        <stop offset="50%" stop-color="#d4a03a"/>
+        <stop offset="100%" stop-color="#8b5d12"/>
+      </linearGradient>
+    </defs>
+    <rect width="320" height="320" rx="20" fill="url(#g)"/>
+    <rect x="12" y="12" width="296" height="296" rx="14" fill="none" stroke="url(#gold)" stroke-width="4"/>
+    <rect x="22" y="22" width="276" height="276" rx="10" fill="none" stroke="#f7e2a8" stroke-width="1.2" stroke-dasharray="6 4" opacity="0.6"/>
+    <!-- Ornate Corner Flourishes -->
+    <g fill="url(#gold)" opacity="0.88">
+      <circle cx="28" cy="28" r="6"/><circle cx="292" cy="28" r="6"/>
+      <circle cx="28" cy="292" r="6"/><circle cx="292" cy="292" r="6"/>
+    </g>
+    <circle cx="160" cy="160" r="98" fill="#000" fill-opacity="0.24" stroke="#fdba74" stroke-width="2.5" stroke-opacity="0.7"/>
+    
+    <g transform="translate(160,160)">
+      <ellipse cx="0" cy="68" rx="74" ry="17" fill="#1c0902" opacity="0.6"/>
+      <!-- Aromatic Nutmeg Pods & Crimson Mace Arils -->
+      <ellipse cx="-26" cy="14" rx="42" ry="30" transform="rotate(-22 -26 14)" fill="#854d27" stroke="#fed7aa" stroke-width="2.5"/>
+      <path d="M-54,10 Q-26,-4 0,20 M-48,26 Q-22,12 4,30" stroke="#431407" stroke-width="3" fill="none"/>
+      <ellipse cx="28" cy="-8" rx="40" ry="28" transform="rotate(24 28 -8)" fill="#9a3412" stroke="#fdba74" stroke-width="2.5"/>
+      <!-- Crimson Mace Webbing -->
+      <path d="M2,-20 C24,-28 46,-14 54,6 C34,12 12,-2 2,-20 Z" fill="#dc2626" opacity="0.88" stroke="#fca5a5" stroke-width="1.5"/>
+      <ellipse cx="4" cy="34" rx="34" ry="22" fill="#b45309" stroke="#fde68a" stroke-width="2"/>
+      <ellipse cx="-6" cy="28" rx="14" ry="6" fill="#fff7ed" opacity="0.32"/>
+    </g>
+  </svg>

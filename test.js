@@ -45,6 +45,27 @@ import {
   createLoveLetterGame,
   sanitizeLoveLetterStateForPlayer,
 } from './loveletter.js';
+import {
+  MANILA_BOT_DIFFICULTY_ORDER,
+  MANILA_PRICE_STEPS,
+  MANILA_WARES,
+  applyManilaAction,
+  computeManilaBotAction,
+  createManilaGame,
+  getManilaCurrentPlayer,
+  sanitizeManilaStateForPlayer,
+} from './manila.js';
+import {
+  SHARK_BOT_DIFFICULTY_ORDER,
+  SHARK_COMPANIES,
+  SHARK_MAX_BUYS_PER_TURN,
+  applySharkAction,
+  computeSharkBotAction,
+  createSharkGame,
+  getSharkCurrentPlayer,
+  sanitizeSharkStateForPlayer,
+  simulateSharkPlacement,
+} from './shark.js';
 
 function makeLobby(count) {
   const colors = ['red', 'gold', 'green', 'blue', 'purple', 'orange'];
@@ -3021,7 +3042,271 @@ async function run() {
   console.log('✓ testTurnThinkingTimersAcrossAllGames');
   await testAzulBotDifficultyLevelsAndApi();
   console.log('✓ testAzulBotDifficultyLevelsAndApi');
-  console.log('All Viticulture, Azul & Love Letter tests passed!');
+  testManilaEngineFullRulesAndBotBenchmark();
+  console.log('✓ testManilaEngineFullRulesAndBotBenchmark');
+  testSharkEngineFullRulesAndBotBenchmark();
+  console.log('✓ testSharkEngineFullRulesAndBotBenchmark');
+  await testManilaAndSharkLiveApiAssetsAndTimers();
+  console.log('✓ testManilaAndSharkLiveApiAssetsAndTimers');
+  console.log('All Viticulture, Azul, Love Letter, Manila & Shark tests passed!');
+}
+
+function testManilaEngineFullRulesAndBotBenchmark() {
+  assert.deepEqual(MANILA_BOT_DIFFICULTY_ORDER, ['easy', 'normal', 'hard', 'master']);
+  const lobby = makeLobby(3).map((p) => ({ ...p, isBot: false }));
+  const g = createManilaGame(lobby, { randomizeOrder: false, botDifficulty: 'hard' });
+  assert.equal(g.phase, 'auction');
+  assert.equal(g.players[0].pesos, 30);
+  assert.equal(g.players[0].accomplicesLeft, 4, '3-player Manila starts with 4 accomplices each');
+
+  // Privacy check: other players' secret shares must be hidden
+  const sanP1 = sanitizeManilaStateForPlayer(g, 'p1');
+  assert(sanP1.players[0].shares !== null);
+  assert.equal(sanP1.players[1].shares, null);
+
+  // Auction: p1 bids 6, p2 passes, p3 passes -> p1 becomes Harbor Master
+  applyManilaAction(g, 'p1', { type: 'bid', amount: 6 });
+  applyManilaAction(g, 'p2', { type: 'pass_bid' });
+  applyManilaAction(g, 'p3', { type: 'pass_bid' });
+  assert.equal(g.phase, 'harbor_setup');
+  assert.equal(g.harborMasterId, 'p1');
+  assert.equal(g.players[0].pesos, 24);
+
+  // Reject invalid boat sum != 9
+  assert.throws(
+    () =>
+      applyManilaAction(g, 'p1', {
+        type: 'setup_voyage',
+        buyWare: null,
+        boats: [
+          { ware: 'jade', startPos: 5 },
+          { ware: 'silk', startPos: 5 },
+          { ware: 'nutmeg', startPos: 1 },
+        ],
+      }),
+    /เท่ากับ 9/
+  );
+
+  // Mortgage & redeem test
+  const ownedWare = MANILA_WARES.find((w) => g.players[0].shares[w] > 0);
+  const cashBeforeMort = g.players[0].pesos;
+  applyManilaAction(g, 'p1', { type: 'mortgage_share', ware: ownedWare });
+  assert.equal(g.players[0].pesos, cashBeforeMort + 12);
+  applyManilaAction(g, 'p1', { type: 'redeem_share', ware: ownedWare });
+  assert.equal(g.players[0].pesos, cashBeforeMort - 3);
+
+  // Valid Harbor Setup: buy 1 share at min 5 pesos + boats summing to 9
+  const buyable = MANILA_WARES.find((w) => g.shareBank[w] > 0);
+  const cashBeforeBuy = g.players[0].pesos;
+  applyManilaAction(g, 'p1', {
+    type: 'setup_voyage',
+    buyWare: buyable,
+    boats: [
+      { ware: 'jade', startPos: 5 },
+      { ware: 'silk', startPos: 3 },
+      { ware: 'nutmeg', startPos: 1 },
+    ],
+  });
+  assert.equal(g.phase, 'place');
+  assert.equal(g.players[0].pesos, cashBeforeBuy - 5);
+
+  // Insurance grants immediate +10 pesos
+  const insCash = g.players[0].pesos;
+  applyManilaAction(g, 'p1', { type: 'place_accomplice', target: 'space', spaceId: 'insurance' });
+  assert.equal(g.players[0].pesos, insCash + 10);
+
+  // 4-tier bot benchmark (20 full 4p games)
+  const totals = { easy: 0, normal: 0, hard: 0, master: 0 };
+  const N = 20;
+  for (let i = 0; i < N; i++) {
+    const sim = createManilaGame([
+      { id: 'e', name: 'E', color: 'red', isBot: true, botDifficulty: 'easy' },
+      { id: 'n', name: 'N', color: 'blue', isBot: true, botDifficulty: 'normal' },
+      { id: 'h', name: 'H', color: 'green', isBot: true, botDifficulty: 'hard' },
+      { id: 'm', name: 'M', color: 'gold', isBot: true, botDifficulty: 'master' },
+    ]);
+    let steps = 0;
+    while (sim.phase !== 'gameover') {
+      assert(steps++ < 2000, 'Manila bot simulation exceeded step limit');
+      const cur = getManilaCurrentPlayer(sim);
+      applyManilaAction(sim, cur.id, computeManilaBotAction(sim, cur.id));
+    }
+    assert.ok(MANILA_WARES.some((w) => MANILA_PRICE_STEPS[sim.marketSteps[w]] === 30));
+    for (const s of sim.standings) totals[s.botDifficulty] += s.netWorth;
+  }
+  assert.ok(
+    totals.master / N > totals.easy / N + 15,
+    `Manila Master (${(totals.master / N).toFixed(1)}) should outscore Easy (${(totals.easy / N).toFixed(1)})`
+  );
+  assert.ok(
+    totals.hard / N > totals.easy / N + 15,
+    `Manila Hard (${(totals.hard / N).toFixed(1)}) should outscore Easy (${(totals.easy / N).toFixed(1)})`
+  );
+}
+
+function testSharkEngineFullRulesAndBotBenchmark() {
+  assert.deepEqual(SHARK_BOT_DIFFICULTY_ORDER, ['easy', 'normal', 'hard', 'master']);
+  const lobby = makeLobby(3).map((p) => ({ ...p, isBot: false }));
+  const g = createSharkGame(lobby, { randomizeOrder: false, sharkMode: 'modern', botDifficulty: 'hard' });
+  assert.equal(g.phase, 'trade_before');
+  assert.equal(g.players[0].cash, 15);
+  for (const col of SHARK_COMPANIES) assert.equal(g.prices[col], 1);
+
+  // Buy limit + same-phase +/- quota refund + batch execute_trade test!
+  applySharkAction(g, 'p1', { type: 'buy_shares', company: 'red', qty: 3 });
+  assert.equal(g.turnBuysUsed, 3);
+  assert.equal(g.players[0].shares.red, 3);
+  // Selling 2 back in the SAME trade phase must refund turnBuysUsed from 3 -> 1 (fixes +/- quota burn!)
+  applySharkAction(g, 'p1', { type: 'sell_shares', company: 'red', qty: 2 });
+  assert.equal(g.turnBuysUsed, 1, 'Selling shares bought in the same trade phase should refund buy quota');
+  assert.equal(g.players[0].shares.red, 1);
+  assert.equal(g.players[0].cash, 14);
+  // Batch execute_trade: sell remaining 1 red (refunds quota 1 -> 0) and buy 5 blue in one atomic order!
+  applySharkAction(g, 'p1', { type: 'execute_trade', changes: { red: -1, blue: 5 } });
+  assert.equal(g.players[0].shares.red, 0);
+  assert.equal(g.players[0].shares.blue, 5);
+  assert.equal(g.players[0].cash, 10);
+  assert.equal(g.turnBuysUsed, 5);
+  assert.throws(
+    () => applySharkAction(g, 'p1', { type: 'buy_shares', company: 'green', qty: 1 }),
+    new RegExp(String(SHARK_MAX_BUYS_PER_TURN))
+  );
+  assert.throws(
+    () => applySharkAction(g, 'p1', { type: 'execute_trade', changes: { green: 1 } }),
+    new RegExp(String(SHARK_MAX_BUYS_PER_TURN))
+  );
+
+  // Hostile takeover simulation test: Red chain of 3 swallows adjacent Green chain of 2; equal 2 vs 2 is illegal!
+  const testGrid = Array.from({ length: 10 }, () => Array(10).fill(null));
+  testGrid[4][4] = 'red';
+  testGrid[4][5] = 'red';
+  testGrid[5][6] = 'green';
+  testGrid[5][7] = 'green';
+  // Placing red at (4,6) creates red size 3 adjacent to green size 2 -> LEGAL takeover!
+  const sw = simulateSharkPlacement(testGrid, 4, 6, 'red');
+  assert(sw, 'Red size 3 should legally swallow Green size 2');
+  assert.equal(sw.swallowed.length, 1);
+  assert.equal(sw.swallowed[0].color, 'green');
+  assert.equal(sw.afterPrices.red, 3);
+  assert.equal(sw.afterPrices.green, 0);
+
+  // Equal size collision test: single red at (5,5) creates red size 1? No, (5,5) touches (4,5) red (size 2->3) -> let's test pure 2 vs 2:
+  const eqGrid = Array.from({ length: 10 }, () => Array(10).fill(null));
+  eqGrid[2][2] = 'red';
+  eqGrid[2][4] = 'green';
+  eqGrid[2][5] = 'green';
+  // Placing red at (2,3) makes red size 2 touching green size 2 -> ILLEGAL!
+  assert.equal(simulateSharkPlacement(eqGrid, 2, 3, 'red'), null, 'Equal-size rival collision must be illegal');
+
+  // 4-tier bot benchmark (20 full 4p games across Modern & Classic modes)
+  const totals = { easy: 0, normal: 0, hard: 0, master: 0 };
+  const N = 20;
+  for (let i = 0; i < N; i++) {
+    const sim = createSharkGame(
+      [
+        { id: 'e', name: 'E', color: 'red', isBot: true, botDifficulty: 'easy' },
+        { id: 'n', name: 'N', color: 'blue', isBot: true, botDifficulty: 'normal' },
+        { id: 'h', name: 'H', color: 'green', isBot: true, botDifficulty: 'hard' },
+        { id: 'm', name: 'M', color: 'gold', isBot: true, botDifficulty: 'master' },
+      ],
+      { sharkMode: i % 2 === 0 ? 'modern' : 'classic' }
+    );
+    let steps = 0;
+    while (sim.phase !== 'gameover') {
+      assert(steps++ < 2500, 'Shark bot simulation exceeded step limit');
+      const cur = getSharkCurrentPlayer(sim);
+      applySharkAction(sim, cur.id, computeSharkBotAction(sim, cur.id));
+    }
+    for (const s of sim.standings) totals[s.botDifficulty] += s.netWorth;
+  }
+  assert.ok(
+    totals.master / N > totals.normal / N + 15,
+    `Shark Master ($${(totals.master / N).toFixed(1)}K) should outscore Normal ($${(totals.normal / N).toFixed(1)}K)`
+  );
+  assert.ok(
+    totals.master / N > totals.easy / N + 40,
+    `Shark Master ($${(totals.master / N).toFixed(1)}K) should crush Easy ($${(totals.easy / N).toFixed(1)}K)`
+  );
+}
+
+async function testManilaAndSharkLiveApiAssetsAndTimers() {
+  const server = createAppServer({ botDelayMs: 5000, serverless: false });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    // 1) Verify all 12 new SVG studio assets serve cleanly as image/svg+xml
+    for (const asset of [
+      '/assets/manila-banner.svg',
+      '/assets/manila-board-bg.svg',
+      '/assets/manila-share-jade.svg',
+      '/assets/manila-share-silk.svg',
+      '/assets/manila-share-nutmeg.svg',
+      '/assets/manila-share-ginseng.svg',
+      '/assets/shark-banner.svg',
+      '/assets/shark-board-bg.svg',
+      '/assets/shark-stock-red.svg',
+      '/assets/shark-stock-blue.svg',
+      '/assets/shark-stock-green.svg',
+      '/assets/shark-stock-yellow.svg',
+    ]) {
+      const r = await fetch(`${baseUrl}${asset}`);
+      assert.equal(r.status, 200, asset);
+      assert(r.headers.get('content-type').includes('image/svg+xml'), asset);
+    }
+
+    // 2) /api/config includes MANILA & SHARK metadata
+    const cfg = await reqJson(baseUrl, 'GET', '/api/config');
+    assert.deepEqual(cfg.MANILA.WARES, ['ginseng', 'nutmeg', 'silk', 'jade']);
+    assert.deepEqual(cfg.SHARK.COMPANIES, ['red', 'blue', 'green', 'yellow']);
+
+    // 3) Manila room creation, options update, 2 bots, start, timer tick
+    const mRoom = await reqJson(baseUrl, 'POST', '/api/rooms', {
+      name: 'ManilaHost',
+      color: 'red',
+      gameType: 'manila',
+      gameOptions: { botDifficulty: 'normal' },
+    });
+    assert.equal(mRoom.snapshot.gameOptions.botDifficulty, 'normal');
+    await reqJson(
+      baseUrl,
+      'POST',
+      `/api/rooms/${mRoom.code}/options`,
+      { gameOptions: { botDifficulty: 'master' } },
+      mRoom.token
+    );
+    await reqJson(baseUrl, 'POST', `/api/rooms/${mRoom.code}/bot`, {}, mRoom.token);
+    await reqJson(baseUrl, 'POST', `/api/rooms/${mRoom.code}/bot`, {}, mRoom.token);
+    const mStart = await reqJson(baseUrl, 'POST', `/api/rooms/${mRoom.code}/start`, {}, mRoom.token);
+    assert.equal(mStart.snapshot.game.gameType, 'manila');
+    assert.equal(mStart.snapshot.game.botDifficulty, 'master');
+    assert.ok(mStart.snapshot.turnTimers.activeIds.length === 1);
+
+    // 4) Shark room creation (modern + master), 1 bot, start, rematch preserves options
+    const sRoom = await reqJson(baseUrl, 'POST', '/api/rooms', {
+      name: 'SharkHost',
+      color: 'blue',
+      gameType: 'shark',
+      gameOptions: { botDifficulty: 'master', sharkMode: 'modern' },
+    });
+    assert.equal(sRoom.snapshot.gameOptions.sharkMode, 'modern');
+    await reqJson(baseUrl, 'POST', `/api/rooms/${sRoom.code}/bot`, {}, sRoom.token);
+    const sStart = await reqJson(baseUrl, 'POST', `/api/rooms/${sRoom.code}/start`, {}, sRoom.token);
+    assert.equal(sStart.snapshot.game.gameType, 'shark');
+    assert.equal(sStart.snapshot.game.sharkMode, 'modern');
+    assert.equal(sStart.snapshot.game.botDifficulty, 'master');
+    const sRematch = await reqJson(
+      baseUrl,
+      'POST',
+      `/api/rooms/${sRoom.code}/restart`,
+      { mode: 'rematch' },
+      sRoom.token
+    );
+    assert.equal(sRematch.snapshot.game.sharkMode, 'modern');
+    assert.equal(sRematch.snapshot.game.botDifficulty, 'master');
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
 }
 
 async function testAzulBotDifficultyLevelsAndApi() {
@@ -3236,7 +3521,7 @@ async function testBilingualI18nAndTutorialModules() {
   i18n.setLang('zh');
   assert.strictEqual(i18n.getLang(), 'zh');
   const check = tut.getTutorialSelfCheck();
-  assert.deepStrictEqual(check.drillCounts, { viticulture: 4, azul: 4, loveletter: 4 });
+  assert.deepStrictEqual(check.drillCounts, { viticulture: 4, azul: 4, loveletter: 4, manila: 4, shark: 4 });
   i18n.setLang('th');
   assert.strictEqual(i18n.getLang(), 'th');
 }

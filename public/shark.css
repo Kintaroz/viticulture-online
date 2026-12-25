@@ -1,0 +1,857 @@
+/* Shark (ชาร์ค) — Luxury Dark-Slate & Brushed-Gold Metropolis + 2.5D Isometric Skyscrapers */
+
+.shark-shell {
+  min-height: 100vh;
+  background: radial-gradient(circle at 20% 0%, #172d4e 0%, #091324 55%, #050a14 100%);
+  color: #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px 14px;
+  gap: 8px;
+}
+
+.shark-hud-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: rgba(10, 20, 38, 0.94);
+  border: 1.5px solid rgba(245, 196, 81, 0.45);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.42);
+}
+
+.shark-hud-left,
+.shark-hud-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.shark-hud-bar .brand-mini {
+  font-weight: 800;
+  color: #fde047;
+}
+
+.shark-hud-bar .pill-mode {
+  background: rgba(245, 196, 81, 0.16);
+  color: #fde68a;
+  border: 1px solid rgba(245, 196, 81, 0.4);
+}
+
+.shark-hud-bar .btn-outline {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  border-color: rgba(245, 196, 81, 0.35);
+}
+
+.shark-score-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.shark-score-card {
+  position: relative;
+  overflow: visible;
+  flex: 1 1 180px;
+  min-width: 175px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(15, 27, 48, 0.94);
+  color: #f1f5f9;
+  border: 1.5px solid rgba(148, 163, 184, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shark-cash-delta {
+  position: absolute;
+  top: -10px;
+  right: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  pointer-events: none;
+  z-index: 25;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  animation: sharkCashFloat 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.shark-cash-delta.pos {
+  background: #16a34a;
+  color: #f0fdf4;
+  border: 1px solid #86efac;
+}
+
+.shark-cash-delta.neg {
+  background: #dc2626;
+  color: #fef2f2;
+  border: 1px solid #fca5a5;
+}
+
+@keyframes sharkCashFloat {
+  0% { opacity: 0; transform: translateY(8px) scale(0.8); }
+  18% { opacity: 1; transform: translateY(-2px) scale(1.1); }
+  80% { opacity: 1; transform: translateY(-14px) scale(1); }
+  100% { opacity: 0; transform: translateY(-24px) scale(0.95); }
+}
+
+.shark-score-card.active-turn {
+  border-color: #facc15;
+  box-shadow: 0 0 0 2.5px rgba(250, 204, 21, 0.35);
+}
+
+.shark-score-card .think-timer-chip {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #e2e8f0;
+}
+
+.shark-score-top,
+.shark-score-stats {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+}
+
+.shark-cash-chip {
+  font-weight: 800;
+  color: #86efac;
+  background: rgba(22, 163, 74, 0.22);
+  border: 1px solid rgba(74, 222, 128, 0.38);
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 0.72rem;
+}
+
+.shark-shares-inline {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.shark-mini-share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.shark-worth-val {
+  margin-left: auto;
+  font-weight: 800;
+  color: #fde047;
+  font-size: 0.82rem;
+}
+
+.shark-arena {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(320px, 0.95fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.shark-board-panel {
+  position: relative;
+  background: rgba(11, 21, 39, 0.92);
+  border: 2px solid rgba(212, 160, 58, 0.55);
+  border-radius: 14px;
+  padding: 10px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shark-live-ticker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, rgba(245, 196, 81, 0.16), rgba(30, 58, 95, 0.45));
+  border: 1px solid rgba(245, 196, 81, 0.4);
+  font-size: 0.78rem;
+  color: #f8fafc;
+}
+
+.shark-live-ticker.is-fresh {
+  animation: sharkTickerFlash 0.7s ease;
+}
+
+@keyframes sharkTickerFlash {
+  0% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.7); background: rgba(250, 204, 21, 0.28); }
+  100% { box-shadow: 0 0 0 10px rgba(250, 204, 21, 0); }
+}
+
+.shark-ticker-tag {
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.22);
+  color: #fde047;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+}
+
+.shark-ticker-msg {
+  font-weight: 700;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shark-board-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.shark-preview-bar {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fef08a;
+  background: rgba(245, 196, 81, 0.12);
+  border: 1px solid rgba(245, 196, 81, 0.34);
+  border-radius: 8px;
+  padding: 5px 10px;
+  flex: 1;
+}
+
+.shark-special-counts {
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.shark-wild-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(234, 179, 8, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.shark-wild-btn {
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1.5px solid var(--corp-hex);
+  background: rgba(15, 23, 42, 0.85);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.shark-wild-btn.active {
+  background: var(--corp-hex);
+  box-shadow: 0 0 10px var(--corp-hex);
+}
+
+.shark-grid-wrap {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  aspect-ratio: 1 / 1;
+  background: url('/assets/shark-board-bg.svg') center/cover no-repeat, #0a1426;
+  border-radius: 12px;
+  padding: 6px;
+  border: 1.5px solid rgba(245, 196, 81, 0.45);
+}
+
+.shark-grid {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  grid-template-rows: repeat(10, 1fr);
+  gap: 3px;
+}
+
+.shark-cell {
+  position: relative;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 28, 52, 0.56);
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+  overflow: visible;
+}
+
+.shark-cell.zone-1 { background: rgba(37, 99, 235, 0.14); }
+.shark-cell.zone-2 { background: rgba(220, 38, 38, 0.14); }
+.shark-cell.zone-3 { background: rgba(22, 163, 74, 0.14); }
+.shark-cell.zone-4 { background: rgba(234, 179, 8, 0.14); }
+.shark-cell.zone-shark {
+  background: rgba(245, 196, 81, 0.16);
+  border-color: rgba(245, 196, 81, 0.45);
+}
+
+.shark-cell.is-legal {
+  cursor: pointer;
+  border-color: #fde047;
+  background: rgba(250, 204, 21, 0.24);
+  box-shadow: inset 0 0 8px rgba(250, 204, 21, 0.45);
+}
+
+.shark-cell.is-legal:hover {
+  transform: scale(1.08);
+  z-index: 4;
+  background: rgba(250, 204, 21, 0.42);
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.72);
+}
+
+.shark-cell.is-takeover {
+  border-color: #f87171;
+  background: rgba(239, 68, 68, 0.34);
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.6);
+}
+
+.shark-cell.is-last-placed {
+  box-shadow: 0 0 0 2px #fff, 0 0 14px #facc15;
+  z-index: 2;
+}
+
+.shark-zone-wm {
+  position: absolute;
+  top: 1px;
+  left: 3px;
+  font-size: 0.62rem;
+  font-weight: 900;
+  color: rgba(254, 240, 138, 0.7);
+  pointer-events: none;
+}
+
+.shark-legal-dot {
+  font-size: 0.85rem;
+  font-weight: 900;
+  color: #fef08a;
+}
+
+.shark-tower-svg {
+  width: 92%;
+  height: 92%;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.55));
+  animation: towerRise 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes towerRise {
+  0% { transform: translateY(6px) scaleY(0.4); opacity: 0.2; }
+  100% { transform: translateY(0) scaleY(1); opacity: 1; }
+}
+
+.shark-side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.shark-card {
+  background: rgba(15, 27, 48, 0.94);
+  border: 1.5px solid rgba(212, 160, 58, 0.38);
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
+}
+
+.shark-card-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #fde68a;
+  margin-bottom: 8px;
+}
+
+.shark-buy-quota {
+  font-size: 0.72rem;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.shark-buy-quota.is-full {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fecaca;
+}
+
+.shark-dice-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.shark-die-cube {
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, var(--die-bg, #1e293b), #0b1322);
+  border: 2px solid rgba(255, 240, 181, 0.6);
+  text-align: center;
+  box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.18), 0 4px 10px rgba(0, 0, 0, 0.38);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.shark-die-cube.zone-cube {
+  background: linear-gradient(145deg, var(--die-bg, #1e3a5f), #091529);
+}
+
+.shark-die-cube.just-landed {
+  animation: sharkDieLandPop 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes sharkDieLandPop {
+  0% { transform: scale(0.84) rotate(-6deg); box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.8); }
+  55% { transform: scale(1.08) rotate(2deg); box-shadow: 0 0 18px rgba(250, 204, 21, 0.75); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.shark-die-cube small {
+  font-size: 0.66rem;
+  opacity: 0.82;
+}
+
+.shark-die-cube strong {
+  font-size: 0.95rem;
+  color: #fff;
+}
+
+.shark-cta-hint {
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.shark-wait-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(245, 196, 81, 0.12);
+  color: #fde68a;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.shark-stocks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.shark-stock-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1.5px solid color-mix(in srgb, var(--corp-hex) 55%, rgba(255, 255, 255, 0.15));
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.shark-stock-row.has-cart-buy {
+  background: rgba(22, 163, 74, 0.14);
+  border-color: #4ade80;
+  box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.35);
+}
+
+.shark-stock-row.has-cart-sell {
+  background: rgba(234, 88, 12, 0.14);
+  border-color: #fb923c;
+  box-shadow: 0 0 0 1px rgba(251, 146, 60, 0.35);
+}
+
+.shark-cart-badge-row {
+  margin-top: 2px;
+}
+
+.shark-cart-badge {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.shark-cart-badge.is-buy {
+  background: rgba(22, 163, 74, 0.28);
+  color: #bbf7d0;
+  border: 1px solid rgba(74, 222, 128, 0.55);
+}
+
+.shark-cart-badge.is-sell {
+  background: rgba(234, 88, 12, 0.28);
+  color: #fed7aa;
+  border: 1px solid rgba(251, 146, 60, 0.55);
+}
+
+.shark-qty-btn {
+  min-width: 30px;
+  font-weight: 900;
+  font-size: 0.84rem !important;
+}
+
+.shark-trade-cart-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(22, 163, 74, 0.2), rgba(15, 23, 42, 0.92));
+  border: 1.5px solid #4ade80;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.shark-cart-summary {
+  font-size: 0.76rem;
+  color: #f0fdf4;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.shark-cart-sub {
+  font-size: 0.7rem;
+  color: #bbf7d0;
+}
+
+.shark-cart-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.shark-cart-actions .btn-outline {
+  background: rgba(255, 255, 255, 0.09);
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.shark-cart-tip {
+  font-size: 0.7rem;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px dashed rgba(245, 196, 81, 0.32);
+  border-radius: 8px;
+  padding: 5px 8px;
+  margin-bottom: 8px;
+  line-height: 1.35;
+}
+
+/* 3D Dual-Dice Tumbling Overlay */
+.shark-dice-roll-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 10, 22, 0.68);
+  backdrop-filter: blur(4px);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: opacity 0.26s ease;
+}
+
+.shark-dice-roll-overlay.fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.shark-dice-stage {
+  background: linear-gradient(155deg, rgba(16, 32, 60, 0.97), rgba(7, 15, 30, 0.98));
+  border: 2px solid #facc15;
+  border-radius: 18px;
+  padding: 18px 24px;
+  min-width: min(340px, 90%);
+  text-align: center;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65), 0 0 28px rgba(250, 204, 21, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.shark-dice-stage-hdr {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #fef08a;
+}
+
+.shark-dice-stage-pair {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.shark-dice-stage-plus {
+  font-size: 1.4rem;
+  font-weight: 900;
+  color: #fde047;
+}
+
+.shark-stage-die-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.shark-stage-cube {
+  width: 98px;
+  height: 98px;
+  border-radius: 18px;
+  background: linear-gradient(145deg, var(--cube-bg, #1e293b), #060d1c);
+  border: 2.5px solid rgba(255, 241, 184, 0.85);
+  box-shadow: inset 0 4px 12px rgba(255, 255, 255, 0.28), 0 10px 24px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px;
+}
+
+.shark-stage-cube-icon {
+  font-size: 1.85rem;
+  line-height: 1;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.shark-stage-cube-val {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.shark-stage-die-wrap.tumbling .shark-stage-cube {
+  animation: sharkDieTumble 0.34s infinite linear;
+}
+
+.shark-stage-die-wrap.landed .shark-stage-cube {
+  border-color: #fde047;
+  box-shadow: inset 0 4px 12px rgba(255, 255, 255, 0.35), 0 0 24px rgba(250, 204, 21, 0.75);
+  animation: sharkDieSlam 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes sharkDieTumble {
+  0% { transform: rotate3d(1, 1, 0.4, 0deg) scale(0.95) translateY(-4px); }
+  25% { transform: rotate3d(1, 0.4, 1, 90deg) scale(1.06) translateY(-10px); }
+  50% { transform: rotate3d(0.3, 1, 1, 180deg) scale(0.94) translateY(0px); }
+  75% { transform: rotate3d(1, 1, 0.2, 270deg) scale(1.05) translateY(-8px); }
+  100% { transform: rotate3d(1, 1, 0.4, 360deg) scale(0.95) translateY(-4px); }
+}
+
+@keyframes sharkDieSlam {
+  0% { transform: scale(1.32) rotate(-8deg); }
+  55% { transform: scale(0.92) rotate(3deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.shark-stage-die-cap {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.shark-dice-stage-foot {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #86efac;
+}
+
+/* Hostile Takeover Callout Banner */
+.shark-takeover-banner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 42;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(185, 28, 28, 0.96), rgba(69, 10, 10, 0.96));
+  border: 2.5px solid #fde047;
+  border-radius: 16px;
+  padding: 14px 26px;
+  text-align: center;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 28px rgba(239, 68, 68, 0.7);
+  animation: sharkTakeoverPop 1.75s ease forwards;
+}
+
+.shark-takeover-title {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: #fef08a;
+  letter-spacing: 0.04em;
+}
+
+.shark-takeover-sub {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #fff;
+  margin-top: 3px;
+}
+
+@keyframes sharkTakeoverPop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  16% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  28% { transform: translate(-50%, -50%) scale(1); }
+  82% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -62%) scale(0.95); }
+}
+
+.shark-stock-art {
+  width: 38px;
+  height: 38px;
+  border-radius: 7px;
+  border: 1.5px solid #d4a03a;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.shark-stock-mid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.shark-stock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+}
+
+.shark-price-pill {
+  font-weight: 900;
+  color: #fde047;
+  font-size: 0.82rem;
+}
+
+.shark-price-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.shark-price-bar span {
+  display: block;
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+.shark-stock-meta {
+  display: flex;
+  gap: 7px;
+  font-size: 0.68rem;
+  color: #cbd5e1;
+}
+
+.shark-own-tag {
+  color: #86efac;
+  font-weight: 800;
+}
+
+.shark-stock-btns {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 3px;
+}
+
+.shark-stock-btns .btn-sm {
+  padding: 3px 6px;
+  font-size: 0.68rem;
+}
+
+.shark-stock-btns .btn-outline,
+.shark-stock-btns .btn-ghost {
+  background: rgba(255, 255, 255, 0.09);
+  color: #f1f5f9;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.shark-sparkline {
+  background: rgba(2, 6, 23, 0.52);
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.shark-feed-card .game-log {
+  max-height: 165px;
+  background: rgba(2, 6, 23, 0.45);
+  color: #e2e8f0;
+}
+
+.shark-feed-card .log-entry {
+  background: rgba(15, 28, 52, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  color: #f1f5f9;
+}
+.shark-feed-card .log-yr {
+  background: rgba(250, 204, 21, 0.18);
+  color: #fde047;
+}
+
+.shark-feed-card .chat-messages {
+  max-height: 145px;
+  background: rgba(2, 6, 23, 0.45);
+}
+
+.shark-feed-card .feed-tab {
+  color: #cbd5e1;
+}
+.shark-feed-card .feed-tab.active {
+  background: #d97706;
+  color: #fff;
+}
+
+@media (max-width: 960px) {
+  .shark-arena { grid-template-columns: 1fr; }
+}

@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="/style.css" />
   <link rel="stylesheet" href="/azul.css" />
   <link rel="stylesheet" href="/loveletter.css" />
+  <link rel="stylesheet" href="/manila.css" />
+  <link rel="stylesheet" href="/shark.css" />
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -66,6 +68,26 @@
           <p class="game-hub-sub">จดหมายรัก (21 ใบ) • ทายใจ หักเหลี่ยม ชิงตราประทับ</p>
         </div>
       </button>
+      <button type="button" class="game-hub-card" data-game="manila">
+        <div class="game-hub-thumb" style="background-image:url('/assets/manila-banner.svg')"></div>
+        <div class="game-hub-body">
+          <div class="game-hub-top">
+            <span class="game-hub-title">⚓ Manila: มะนิลา</span>
+            <span class="game-hub-players">3–5 คน</span>
+          </div>
+          <p class="game-hub-sub">ประมูลเจ้าท่า ซื้อหุ้นสินค้า ส่งลูกน้องลงเรือขายทำกำไร</p>
+        </div>
+      </button>
+      <button type="button" class="game-hub-card" data-game="shark">
+        <div class="game-hub-thumb" style="background-image:url('/assets/shark-banner.svg')"></div>
+        <div class="game-hub-body">
+          <div class="game-hub-top">
+            <span class="game-hub-title">🦈 Shark: ชาร์ค</span>
+            <span class="game-hub-players">2–6 คน</span>
+          </div>
+          <p class="game-hub-sub">ทอยเต๋าสร้างตึก 2.5D ซื้อขายหุ้น ฉลามกลืนกิจการคู่แข่ง</p>
+        </div>
+      </button>
     </section>
 
     <header id="hero-banner" class="hero-banner">
@@ -115,6 +137,32 @@
             <button type="button" class="azul-opt-pill" data-azul-diff="master">👑 เซียน</button>
           </div>
           <div id="azul-bot-desc" class="azul-opt-desc"></div>
+        </div>
+        <div id="manila-bot-group" class="form-group hidden" data-no-i18n="1">
+          <label id="manila-bot-label">ระดับความเก่งของบอท Manila</label>
+          <div id="manila-bot-pills" class="azul-opt-pills" role="radiogroup">
+            <button type="button" class="azul-opt-pill" data-manila-diff="easy">🌱 ง่าย</button>
+            <button type="button" class="azul-opt-pill" data-manila-diff="normal">⚖️ ปกติ</button>
+            <button type="button" class="azul-opt-pill active" data-manila-diff="hard">🔥 ยาก</button>
+            <button type="button" class="azul-opt-pill" data-manila-diff="master">👑 เซียน</button>
+          </div>
+          <div id="manila-bot-desc" class="azul-opt-desc"></div>
+        </div>
+        <div id="shark-options-group" class="form-group hidden" data-no-i18n="1">
+          <label id="shark-mode-label">รุ่นกติกา Shark</label>
+          <div id="shark-mode-pills" class="shark-mode-pills" role="radiogroup">
+            <button type="button" class="azul-opt-pill active" data-shark-mode="modern">🦈 รุ่นใหม่ 2022 (ตึกดำ/เทา)</button>
+            <button type="button" class="azul-opt-pill" data-shark-mode="classic">📜 คลาสสิก (4 บริษัทล้วน)</button>
+          </div>
+          <div id="shark-mode-desc" class="azul-opt-desc" style="margin-bottom:8px"></div>
+          <label id="shark-bot-label">ระดับความเก่งของบอท Shark</label>
+          <div id="shark-bot-pills" class="azul-opt-pills" role="radiogroup">
+            <button type="button" class="azul-opt-pill" data-shark-diff="easy">🌱 ง่าย</button>
+            <button type="button" class="azul-opt-pill" data-shark-diff="normal">⚖️ ปกติ</button>
+            <button type="button" class="azul-opt-pill active" data-shark-diff="hard">🔥 ยาก</button>
+            <button type="button" class="azul-opt-pill" data-shark-diff="master">👑 เซียน</button>
+          </div>
+          <div id="shark-bot-desc" class="azul-opt-desc"></div>
         </div>
 
         <div class="entry-actions">
@@ -171,6 +219,8 @@
 
       <div id="waiting-ll-options" class="waiting-ll-options hidden" data-no-i18n="1"></div>
       <div id="waiting-azul-options" class="waiting-azul-options hidden" data-no-i18n="1"></div>
+      <div id="waiting-manila-options" class="waiting-azul-options hidden" data-no-i18n="1"></div>
+      <div id="waiting-shark-options" class="waiting-azul-options hidden" data-no-i18n="1"></div>
 
       <div id="host-controls" class="host-controls hidden">
         <button id="btn-add-bot" class="btn btn-outline">+ เพิ่มบอท (Bot)</button>
@@ -200,6 +250,8 @@
             <button type="button" class="feed-tab room-filter-btn" data-filter="viticulture">🍷 วิถีแห่งไวน์</button>
             <button type="button" class="feed-tab room-filter-btn" data-filter="azul">💠 Azul</button>
             <button type="button" class="feed-tab room-filter-btn" data-filter="loveletter">💌 Love Letter</button>
+            <button type="button" class="feed-tab room-filter-btn" data-filter="manila">⚓ Manila</button>
+            <button type="button" class="feed-tab room-filter-btn" data-filter="shark">🦈 Shark</button>
           </div>
           <button id="btn-refresh-rooms" class="btn btn-sm btn-outline" type="button">🔄 รีเฟรช</button>
         </div>
@@ -394,6 +446,12 @@
 
   <!-- LOVE LETTER GAME VIEW -->
   <section id="loveletter-game-view" class="ll-shell hidden"></section>
+
+  <!-- MANILA GAME VIEW -->
+  <section id="manila-game-view" class="manila-shell hidden"></section>
+
+  <!-- SHARK GAME VIEW -->
+  <section id="shark-game-view" class="shark-shell hidden"></section>
 
   <!-- ACTION / PHASE MODAL -->
   <div id="modal-backdrop" class="modal-backdrop hidden">

@@ -1,0 +1,1247 @@
+// Shark (ชาร์ค) — 2.5D Isometric Skyscrapers, 10x10 Financial Metropolis, 3D Dice Roll & Interactive Trade Cart
+
+let sharkFeedMode = 'all';
+let sharkDismissedGameOver = false;
+let sharkChosenWildCompany = 'red';
+let sharkPrevVersion = -1;
+let sharkPrevRoomCode = null;
+let sharkPrevRollSeq = -1;
+let sharkPrevEventSeq = -1;
+let sharkPrevCashMap = {};
+let sharkHoveredMove = null;
+let sharkTradeCart = { red: 0, blue: 0, green: 0, yellow: 0 };
+let sharkCartPhaseKey = null;
+let sharkDiceAnim = null;
+
+function clearSharkDiceAnim() {
+  if (!sharkDiceAnim) return;
+  for (const t of sharkDiceAnim.timers || []) clearTimeout(t);
+  sharkDiceAnim = null;
+}
+
+export function resetSharkUiState() {
+  clearSharkDiceAnim();
+  sharkFeedMode = 'all';
+  sharkDismissedGameOver = false;
+  sharkChosenWildCompany = 'red';
+  sharkPrevVersion = -1;
+  sharkPrevRoomCode = null;
+  sharkPrevRollSeq = -1;
+  sharkPrevEventSeq = -1;
+  sharkPrevCashMap = {};
+  sharkHoveredMove = null;
+  sharkTradeCart = { red: 0, blue: 0, green: 0, yellow: 0 };
+  sharkCartPhaseKey = null;
+}
+
+const L = (ctx, th, zh) => (ctx.isZh?.() ? zh : th);
+
+function compShort(col, ctx) {
+  const meta = ctx.CONFIG?.SHARK?.COMPANY_META?.[col];
+  if (!meta) return col;
+  return ctx.isZh?.() ? meta.shortZh : meta.short;
+}
+
+function compName(col, ctx) {
+  const meta = ctx.CONFIG?.SHARK?.COMPANY_META?.[col];
+  if (!meta) return col;
+  return ctx.isZh?.() ? meta.nameZh : meta.name;
+}
+
+function formatCompFace(face, ctx) {
+  if (!face) return { label: '—', icon: '🎲', bg: '#1e293b' };
+  const S = ctx.CONFIG.SHARK;
+  if (face === 'any') return { label: L(ctx, 'เลือกอิสระ', '任选公司'), icon: '★', bg: '#b45309' };
+  if (face === 'black') return { label: L(ctx, 'ตึกดำ', '黑塔'), icon: '⬛', bg: '#0f172a' };
+  if (face === 'gray') return { label: L(ctx, 'ตึกเทา', '灰塔'), icon: '⬜', bg: '#475569' };
+  const meta = S.COMPANY_META?.[face];
+  return {
+    label: compShort(face, ctx),
+    icon: '🏢',
+    bg: meta?.hex || '#1e293b',
+  };
+}
+
+function formatZoneFace(face, ctx) {
+  if (!face) return { label: '—', icon: '🗺️', bg: '#1e3a5f' };
+  if (face === 'any') return { label: L(ctx, 'ทุกเขต', '全图任选'), icon: '★', bg: '#a16207' };
+  if (face === 'shark') return { label: 'Shark Plaza', icon: '🦈', bg: '#b45309' };
+  const zoneBg = { '1': '#1d4ed8', '2': '#b91c1c', '3': '#15803d', '4': '#a16207' }[face] || '#1e3a5f';
+  return {
+    label: `${L(ctx, 'เขต', '区域')} ${face}`,
+    icon: face,
+    bg: zoneBg,
+  };
+}
+
+function getSharkPhaseLabel(phase, ctx) {
+  const map = {
+    trade_before: L(ctx, '💹 ซื้อ/ขายหุ้น → ทอยลูกเต๋า', '💹 买卖股票 → 掷骰子'),
+    place_building: L(ctx, '🏗️ วางตึกลงผังเมือง', '🏗️ 在城市网格建楼'),
+    trade_after: L(ctx, '💹 ซื้อ/ขายหุ้น → จบตา', '💹 买卖股票 → 结束回合'),
+    gameover: L(ctx, '🏆 จบเกม', '🏆 游戏结束'),
+  };
+  return map[phase] || phase;
+}
+
+function getCellZone(r, c) {
+  if (r >= 3 && r <= 6 && c >= 3 && c <= 6) return 'shark';
+  if (r < 5 && c < 5) return '1';
+  if (r < 5 && c >= 5) return '2';
+  if (r >= 5 && c < 5) return '3';
+  return '4';
+}
+
+const ORTHO = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+];
+
+// Exact client mirror of shark.js execute_trade validation so Trade Cart +/- never burns quota or desyncs!
+function simulateTradeCart(game, self, cart, companies, maxBuys) {
+  if (!self) {
+    return { valid: false, simCash: 0, simBuysUsed: game?.turnBuysUsed || 0, simSharesLeft: {}, totalBuy: 0, totalSell: 0 };
+  }
+  let simCash = self.cash || 0;
+  let simBuysUsed = game.turnBuysUsed || 0;
+  const simPhaseBought = { ...(game.phaseBoughtByCompany || {}) };
+  const simSharesLeft = { ...(game.sharesLeft || {}) };
+  let totalBuy = 0;
+  let totalSell = 0;
+
+  // 1. Sells first (adds cash + refunds same-phase buys!)
+  for (const col of companies) {
+    const delta = Number(cart[col] || 0);
+    if (!Number.isInteger(delta) || delta >= 0) continue;
+    const qty = -delta;
+    if ((self.shares?.[col] || 0) < qty) return { valid: false };
+    const price = game.prices?.[col] || 0;
+    simCash += price * qty;
+    simSharesLeft[col] = (simSharesLeft[col] || 0) + qty;
+    const refund = Math.min(qty, simPhaseBought[col] || 0);
+    simPhaseBought[col] = (simPhaseBought[col] || 0) - refund;
+    simBuysUsed = Math.max(0, simBuysUsed - refund);
+    totalSell += qty;
+  }
+
+  // 2. Buys next
+  for (const col of companies) {
+    const delta = Number(cart[col] || 0);
+    if (!Number.isInteger(delta) || delta <= 0) continue;
+    const price = game.prices?.[col] || 0;
+    if (price < 1) return { valid: false };
+    if ((simSharesLeft[col] || 0) < delta) return { valid: false };
+    simBuysUsed += delta;
+    simCash -= price * delta;
+    simSharesLeft[col] -= delta;
+    simPhaseBought[col] = (simPhaseBought[col] || 0) + delta;
+    totalBuy += delta;
+  }
+
+  if (simBuysUsed > maxBuys || simCash < 0) return { valid: false };
+  return {
+    valid: true,
+    simCash,
+    cashDelta: simCash - (self.cash || 0),
+    simBuysUsed,
+    buysLeft: Math.max(0, maxBuys - simBuysUsed),
+    simSharesLeft,
+    totalBuy,
+    totalSell,
+    hasChanges: totalBuy > 0 || totalSell > 0,
+  };
+}
+
+function getCartCapabilities(game, self, cart, companies, maxBuys) {
+  const base = simulateTradeCart(game, self, cart, companies, maxBuys);
+  const perCompany = {};
+  for (const col of companies) {
+    const cur = cart[col] || 0;
+    const myOwned = self?.shares?.[col] || 0;
+    const canPlus = simulateTradeCart(game, self, { ...cart, [col]: cur + 1 }, companies, maxBuys).valid;
+    const canMinus = simulateTradeCart(game, self, { ...cart, [col]: cur - 1 }, companies, maxBuys).valid;
+
+    // Max valid positive steps (for +Max button)
+    let maxTargetBuy = cur;
+    for (let step = cur + 1; step <= cur + maxBuys + myOwned; step++) {
+      if (simulateTradeCart(game, self, { ...cart, [col]: step }, companies, maxBuys).valid) {
+        maxTargetBuy = step;
+      } else {
+        break;
+      }
+    }
+    const canSellAll = myOwned > 0 && cur !== -myOwned && simulateTradeCart(game, self, { ...cart, [col]: -myOwned }, companies, maxBuys).valid;
+
+    perCompany[col] = {
+      pending: cur,
+      afterQty: myOwned + cur,
+      canPlus,
+      canMinus,
+      maxTargetBuy,
+      maxAddQty: Math.max(0, maxTargetBuy - cur),
+      canSellAll,
+    };
+  }
+  return { base, perCompany };
+}
+
+// Lightweight client mirror of grid analysis for instant legal-cell glow & hover takeover preview!
+function analyzeClientGrid(grid, companies) {
+  const N = grid.length;
+  const vis = Array.from({ length: N }, () => Array(N).fill(false));
+  const compIdAt = Array.from({ length: N }, () => Array(N).fill(-1));
+  const components = [];
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const col = grid[r][c];
+      if (!col || vis[r][c] || !companies.includes(col)) continue;
+      const id = components.length;
+      const cells = [];
+      const q = [[r, c]];
+      vis[r][c] = true;
+      compIdAt[r][c] = id;
+      while (q.length) {
+        const [cr, cc] = q.shift();
+        cells.push([cr, cc]);
+        for (const [dr, dc] of ORTHO) {
+          const nr = cr + dr;
+          const nc = cc + dc;
+          if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
+          if (!vis[nr][nc] && grid[nr][nc] === col) {
+            vis[nr][nc] = true;
+            compIdAt[nr][nc] = id;
+            q.push([nr, nc]);
+          }
+        }
+      }
+      components.push({ id, color: col, cells, size: cells.length });
+    }
+  }
+  const prices = { red: 0, blue: 0, green: 0, yellow: 0 };
+  const counts = { red: 0, blue: 0, green: 0, yellow: 0 };
+  const sums = { red: 0, blue: 0, green: 0, yellow: 0 };
+  for (const cp of components) {
+    counts[cp.color] += cp.size;
+    if (cp.size >= 2) sums[cp.color] += cp.size;
+  }
+  for (const col of companies) {
+    prices[col] = sums[col] >= 2 ? Math.min(15, sums[col]) : counts[col] >= 1 ? 1 : 0;
+  }
+  return { components, compIdAt, prices };
+}
+
+function computeClientLegalMap(game, pieceType, companies) {
+  const map = new Map(); // "r,c" -> preview
+  if (!game || game.phase !== 'place_building' || !game.lastRoll || !pieceType) return map;
+  const N = game.grid.length;
+  const before = analyzeClientGrid(game.grid, companies);
+  const zoneFace = game.lastRoll.zoneFace;
+
+  const tryCell = (r, c) => {
+    if (game.grid[r][c] !== null) return null;
+    if (pieceType === 'gray') {
+      return { r, c, pieceType: 'gray', bonus: 0, deltas: {}, swallowed: [] };
+    }
+    if (pieceType === 'black') {
+      const adj = ORTHO.some(([dr, dc]) => {
+        const nr = r + dr;
+        const nc = c + dc;
+        return nr >= 0 && nr < N && nc >= 0 && nc < N && game.grid[nr][nc] !== null;
+      });
+      if (adj) return null;
+      const bonus = Math.max(1, ...companies.map((col) => before.prices[col] || 0));
+      return { r, c, pieceType: 'black', bonus, deltas: {}, swallowed: [] };
+    }
+    const sameIds = new Set();
+    const rivalIds = new Set();
+    const adjBlacks = [];
+    for (const [dr, dc] of ORTHO) {
+      const nr = r + dr;
+      const nc = c + dc;
+      if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
+      const v = game.grid[nr][nc];
+      if (!v || v === 'gray') continue;
+      if (v === 'black') {
+        adjBlacks.push([nr, nc]);
+        continue;
+      }
+      const cid = before.compIdAt[nr][nc];
+      if (cid === -1) continue;
+      if (v === pieceType) sameIds.add(cid);
+      else rivalIds.add(cid);
+    }
+    let newSize = 1 + adjBlacks.length;
+    for (const id of sameIds) newSize += before.components[id].size;
+    const swallowed = [];
+    for (const id of rivalIds) {
+      const rc = before.components[id];
+      if (rc.size >= newSize) return null;
+      swallowed.push(rc);
+    }
+    const nextGrid = game.grid.map((row) => [...row]);
+    nextGrid[r][c] = pieceType;
+    for (const [br, bc] of adjBlacks) nextGrid[br][bc] = pieceType;
+    for (const sc of swallowed) for (const [sr, sc2] of sc.cells) nextGrid[sr][sc2] = null;
+    const after = analyzeClientGrid(nextGrid, companies);
+    const deltas = {};
+    for (const col of companies) {
+      const d = after.prices[col] - before.prices[col];
+      if (d !== 0) deltas[col] = d;
+    }
+    return {
+      r,
+      c,
+      pieceType,
+      bonus: after.prices[pieceType],
+      deltas,
+      swallowed: swallowed.map((s) => ({ color: s.color, size: s.size })),
+      newSize,
+    };
+  };
+
+  const scan = (restrict) => {
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        if (restrict && zoneFace !== 'any' && getCellZone(r, c) !== zoneFace) continue;
+        const sim = tryCell(r, c);
+        if (sim) map.set(`${r},${c}`, sim);
+      }
+    }
+  };
+  scan(true);
+  if (map.size === 0) scan(false);
+  return map;
+}
+
+// 3D Tumbling Dual-Dice Stage Overlay (Company Die + Zone Die)
+function triggerSharkDiceRollAnimation(root, game, ctx) {
+  const roll = game.lastRoll;
+  if (!roll) return;
+  const boardPanel = root.querySelector('.shark-board-panel');
+  if (!boardPanel) return;
+
+  clearSharkDiceAnim();
+  boardPanel.querySelectorAll('.shark-dice-roll-overlay').forEach((el) => el.remove());
+
+  const compPool =
+    game.sharkMode === 'modern'
+      ? ['red', 'blue', 'green', 'yellow', 'black', 'gray']
+      : ['red', 'blue', 'green', 'yellow', 'any'];
+  const zonePool = ['1', '2', '3', '4', 'shark', 'any'];
+
+  const rollerName = ctx.localizeText?.(roll.playerName || '') || roll.playerName || '';
+
+  const overlay = document.createElement('div');
+  overlay.className = 'shark-dice-roll-overlay';
+  overlay.setAttribute('data-no-i18n', '1');
+  overlay.title = L(ctx, 'คลิกเพื่อปิดทันที', '点击立即跳过');
+  overlay.onclick = () => {
+    clearSharkDiceAnim();
+    overlay.remove();
+  };
+  boardPanel.appendChild(overlay);
+
+  sharkDiceAnim = {
+    seq: roll.rollSeq,
+    compFace: compPool[Math.floor(Math.random() * compPool.length)],
+    zoneFace: zonePool[Math.floor(Math.random() * zonePool.length)],
+    timers: [],
+  };
+
+  const paintOverlay = (landed) => {
+    if (!overlay.isConnected) return;
+    const cf = formatCompFace(landed ? roll.companyFace : sharkDiceAnim?.compFace || roll.companyFace, ctx);
+    const zf = formatZoneFace(landed ? roll.zoneFace : sharkDiceAnim?.zoneFace || roll.zoneFace, ctx);
+    overlay.innerHTML = `
+      <div class="shark-dice-stage ${landed ? 'is-landed' : 'is-rolling'}">
+        <div class="shark-dice-stage-hdr">
+          ${
+            landed
+              ? `✨ ${ctx.escapeHtml(rollerName)} ${L(ctx, 'ทอยได้ผลลัพธ์แล้ว!', '掷骰结果出炉！')}`
+              : `🎲 ${ctx.escapeHtml(rollerName)} ${L(ctx, 'กำลังทอยลูกเต๋า 2 ลูก...', '正在掷出双骰...')}`
+          }
+        </div>
+        <div class="shark-dice-stage-pair">
+          <div class="shark-stage-die-wrap ${landed ? 'landed' : 'tumbling'}">
+            <div class="shark-stage-cube" style="--cube-bg:${cf.bg}">
+              <span class="shark-stage-cube-icon">${cf.icon}</span>
+              <span class="shark-stage-cube-val">${ctx.escapeHtml(cf.label)}</span>
+            </div>
+            <div class="shark-stage-die-cap">${L(ctx, 'เต๋าบริษัท', '公司骰')}</div>
+          </div>
+          <div class="shark-dice-stage-plus">+</div>
+          <div class="shark-stage-die-wrap ${landed ? 'landed' : 'tumbling'}">
+            <div class="shark-stage-cube zone-style" style="--cube-bg:${zf.bg}">
+              <span class="shark-stage-cube-icon">${zf.icon}</span>
+              <span class="shark-stage-cube-val">${ctx.escapeHtml(zf.label)}</span>
+            </div>
+            <div class="shark-stage-die-cap">${L(ctx, 'เต๋าเขตเมือง', '区域骰')}</div>
+          </div>
+        </div>
+        <div class="shark-dice-stage-foot">
+          ${
+            landed
+              ? L(ctx, '🏗️ ช่องสีทองบนผังเมืองพร้อมให้วางตึกแล้ว!', '🏗️ 城市地图金色高亮格已就绪！')
+              : L(ctx, 'กำลังสุ่มบริษัทและเขตพื้นที่...', '正在随机公司与区域...')
+          }
+        </div>
+      </div>
+    `;
+  };
+
+  paintOverlay(false);
+  ctx.SFX?.diceRoll?.();
+
+  // Rapid 3D tumble ticks (8 ticks over 840ms)
+  for (let tick = 1; tick <= 8; tick++) {
+    sharkDiceAnim.timers.push(
+      setTimeout(() => {
+        if (!sharkDiceAnim || sharkDiceAnim.seq !== roll.rollSeq) return;
+        sharkDiceAnim.compFace = compPool[Math.floor(Math.random() * compPool.length)];
+        sharkDiceAnim.zoneFace = zonePool[Math.floor(Math.random() * zonePool.length)];
+        paintOverlay(false);
+        if (tick % 2 === 0) ctx.SFX?.tileClack?.(0.92 + tick * 0.04);
+      }, tick * 102)
+    );
+  }
+
+  // Slam & land onto exact rolled faces at 890ms!
+  sharkDiceAnim.timers.push(
+    setTimeout(() => {
+      if (!sharkDiceAnim || sharkDiceAnim.seq !== roll.rollSeq) return;
+      paintOverlay(true);
+      ctx.SFX?.stockBell?.();
+      root.querySelectorAll('.shark-die-cube').forEach((c) => {
+        c.classList.remove('just-landed');
+        void c.offsetWidth;
+        c.classList.add('just-landed');
+      });
+    }, 890)
+  );
+
+  // Fade out smoothly at 1650ms so player immediately sees golden legal squares
+  sharkDiceAnim.timers.push(
+    setTimeout(() => {
+      if (overlay.isConnected) {
+        overlay.classList.add('fade-out');
+        setTimeout(() => overlay.remove(), 280);
+      }
+      sharkDiceAnim = null;
+    }, 1650)
+  );
+}
+
+function triggerSharkTakeoverBanner(root, placement, ctx) {
+  const boardPanel = root.querySelector('.shark-board-panel');
+  if (!boardPanel || !placement?.swallowed?.length) return;
+  const swText = placement.swallowed
+    .map((s) => `${compShort(s.color, ctx)} (-${s.size})`)
+    .join(', ');
+  const el = document.createElement('div');
+  el.className = 'shark-takeover-banner';
+  el.setAttribute('data-no-i18n', '1');
+  el.innerHTML = `
+    <div class="shark-takeover-title">🦈 SHARK TAKEOVER!</div>
+    <div class="shark-takeover-sub">${L(ctx, `กลืนกิจการ ${swText}!`, `强势吞并 ${swText}！`)}</div>
+  `;
+  boardPanel.appendChild(el);
+  setTimeout(() => el.remove(), 1750);
+}
+
+function triggerSharkCashDeltas(root, deltasByPlayer) {
+  for (const [pid, delta] of Object.entries(deltasByPlayer)) {
+    if (!delta) continue;
+    const card = root.querySelector(`.shark-score-card[data-shark-player="${pid}"]`);
+    if (!card) continue;
+    const pop = document.createElement('span');
+    pop.className = `shark-cash-delta ${delta > 0 ? 'pos' : 'neg'}`;
+    pop.textContent = delta > 0 ? `+$${delta}K` : `-$${Math.abs(delta)}K`;
+    card.appendChild(pop);
+    setTimeout(() => pop.remove(), 1450);
+  }
+}
+
+// 2.5D Isometric Skyscraper SVG inside a grid cell (scales height with cluster size!)
+function skyscraperSvg(pieceType, clusterSize, ctx) {
+  if (pieceType === 'black') {
+    return `
+      <svg class="shark-tower-svg" viewBox="0 0 44 48" aria-hidden="true">
+        <polygon points="8,38 8,16 22,9 22,44" fill="#1e293b"/>
+        <polygon points="22,9 36,16 36,38 22,44" fill="#020617"/>
+        <polygon points="22,3 36,16 22,22 8,16" fill="#475569" stroke="#facc15" stroke-width="1.4"/>
+        <polygon points="22,12 26,16 22,20 18,16" fill="#facc15"/>
+      </svg>
+    `;
+  }
+  if (pieceType === 'gray') {
+    return `
+      <svg class="shark-tower-svg" viewBox="0 0 44 48" aria-hidden="true">
+        <polygon points="9,39 9,20 22,14 22,44" fill="#94a3b8"/>
+        <polygon points="22,14 35,20 35,39 22,44" fill="#475569"/>
+        <polygon points="22,10 35,20 22,25 9,20" fill="#cbd5e1" stroke="#334155" stroke-width="1.2"/>
+        <line x1="16" y1="26" x2="28" y2="34" stroke="#1e293b" stroke-width="2"/>
+        <line x1="28" y1="26" x2="16" y2="34" stroke="#1e293b" stroke-width="2"/>
+      </svg>
+    `;
+  }
+  const meta = ctx.CONFIG.SHARK.COMPANY_META[pieceType];
+  const topY = Math.max(4, 18 - Math.min(clusterSize, 7) * 1.9);
+  return `
+    <svg class="shark-tower-svg" viewBox="0 0 44 48" aria-hidden="true">
+      <polygon points="7,39 7,${topY + 8} 22,${topY + 2} 22,45" fill="${meta.hex}"/>
+      <polygon points="22,${topY + 2} 37,${topY + 8} 37,39 22,45" fill="${meta.deep}"/>
+      <polygon points="22,${topY - 3} 37,${topY + 8} 22,${topY + 14} 7,${topY + 8}" fill="${meta.bright}" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1"/>
+      <line x1="12" y1="${topY + 14}" x2="18" y2="${topY + 16}" stroke="#ffffff" stroke-opacity="0.65" stroke-width="1.8"/>
+      <line x1="12" y1="${topY + 21}" x2="18" y2="${topY + 23}" stroke="#ffffff" stroke-opacity="0.65" stroke-width="1.8"/>
+      <line x1="12" y1="${topY + 28}" x2="18" y2="${topY + 30}" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1.8"/>
+      ${clusterSize >= 2 ? `<circle cx="22" cy="${topY + 6}" r="5.2" fill="#0f172a" fill-opacity="0.72"/><text x="22" y="${topY + 6.5}" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="900" fill="#fef08a">${clusterSize}</text>` : ''}
+    </svg>
+  `;
+}
+
+function renderSparklineSvg(history, companies, ctx) {
+  if (!Array.isArray(history) || history.length < 2) return '';
+  const w = 260;
+  const h = 64;
+  const maxTurn = Math.max(1, history.length - 1);
+  const paths = companies
+    .map((col) => {
+      const pts = history
+        .map((pt, idx) => {
+          const x = (idx / maxTurn) * (w - 16) + 8;
+          const y = h - 8 - ((pt[col] || 0) / 15) * (h - 16);
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        })
+        .join(' ');
+      const hex = ctx.CONFIG.SHARK.COMPANY_META[col].hex;
+      return `<polyline points="${pts}" fill="none" stroke="${hex}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+    })
+    .join('');
+  return `
+    <svg class="shark-sparkline" viewBox="0 0 ${w} ${h}" width="100%" height="64" aria-hidden="true">
+      <line x1="8" y1="${h - 8}" x2="${w - 8}" y2="${h - 8}" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+      <line x1="8" y1="${h / 2}" x2="${w - 8}" y2="${h / 2}" stroke="rgba(255,255,255,0.1)" stroke-dasharray="3 3" stroke-width="1"/>
+      <line x1="8" y1="8" x2="${w - 8}" y2="8" stroke="rgba(250,204,21,0.3)" stroke-dasharray="3 3" stroke-width="1"/>
+      ${paths}
+    </svg>
+  `;
+}
+
+function openSharkGameOverModal(game, snapshot, isHost, isSpec, ctx) {
+  ctx.openModal(L(ctx, '🏆 สรุปผลเกม Shark (ชาร์ค)', '🏆 鲨鱼大亨终局结算'), (body, footer) => {
+    const standings = game.standings || [];
+    const winners = standings.filter((s) => s.rank === 1);
+    const hero = document.createElement('div');
+    hero.style.textAlign = 'center';
+    hero.style.marginBottom = '10px';
+    hero.innerHTML = `
+      <div style="font-size:1.22rem;font-weight:800;color:#0f172a">
+        👑 ${
+          winners.length > 1
+            ? `${L(ctx, 'แชมป์ร่วม', '并列首富')}: ${winners.map((w) => ctx.escapeHtml(ctx.localizeText?.(w.name) || w.name)).join(' & ')}`
+            : `${L(ctx, 'เจ้าแห่งตลาดหุ้น', '华尔街大亨')}: ${ctx.escapeHtml(ctx.localizeText?.(winners[0]?.name || '') || winners[0]?.name || '')}`
+        }
+      </div>
+      <div class="muted-label">${ctx.escapeHtml(ctx.localizeText?.(game.endReason || '') || '')}</div>
+    `;
+    body.appendChild(hero);
+
+    for (const s of standings) {
+      const botMeta =
+        s.isBot && ctx.getBotDifficultyMeta
+          ? ctx.getBotDifficultyMeta(s.botDifficulty || game.botDifficulty || 'hard')
+          : null;
+      const botChip = botMeta
+        ? ` <span class="azul-bot-diff-chip diff-${ctx.escapeHtml(botMeta.id)}" data-no-i18n="1">🤖 ${ctx.escapeHtml(botMeta.shortLabel)}</span>`
+        : '';
+      const dispName = ctx.localizeText?.(s.name) || s.name;
+      const row = document.createElement('div');
+      row.className = 'standing-row';
+      row.innerHTML = `
+        <div>
+          <strong>#${s.rank} ${ctx.escapeHtml(dispName)}</strong>${botChip} ${ctx.thinkTimerChipHtml?.(snapshot, s.id, { compact: true }) || ''}
+          <div class="hand-card-meta">
+            ${L(ctx, `เงินสด $${s.cash}K + มูลค่าหุ้น $${s.stockValue}K`, `现金 $${s.cash}K + 股票市值 $${s.stockValue}K`)}
+          </div>
+        </div>
+        <span class="azul-score-val">$${s.netWorth}K</span>
+      `;
+      body.appendChild(row);
+    }
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'btn btn-outline';
+    closeBtn.textContent = L(ctx, 'ดูกระดาน', '查看棋盘');
+    closeBtn.onclick = () => {
+      sharkDismissedGameOver = true;
+      ctx.closeModal();
+    };
+    footer.appendChild(closeBtn);
+
+    if (isHost && !isSpec) {
+      const rematch = document.createElement('button');
+      rematch.className = 'btn btn-primary';
+      rematch.textContent = L(ctx, '🔄 เล่นใหม่อีกครั้ง', '🔄 再来一局');
+      rematch.onclick = async () => {
+        const res = await ctx.api(`/api/rooms/${snapshot.code}/restart`, { mode: 'rematch' });
+        sharkDismissedGameOver = false;
+        ctx.closeModal();
+        ctx.applyApiSnapshot(res);
+      };
+      footer.appendChild(rematch);
+    }
+  });
+}
+
+export function renderSharkGame(root, snapshot, ctx) {
+  const S = ctx.CONFIG.SHARK;
+  const game = snapshot.game;
+  const companies = S.COMPANIES;
+  const self = game.players.find((p) => p.id === snapshot.viewerId) || null;
+  const isSpec = !self || snapshot.viewerRole === 'spectator';
+  const isHost = !isSpec && snapshot.hostId === snapshot.viewerId;
+  const active = game.players.find((p) => p.id === game.currentTurnPlayerId) || game.players[0];
+  const isMyAction = Boolean(self && active && active.id === self.id && game.phase !== 'gameover');
+  const isBotThinking = Boolean(active && active.isBot && game.phase !== 'gameover');
+
+  // Auto-reset local Trade Cart whenever room, turn, phase, or active player changes
+  const phaseKey = `${snapshot.code}:${game.turnNumber}:${game.phase}:${game.currentTurnPlayerId}`;
+  if (sharkCartPhaseKey !== phaseKey) {
+    sharkCartPhaseKey = phaseKey;
+    sharkTradeCart = { red: 0, blue: 0, green: 0, yellow: 0 };
+  }
+
+  // Detect new server version for VFX, SFX, and cash delta popups
+  const isNewVersion = sharkPrevRoomCode === snapshot.code && snapshot.version > sharkPrevVersion;
+  const shouldPlayDiceRoll = Boolean(
+    isNewVersion && game.lastRoll && game.lastRoll.rollSeq && game.lastRoll.rollSeq !== sharkPrevRollSeq
+  );
+  const isNewEvent = Boolean(isNewVersion && game.lastEvent?.seq && game.lastEvent.seq !== sharkPrevEventSeq);
+  const shouldShowTakeover = Boolean(
+    isNewEvent && game.lastEvent?.kind === 'takeover' && game.lastPlacement?.swallowed?.length > 0
+  );
+
+  // Compute cash changes for floating +$K / -$K score popups
+  const cashDeltas = {};
+  if (isNewVersion) {
+    for (const p of game.players) {
+      const prev = sharkPrevCashMap[p.id];
+      if (typeof prev === 'number' && p.cash !== prev) {
+        cashDeltas[p.id] = p.cash - prev;
+      }
+    }
+    if (shouldShowTakeover) {
+      ctx.SFX?.sharkBite?.();
+    } else if (game.phase === 'gameover') {
+      ctx.SFX?.fanfare?.();
+    }
+  }
+  sharkPrevRoomCode = snapshot.code;
+  sharkPrevVersion = snapshot.version || 0;
+  if (game.lastRoll?.rollSeq) sharkPrevRollSeq = game.lastRoll.rollSeq;
+  if (game.lastEvent?.seq) sharkPrevEventSeq = game.lastEvent.seq;
+  sharkPrevCashMap = Object.fromEntries(game.players.map((p) => [p.id, p.cash]));
+
+  // Guard cart validity against latest server state (in case a fresh snapshot arrived)
+  const canTrade = Boolean(isMyAction && (game.phase === 'trade_before' || game.phase === 'trade_after'));
+  if (!canTrade || !simulateTradeCart(game, self, sharkTradeCart, companies, S.MAX_BUYS_PER_TURN).valid) {
+    sharkTradeCart = { red: 0, blue: 0, green: 0, yellow: 0 };
+  }
+  const cartInfo = getCartCapabilities(game, self, sharkTradeCart, companies, S.MAX_BUYS_PER_TURN);
+  const cartBase = cartInfo.base;
+
+  document.title = isMyAction
+    ? L(ctx, '🔔 ตาคุณแล้ว! — Shark', '🔔 轮到你了！ — 鲨鱼大亨')
+    : L(ctx, `รอบที่ ${game.round} — Shark`, `第 ${game.round} 轮 — 鲨鱼大亨`);
+
+  // Determine which piece type is active when placing
+  let activePieceType = null;
+  let needsWildCompanyPicker = false;
+  if (game.phase === 'place_building' && game.lastRoll) {
+    const cf = game.lastRoll.companyFace;
+    if (cf === 'any') {
+      needsWildCompanyPicker = true;
+      if (game.buildingsLeft[sharkChosenWildCompany] <= 0) {
+        sharkChosenWildCompany = companies.find((c) => game.buildingsLeft[c] > 0) || 'red';
+      }
+      activePieceType = sharkChosenWildCompany;
+    } else {
+      activePieceType = cf;
+    }
+  }
+
+  const analysis = analyzeClientGrid(game.grid, companies);
+  const legalMap =
+    isMyAction && game.phase === 'place_building' ? computeClientLegalMap(game, activePieceType, companies) : new Map();
+
+  const activeDispName = ctx.localizeText?.(active?.name || '') || active?.name || '';
+  const winnerDispName = ctx.localizeText?.(game.standings?.[0]?.name || '') || game.standings?.[0]?.name || '';
+  const bannerTitle =
+    game.phase === 'gameover'
+      ? L(ctx, `🏆 จบเกม: ${winnerDispName}`, `🏆 游戏结束: ${winnerDispName}`)
+      : isMyAction
+        ? L(ctx, `✨ ตาของคุณ: ${getSharkPhaseLabel(game.phase, ctx)}`, `✨ 轮到你: ${getSharkPhaseLabel(game.phase, ctx)}`)
+        : isBotThinking
+          ? L(ctx, `🤖 ${activeDispName} กำลังคิด...`, `🤖 ${activeDispName} 思考中...`)
+          : L(ctx, `⏳ ตาของ ${activeDispName}`, `⏳ 等待 ${activeDispName}`);
+
+  const previewBuysUsed = canTrade && cartBase.valid ? cartBase.simBuysUsed : game.turnBuysUsed || 0;
+  const bannerSub =
+    game.phase === 'place_building' && game.lastRoll
+      ? L(ctx, 'คลิกช่องสีทองที่ส่องแสงเพื่อวางตึก 2.5D', '点击金色高亮格子建造摩天大楼')
+      : L(
+          ctx,
+          `สิทธิ์ซื้อหุ้นตานี้: ${previewBuysUsed}/${S.MAX_BUYS_PER_TURN} ใบ`,
+          `本回合购股额度: ${previewBuysUsed}/${S.MAX_BUYS_PER_TURN} 股`
+        );
+
+  // Scoreboard Strip
+  const scoreCardsHtml = game.players
+    .map((p) => {
+      const c = ctx.colorInfo(p.color);
+      const isTurn = p.id === game.currentTurnPlayerId && game.phase !== 'gameover';
+      const stockVal = companies.reduce((sum, col) => sum + (p.shares[col] || 0) * (game.prices[col] || 0), 0);
+      const netWorth = p.cash + stockVal;
+      const botMeta =
+        p.isBot && ctx.getBotDifficultyMeta
+          ? ctx.getBotDifficultyMeta(p.botDifficulty || game.botDifficulty || 'hard')
+          : null;
+      const botBadge = botMeta
+        ? `<span class="azul-bot-diff-chip diff-${ctx.escapeHtml(botMeta.id)}" data-no-i18n="1">${ctx.escapeHtml(botMeta.shortLabel)}</span>`
+        : '';
+      const thinkPill =
+        isTurn && p.isBot
+          ? `<span class="bot-thinking-pill" data-no-i18n="1">${L(ctx, '💭 คิด...', '💭 思考...')}</span>`
+          : '';
+      const sharePips = companies
+        .filter((col) => (p.shares[col] || 0) > 0)
+        .map(
+          (col) =>
+            `<span class="shark-mini-share" style="background:${S.COMPANY_META[col].hex}">${p.shares[col]}</span>`
+        )
+        .join('');
+      const dispName = ctx.localizeText?.(p.name) || p.name;
+      return `
+        <div class="shark-score-card ${isTurn ? 'active-turn' : ''} ${p.id === self?.id ? 'is-self' : ''}" data-shark-player="${ctx.escapeHtml(p.id)}">
+          <div class="shark-score-top">
+            <span class="azul-score-peg" style="background:${c.hex}"></span>
+            <strong>${ctx.escapeHtml(dispName)}${p.isBot ? ' 🤖' : ''}</strong>
+            ${botBadge}
+            ${thinkPill}
+          </div>
+          <div class="shark-score-stats">
+            <span class="shark-cash-chip">💵 $${p.cash}K</span>
+            <span class="shark-shares-inline">${sharePips || '<small style="opacity:.55">—</small>'}</span>
+            ${ctx.thinkTimerChipHtml?.(snapshot, p.id, { compact: true }) || ''}
+            <span class="shark-worth-val">💎 $${netWorth}K</span>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  // Build 10x10 Grid HTML
+  const lastPl = game.lastPlacement;
+  const cellsHtml = [];
+  for (let r = 0; r < S.GRID_SIZE; r++) {
+    for (let c = 0; c < S.GRID_SIZE; c++) {
+      const zone = getCellZone(r, c);
+      const val = game.grid[r][c];
+      const legal = legalMap.get(`${r},${c}`);
+      const isLast = Boolean(lastPl && lastPl.r === r && lastPl.c === c);
+      const cid = analysis.compIdAt[r][c];
+      const clusterSize = cid !== -1 ? analysis.components[cid].size : 1;
+      const zoneTag =
+        r === 0 && c === 0
+          ? '1'
+          : r === 0 && c === 9
+            ? '2'
+            : r === 9 && c === 0
+              ? '3'
+              : r === 9 && c === 9
+                ? '4'
+                : r === 3 && c === 3
+                  ? '🦈'
+                  : '';
+
+      const isTakeoverCell = Boolean(legal && legal.swallowed.length > 0);
+      cellsHtml.push(`
+        <button type="button"
+          class="shark-cell zone-${zone} ${val ? `has-tower tower-${val}` : ''} ${legal ? 'is-legal' : ''} ${isTakeoverCell ? 'is-takeover' : ''} ${isLast ? 'is-last-placed' : ''}"
+          data-shark-cell="${r},${c}"
+          ${legal ? '' : 'disabled'}>
+          ${zoneTag ? `<span class="shark-zone-wm">${zoneTag}</span>` : ''}
+          ${val ? skyscraperSvg(val, clusterSize, ctx) : legal ? `<span class="shark-legal-dot">${isTakeoverCell ? '🦈' : '+'}</span>` : ''}
+        </button>
+      `);
+    }
+  }
+
+  // Dice Display
+  const roll = game.lastRoll;
+  const compFaceObj = formatCompFace(roll?.companyFace, ctx);
+  const zoneFaceObj = formatZoneFace(roll?.zoneFace, ctx);
+
+  // Stock Market Rows (Interactive Trade Cart: + and − adjust local pending order freely, NEVER burning 5/5 quota!)
+  const buysLeftNow = canTrade && cartBase.valid ? cartBase.buysLeft : S.MAX_BUYS_PER_TURN - (game.turnBuysUsed || 0);
+  const stockCardsHtml = companies
+    .map((col) => {
+      const meta = S.COMPANY_META[col];
+      const price = game.prices[col] || 0;
+      const bLeft = game.buildingsLeft[col] || 0;
+      const sLeft = canTrade && cartBase.valid ? cartBase.simSharesLeft[col] : game.sharesLeft[col] || 0;
+      const myQty = self?.shares?.[col] || 0;
+      const pct = Math.min(100, Math.round((price / S.MAX_PRICE) * 100));
+      const cap = cartInfo.perCompany[col];
+      const pending = cap.pending;
+      const pendingCost = Math.abs(pending) * price;
+
+      const pendingBadgeHtml =
+        pending > 0
+          ? `<span class="shark-cart-badge is-buy">${L(ctx, `จะซื้อ +${pending} (-$${pendingCost}K)`, `拟买 +${pending} (-$${pendingCost}K)`)}</span>`
+          : pending < 0
+            ? `<span class="shark-cart-badge is-sell">${L(ctx, `จะขาย ${pending} (+$${pendingCost}K)`, `拟卖 ${pending} (+$${pendingCost}K)`)}</span>`
+            : '';
+
+      const ownLabel =
+        pending !== 0
+          ? `${L(ctx, 'ถือ', '持')} ${myQty} → <strong>${cap.afterQty}</strong>`
+          : `${L(ctx, 'ถือ', '持')} ${myQty}`;
+
+      return `
+        <div class="shark-stock-row ${pending > 0 ? 'has-cart-buy' : pending < 0 ? 'has-cart-sell' : ''}" style="--corp-hex:${meta.hex}">
+          <img class="shark-stock-art" src="${meta.art}" alt="" />
+          <div class="shark-stock-mid">
+            <div class="shark-stock-head">
+              <strong>${ctx.escapeHtml(compName(col, ctx))}</strong>
+              <span class="shark-price-pill">$${price}K</span>
+            </div>
+            <div class="shark-price-bar"><span style="width:${pct}%;background:${meta.hex}"></span></div>
+            <div class="shark-stock-meta">
+              <span>🏢 ${bLeft}/15</span>
+              <span>📜 ${sLeft}/16</span>
+              <span class="shark-own-tag">${ownLabel}</span>
+            </div>
+            ${pendingBadgeHtml ? `<div class="shark-cart-badge-row">${pendingBadgeHtml}</div>` : ''}
+          </div>
+          <div class="shark-stock-btns">
+            <button type="button" class="btn btn-sm btn-outline shark-qty-btn" data-shark-step="${col}:-1" ${canTrade && cap.canMinus ? '' : 'disabled'} title="${L(ctx, 'ลดจำนวนซื้อ / ขาย 1 ใบ', '减少买入 / 卖出 1 股')}">−</button>
+            <button type="button" class="btn btn-sm btn-primary shark-qty-btn" data-shark-step="${col}:1" ${canTrade && cap.canPlus ? '' : 'disabled'} title="${L(ctx, 'เพิ่มจำนวนซื้อ / ลดจำนวนขาย 1 ใบ', '增加买入 / 减少卖出 1 股')}">+</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-shark-set="${col}:${cap.maxTargetBuy}" ${canTrade && cap.maxAddQty >= 1 ? '' : 'disabled'}>${cap.maxAddQty >= 2 ? `+${cap.maxAddQty}` : 'Max'}</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-shark-set="${col}:${-myQty}" ${canTrade && cap.canSellAll ? '' : 'disabled'}>${L(ctx, 'ขายหมด', '全卖')}</button>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  // Trade Cart Summary & Confirm Bar
+  const hasCart = Boolean(canTrade && cartBase.valid && cartBase.hasChanges);
+  let tradeCartBarHtml = '';
+  if (hasCart) {
+    const parts = [];
+    if (cartBase.totalBuy > 0) parts.push(L(ctx, `ซื้อ ${cartBase.totalBuy} ใบ`, `买 ${cartBase.totalBuy} 股`));
+    if (cartBase.totalSell > 0) parts.push(L(ctx, `ขาย ${cartBase.totalSell} ใบ`, `卖 ${cartBase.totalSell} 股`));
+    const deltaStr =
+      cartBase.cashDelta > 0
+        ? `+$${cartBase.cashDelta}K`
+        : cartBase.cashDelta < 0
+          ? `-$${Math.abs(cartBase.cashDelta)}K`
+          : '$0K';
+    tradeCartBarHtml = `
+      <div class="shark-trade-cart-bar">
+        <div class="shark-cart-summary">
+          <div>🛒 <strong>${parts.join(' • ')}</strong> (${deltaStr})</div>
+          <div class="shark-cart-sub">
+            💵 $${self.cash}K → <strong>$${cartBase.simCash}K</strong> •
+            ${L(ctx, `โควตาซื้อ ${cartBase.simBuysUsed}/${S.MAX_BUYS_PER_TURN}`, `购股额度 ${cartBase.simBuysUsed}/${S.MAX_BUYS_PER_TURN}`)}
+          </div>
+        </div>
+        <div class="shark-cart-actions">
+          <button type="button" id="shark-cart-commit" class="btn btn-sm btn-primary">✅ ${L(ctx, 'ยืนยันซื้อขาย', '确认交易')}</button>
+          <button type="button" id="shark-cart-clear" class="btn btn-sm btn-outline">↩️ ${L(ctx, 'ล้าง', '清空')}</button>
+        </div>
+      </div>
+    `;
+  } else if (canTrade) {
+    tradeCartBarHtml = `
+      <div class="shark-cart-tip">
+        💡 ${L(
+          ctx,
+          'กด + / − เลือกจำนวนได้อิสระ (กดลดคืนสิทธิ์ได้ไม่เสียโควตา!) แล้วกดยืนยันหรือทอยเต๋าได้เลย',
+          '自由点击 + / − 调整数量（减少不消耗额度！），可直接确认或直接掷骰'
+        )}
+      </div>
+    `;
+  }
+
+  // Wild Company Picker when rolled ★
+  const wildPickerHtml =
+    isMyAction && needsWildCompanyPicker
+      ? `
+        <div class="shark-wild-picker">
+          <span>★ ${L(ctx, 'เลือกบริษัทที่จะวาง:', '选择要建造的公司:')}</span>
+          ${companies
+            .map(
+              (col) => `
+            <button type="button" class="shark-wild-btn ${sharkChosenWildCompany === col ? 'active' : ''}" style="--corp-hex:${S.COMPANY_META[col].hex}" data-shark-wild="${col}" ${game.buildingsLeft[col] <= 0 ? 'disabled' : ''}>
+              ${ctx.escapeHtml(compShort(col, ctx))} (${game.buildingsLeft[col]})
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+      `
+      : '';
+
+  // Primary Turn Action CTA
+  let turnCtaHtml = '';
+  if (game.phase === 'gameover') {
+    turnCtaHtml = `<button type="button" id="shark-open-summary" class="btn btn-primary" style="width:100%">🏆 ${L(ctx, 'ดูสรุปผลเกม', '查看终局结算')}</button>`;
+  } else if (!isMyAction) {
+    turnCtaHtml = `
+      <div class="shark-wait-banner">
+        ${
+          isBotThinking
+            ? `<span class="bot-think-dots"><span></span><span></span><span></span></span> ${L(ctx, `บอท ${activeDispName} กำลังคิดกลยุทธ์...`, `机器人 ${activeDispName} 思考策略中...`)}`
+            : L(ctx, `รอ ${activeDispName} ดำเนินการ...`, `等待 ${activeDispName} 操作...`)
+        }
+      </div>
+    `;
+  } else if (game.phase === 'trade_before') {
+    turnCtaHtml = `
+      <div class="shark-cta-hint">${
+        hasCart
+          ? L(ctx, 'กดทอยลูกเต๋าจะยืนยันรายการหุ้นในตะกร้าให้อัตโนมัติ!', '点击掷骰将自动提交待确认交易！')
+          : L(ctx, 'เลือกซื้อ/ขายหุ้นก่อนทอยได้ หรือกดทอยลูกเต๋าเลย', '可先买卖股票，或直接掷骰子')
+      }</div>
+      <button type="button" id="shark-roll-btn" class="btn btn-primary btn-lg" style="width:100%">${
+        hasCart
+          ? `✅ ${L(ctx, 'ยืนยันหุ้น & 🎲 ทอยลูกเต๋า 2 ลูก!', '确认交易并 🎲 掷双骰！')}`
+          : `🎲 ${L(ctx, 'ทอยลูกเต๋า 2 ลูก!', '掷双骰！')}`
+      }</button>
+    `;
+  } else if (game.phase === 'place_building') {
+    turnCtaHtml = `
+      <div class="shark-cta-hint">🏗️ ${L(ctx, 'คลิกช่องที่ส่องแสงทองบนตารางเมืองทางซ้ายเพื่อวางตึก!', '点击左侧金色高亮格建造大楼！')}</div>
+    `;
+  } else if (game.phase === 'trade_after') {
+    turnCtaHtml = `
+      <div class="shark-cta-hint">${
+        hasCart
+          ? L(ctx, 'กดจบตาจะยืนยันรายการหุ้นในตะกร้าให้อัตโนมัติ!', '点击结束回合将自动提交待确认交易！')
+          : L(ctx, `ซื้อ/ขายหุ้นหลังวางตึกได้อีก (เหลือสิทธิ์ซื้อ ${buysLeftNow} ใบ)`, `建楼后可继续买卖（还可购 ${buysLeftNow} 股）`)
+      }</div>
+      <button type="button" id="shark-end-turn-btn" class="btn btn-secondary btn-lg" style="width:100%">${
+        hasCart
+          ? `✅ ${L(ctx, 'ยืนยันหุ้น & จบตาของฉัน', '确认交易并结束回合')}`
+          : `✅ ${L(ctx, 'จบตาของฉัน', '结束本回合')}`
+      }</button>
+    `;
+  }
+
+  // Live Event Ticker Ribbon
+  const latestEventText = game.lastEvent?.text
+    ? ctx.localizeText?.(game.lastEvent.text) || game.lastEvent.text
+    : game.log?.[0]?.text
+      ? ctx.localizeText?.(game.log[0].text) || game.log[0].text
+      : L(ctx, '🦈 ตลาดหุ้น Wall Street เปิดทำการแล้ว!', '🦈 华尔街交易所正式开盘！');
+
+  root.innerHTML = `
+    <header class="shark-hud-bar" data-no-i18n="1">
+      <div class="shark-hud-left">
+        <span class="brand-mini">🦈 ${L(ctx, 'Shark: ชาร์ค', '鲨鱼大亨')}</span>
+        <span class="pill pill-year">${L(ctx, `รอบ ${game.round}`, `第 ${game.round} 轮`)}</span>
+        <span class="pill pill-mode">${game.sharkMode === 'classic' ? L(ctx, 'คลาสสิก', '经典版') : L(ctx, 'รุ่นใหม่ 2022', '2022 新版')}</span>
+        <span class="pill pill-phase">${ctx.escapeHtml(getSharkPhaseLabel(game.phase, ctx))}</span>
+        <div class="turn-pill-banner ${isMyAction ? 'my-turn' : ''} ${isBotThinking ? 'bot-thinking' : ''}">
+          <span class="turn-hero-crest" style="background:${ctx.colorInfo(active?.color).hex}"></span>
+          <span class="turn-hero-title">${ctx.escapeHtml(bannerTitle)}</span>
+          <span class="turn-hero-objective">${ctx.escapeHtml(bannerSub)}</span>
+        </div>
+      </div>
+      <div class="shark-hud-right">
+        <span class="pill pill-code">${ctx.escapeHtml(snapshot.code)}</span>
+        <button id="shark-btn-practice" class="btn btn-sm btn-practice-accent" type="button">${ctx.t ? ctx.t('btnPracticeShort') : '🎓 ฝึกสอน'}</button>
+        <button id="shark-btn-rules" class="btn btn-sm btn-outline" type="button">${L(ctx, '📖 กติกา', '📖 规则')}</button>
+        <button id="shark-btn-lang" class="btn btn-sm btn-outline" type="button">${ctx.t ? ctx.t('langSwitchLabel') : '🌐 中文'}</button>
+        <button id="shark-btn-sound" class="btn btn-sm btn-outline" type="button">${ctx.soundEnabled ? L(ctx, '🔊 เสียง', '🔊 音效') : L(ctx, '🔇 ปิดเสียง', '🔇 静音')}</button>
+        <button id="shark-btn-menu" class="btn btn-sm btn-outline" type="button">${L(ctx, '☰ เมนู', '☰ 菜单')}</button>
+      </div>
+    </header>
+
+    ${ctx.renderCoachBarHtml?.(snapshot) || ''}
+    <div class="shark-score-strip" data-no-i18n="1">${scoreCardsHtml}</div>
+
+    <main class="shark-arena" data-no-i18n="1">
+      <section class="shark-board-panel">
+        <div class="shark-live-ticker ${isNewEvent ? 'is-fresh' : ''}">
+          <span class="shark-ticker-tag">${L(ctx, '📢 ล่าสุด', '📢 动态')}</span>
+          <span class="shark-ticker-msg">${ctx.escapeHtml(latestEventText)}</span>
+        </div>
+        <div class="shark-board-topbar">
+          <div id="shark-preview-bar" class="shark-preview-bar">
+            ${L(ctx, '🏙️ ผังเมือง 10×10: เขต 1–4 + 🦈 Shark Plaza • โหมดตึก 2.5D', '🏙️ 10×10 金融都市：1–4区 + 🦈 鲨鱼广场')}
+          </div>
+          ${
+            game.sharkMode === 'modern'
+              ? `<div class="shark-special-counts">⬛ ${game.specialLeft?.black || 0} • ⬜ ${game.specialLeft?.gray || 0}</div>`
+              : ''
+          }
+        </div>
+        ${wildPickerHtml}
+        <div class="shark-grid-wrap">
+          <div class="shark-grid">${cellsHtml.join('')}</div>
+        </div>
+      </section>
+
+      <aside class="shark-side-panel">
+        <div class="shark-card shark-dice-card">
+          <div class="shark-dice-pair">
+            <div class="shark-die-cube" style="--die-bg:${compFaceObj.bg}">
+              <small>${L(ctx, 'เต๋าบริษัท', '公司骰')}</small>
+              <strong>${compFaceObj.icon} ${ctx.escapeHtml(compFaceObj.label)}</strong>
+            </div>
+            <div class="shark-die-cube zone-cube" style="--die-bg:${zoneFaceObj.bg}">
+              <small>${L(ctx, 'เต๋าเขต', '区域骰')}</small>
+              <strong>${zoneFaceObj.icon} ${ctx.escapeHtml(zoneFaceObj.label)}</strong>
+            </div>
+          </div>
+          <div class="shark-cta-wrap">${turnCtaHtml}</div>
+        </div>
+
+        <div class="shark-card shark-market-card">
+          <div class="shark-card-hdr">
+            <span>💹 ${L(ctx, 'กระดานหุ้น Wall Street', '华尔街股票交易所')}</span>
+            <span class="shark-buy-quota ${previewBuysUsed >= S.MAX_BUYS_PER_TURN ? 'is-full' : ''}">
+              ${L(ctx, `ซื้อ ${previewBuysUsed}/${S.MAX_BUYS_PER_TURN}`, `已购 ${previewBuysUsed}/${S.MAX_BUYS_PER_TURN}`)}
+            </span>
+          </div>
+          <div class="shark-stocks-list">${stockCardsHtml}</div>
+          ${tradeCartBarHtml}
+          ${renderSparklineSvg(game.priceHistory, companies, ctx)}
+        </div>
+
+        <div class="shark-card shark-feed-card">
+          <div class="feed-tabs">
+            <button id="shark-tab-all" class="feed-tab ${sharkFeedMode === 'all' ? 'active' : ''}" type="button">📜 ${L(ctx, 'บันทึก', '记录')}</button>
+            <button id="shark-tab-chat" class="feed-tab ${sharkFeedMode === 'chat' ? 'active' : ''}" type="button">💬 ${L(ctx, 'แชท', '聊天')}</button>
+          </div>
+          <div id="shark-log-list" class="game-log ${sharkFeedMode === 'chat' ? 'hidden' : ''}"></div>
+          <div id="shark-chat-wrap" class="chat-box-wrap ${sharkFeedMode === 'chat' ? '' : 'hidden'}">
+            <div id="shark-chat-messages" class="chat-messages"></div>
+            <form id="shark-chat-form" class="chat-form">
+              <input id="shark-chat-input" type="text" maxlength="200" placeholder="${L(ctx, 'พิมพ์ข้อความ...', '输入消息...')}" />
+              <button type="submit" class="btn btn-sm btn-primary">${L(ctx, 'ส่ง', '发送')}</button>
+            </form>
+          </div>
+        </div>
+      </aside>
+    </main>
+  `;
+
+  // Wire HUD buttons
+  root.querySelector('#shark-btn-practice').onclick = () => {
+    ctx.SFX.click();
+    ctx.openGameGuideModal?.('shark', { initialTab: 'practice' });
+  };
+  root.querySelector('#shark-btn-rules').onclick = () => {
+    ctx.SFX.click();
+    ctx.openGameGuideModal?.('shark', { initialTab: 'guide' });
+  };
+  root.querySelector('#shark-btn-lang').onclick = () => ctx.toggleLang?.();
+  root.querySelector('#shark-btn-sound').onclick = () => {
+    ctx.onToggleSound?.();
+    renderSharkGame(root, snapshot, ctx);
+  };
+  root.querySelector('#shark-btn-menu').onclick = () => {
+    ctx.SFX.click();
+    ctx.openGameMenuModal?.();
+  };
+
+  const coachDismiss = root.querySelector('[data-coach-dismiss]');
+  if (coachDismiss) coachDismiss.onclick = () => ctx.setPracticeCoachEnabled?.(false);
+  const coachGuide = root.querySelector('[data-coach-open-guide]');
+  if (coachGuide) coachGuide.onclick = () => ctx.openGameGuideModal?.('shark', { initialTab: 'guide' });
+
+  // Wire wild picker
+  root.querySelectorAll('[data-shark-wild]').forEach((btn) => {
+    btn.onclick = () => {
+      ctx.SFX.click();
+      sharkChosenWildCompany = btn.dataset.sharkWild;
+      renderSharkGame(root, snapshot, ctx);
+    };
+  });
+
+  // Wire Grid Cells + Live Hover Takeover/Dividend Preview!
+  const previewBar = root.querySelector('#shark-preview-bar');
+  const defaultPreview = previewBar?.innerHTML || '';
+  root.querySelectorAll('[data-shark-cell]').forEach((btn) => {
+    const key = btn.dataset.sharkCell;
+    const sim = legalMap.get(key);
+    if (!sim) return;
+    btn.onmouseenter = () => {
+      sharkHoveredMove = sim;
+      if (!previewBar) return;
+      const dParts = Object.entries(sim.deltas || {}).map(
+        ([col, d]) => `${compShort(col, ctx)} ${d > 0 ? `+${d}K` : `${d}K`}`
+      );
+      const swTxt =
+        sim.swallowed.length > 0
+          ? ` • 🦈 ${L(ctx, 'กลืน', '吞并')} ${sim.swallowed.map((s) => `${compShort(s.color, ctx)}(-${s.size})`).join(', ')}!`
+          : '';
+      previewBar.innerHTML = `✨ (${sim.r + 1},${sim.c + 1}) • ${L(ctx, 'โบนัส', '奖金')} <strong>+$${sim.bonus}K</strong>${dParts.length ? ` • ${dParts.join(', ')}` : ''}${swTxt}`;
+    };
+    btn.onmouseleave = () => {
+      if (sharkHoveredMove === sim && previewBar) previewBar.innerHTML = defaultPreview;
+    };
+    btn.onclick = () => {
+      clearSharkDiceAnim();
+      if (sim.swallowed.length > 0) ctx.SFX.sharkBite?.();
+      else ctx.SFX.tilePlace?.();
+      ctx.sendAction({ type: 'place_building', r: sim.r, c: sim.c, pieceType: sim.pieceType });
+    };
+  });
+
+  // Helper to commit non-empty Trade Cart cleanly
+  const commitCartIfAny = async () => {
+    const changes = {};
+    let any = false;
+    for (const col of companies) {
+      if (sharkTradeCart[col]) {
+        changes[col] = sharkTradeCart[col];
+        any = true;
+      }
+    }
+    if (!any) return true;
+    sharkTradeCart = { red: 0, blue: 0, green: 0, yellow: 0 };
+    ctx.SFX.stockBell?.();
+    return await ctx.sendAction({ type: 'execute_trade', changes });
+  };
+
+  // Wire Trade Cart Controls (+ / − / Max / Sell All / Confirm / Clear)
+  root.querySelectorAll('[data-shark-step]').forEach((btn) => {
+    btn.onclick = () => {
+      if (btn.disabled) return;
+      const [col, stepStr] = btn.dataset.sharkStep.split(':');
+      const nextVal = (sharkTradeCart[col] || 0) + Number(stepStr);
+      const nextCart = { ...sharkTradeCart, [col]: nextVal };
+      if (simulateTradeCart(game, self, nextCart, companies, S.MAX_BUYS_PER_TURN).valid) {
+        ctx.SFX.click();
+        sharkTradeCart = nextCart;
+        renderSharkGame(root, snapshot, ctx);
+      }
+    };
+  });
+  root.querySelectorAll('[data-shark-set]').forEach((btn) => {
+    btn.onclick = () => {
+      if (btn.disabled) return;
+      const [col, valStr] = btn.dataset.sharkSet.split(':');
+      const nextCart = { ...sharkTradeCart, [col]: Number(valStr) };
+      if (simulateTradeCart(game, self, nextCart, companies, S.MAX_BUYS_PER_TURN).valid) {
+        ctx.SFX.click();
+        sharkTradeCart = nextCart;
+        renderSharkGame(root, snapshot, ctx);
+      }
+    };
+  });
+  const commitBtn = root.querySelector('#shark-cart-commit');
+  if (commitBtn) {
+    commitBtn.onclick = async () => {
+      await commitCartIfAny();
+    };
+  }
+  const clearBtn = root.querySelector('#shark-cart-clear');
+  if (clearBtn) {
+    clearBtn.onclick = () => {
+      ctx.SFX.click();
+      sharkTradeCart = { red: 0, blue: 0, green: 0, yellow: 0 };
+      renderSharkGame(root, snapshot, ctx);
+    };
+  }
+
+  // Wire Roll / End Turn / Summary (auto-commits Trade Cart seamlessly!)
+  const rollBtn = root.querySelector('#shark-roll-btn');
+  if (rollBtn) {
+    rollBtn.onclick = async () => {
+      const ok = await commitCartIfAny();
+      if (!ok) return;
+      ctx.SFX.diceRoll?.();
+      await ctx.sendAction({ type: 'roll_dice' });
+    };
+  }
+  const endBtn = root.querySelector('#shark-end-turn-btn');
+  if (endBtn) {
+    endBtn.onclick = async () => {
+      const ok = await commitCartIfAny();
+      if (!ok) return;
+      ctx.SFX.click();
+      await ctx.sendAction({ type: 'end_turn' });
+    };
+  }
+  const sumBtn = root.querySelector('#shark-open-summary');
+  if (sumBtn) {
+    sumBtn.onclick = () => {
+      sharkDismissedGameOver = false;
+      ctx.onRefreshRender?.();
+    };
+  }
+
+  // Log & Chat
+  root.querySelector('#shark-tab-all').onclick = () => {
+    sharkFeedMode = 'all';
+    renderSharkGame(root, snapshot, ctx);
+  };
+  root.querySelector('#shark-tab-chat').onclick = () => {
+    sharkFeedMode = 'chat';
+    renderSharkGame(root, snapshot, ctx);
+  };
+  const logEl = root.querySelector('#shark-log-list');
+  if (logEl) {
+    logEl.innerHTML = (game.log || [])
+      .slice(0, 45)
+      .map(
+        (e) =>
+          `<div class="log-entry ${e.kind ? `log-${e.kind}` : ''}"><span class="log-yr">R${e.round || 1}</span> ${ctx.escapeHtml(ctx.localizeText?.(e.text) || e.text)}</div>`
+      )
+      .join('');
+  }
+  const chatMsgs = root.querySelector('#shark-chat-messages');
+  if (chatMsgs) {
+    chatMsgs.innerHTML = ctx.formatChatMessagesHtml?.(snapshot.chat || []) || '';
+    chatMsgs.scrollTop = chatMsgs.scrollHeight;
+  }
+  const chatForm = root.querySelector('#shark-chat-form');
+  if (chatForm) {
+    chatForm.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const inp = root.querySelector('#shark-chat-input');
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = '';
+      try {
+        const res = await ctx.api(`/api/rooms/${snapshot.code}/chat`, { text });
+        ctx.applyApiSnapshot(res);
+      } catch (err) {
+        ctx.showToast(err.message, true);
+      }
+    };
+  }
+
+  // Post-render VFX: 3D Dual Dice Tumble, Hostile Takeover Flash, & Floating Cash Deltas
+  if (shouldPlayDiceRoll) {
+    triggerSharkDiceRollAnimation(root, game, ctx);
+  }
+  if (shouldShowTakeover) {
+    triggerSharkTakeoverBanner(root, game.lastPlacement, ctx);
+  }
+  if (Object.keys(cashDeltas).length > 0) {
+    triggerSharkCashDeltas(root, cashDeltas);
+  }
+
+  if (game.phase === 'gameover' && !sharkDismissedGameOver && !ctx.isModalOpen?.()) {
+    openSharkGameOverModal(game, snapshot, isHost, isSpec, ctx);
+  }
+}

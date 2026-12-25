@@ -1,0 +1,1116 @@
+/* Manila (มะนิลา) — Nautical Tropical Bay Tabletop & 2.5D Wooden Punts */
+
+.manila-shell {
+  min-height: 100vh;
+  background: linear-gradient(160deg, #092434 0%, #0d3a50 55%, #061b28 100%);
+  color: #f4ebd8;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px 14px;
+  gap: 8px;
+}
+
+.manila-hud-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: rgba(8, 28, 42, 0.92);
+  border: 1.5px solid rgba(229, 190, 103, 0.45);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
+}
+
+.manila-hud-left,
+.manila-hud-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.manila-hud-bar .brand-mini {
+  font-weight: 800;
+  color: #f7d98b;
+}
+
+.manila-hud-bar .btn-outline {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8efd8;
+  border-color: rgba(229, 190, 103, 0.35);
+}
+
+.manila-score-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.manila-score-card {
+  flex: 1 1 175px;
+  min-width: 170px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(252, 245, 230, 0.96);
+  color: #261b12;
+  border: 2px solid #c7a66a;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.manila-score-card.active-turn {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.36);
+  transform: translateY(-1px);
+}
+
+.manila-score-top,
+.manila-score-stats {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+}
+
+.manila-hm-badge {
+  background: linear-gradient(135deg, #b45309, #78350f);
+  color: #fef3c7;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+
+.manila-stat-cash {
+  font-weight: 800;
+  color: #854d0e;
+  background: #fef3c7;
+  border: 1px solid #eab308;
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.manila-stat-pill {
+  font-weight: 700;
+  font-size: 0.72rem;
+  color: #334155;
+  background: rgba(15, 23, 42, 0.07);
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+
+.manila-summary-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: rgba(217, 155, 24, 0.18);
+  border: 1px solid rgba(247, 217, 139, 0.38);
+  font-size: 0.78rem;
+  color: #fef3c7;
+}
+
+.manila-arena {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(295px, 0.92fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.manila-board-panel {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid rgba(216, 178, 99, 0.55);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+}
+
+.manila-bay-canvas {
+  position: relative;
+  background: url('/assets/manila-board-bg.svg') center/cover no-repeat, #0d4a60;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Voyage Stepper & Live Action Ticker */
+.manila-stepper-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: rgba(6, 24, 36, 0.85);
+  border: 1px solid rgba(229, 190, 103, 0.3);
+}
+.manila-step-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: rgba(240, 249, 255, 0.58);
+  background: rgba(255, 255, 255, 0.06);
+}
+.manila-step-pill.done {
+  color: #86efac;
+  background: rgba(22, 163, 74, 0.22);
+}
+.manila-step-pill.active {
+  color: #1c1917;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.55);
+}
+.manila-step-arrow { color: rgba(255, 255, 255, 0.32); font-size: 0.75rem; }
+
+.manila-live-ticker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: rgba(14, 116, 144, 0.34);
+  border: 1.5px solid rgba(56, 189, 248, 0.5);
+  color: #f0f9ff;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.manila-live-ticker.flash-new {
+  animation: tickerFlash 0.75s ease;
+}
+@keyframes tickerFlash {
+  0% { background: rgba(250, 204, 21, 0.52); border-color: #fde047; transform: scale(1.01); }
+  100% { background: rgba(14, 116, 144, 0.34); border-color: rgba(56, 189, 248, 0.5); transform: scale(1); }
+}
+
+.manila-voyage-summary-card {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.92), rgba(20, 83, 45, 0.88));
+  border: 1.5px solid #fbbf24;
+  color: #fef3c7;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.manila-vs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+.manila-vs-deltas { display: flex; flex-wrap: wrap; gap: 6px; }
+.manila-vs-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: rgba(0, 0, 0, 0.32);
+}
+.manila-vs-pill.pos { background: rgba(22, 163, 74, 0.45); color: #dcfce7; }
+.manila-vs-pill.neg { background: rgba(220, 38, 38, 0.45); color: #fee2e2; }
+
+/* Interactive Center Auction & Harbor Master Setup Stages */
+.manila-center-stage {
+  background: rgba(254, 249, 238, 0.97);
+  color: #1f160f;
+  border: 2.5px solid #d97706;
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  animation: stagePop 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes stagePop {
+  0% { transform: scale(0.95); opacity: 0.5; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.manila-stage-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-bottom: 1.5px solid #ead8b8;
+  padding-bottom: 8px;
+}
+.manila-stage-title { font-size: 1.02rem; font-weight: 800; color: #7c2d12; }
+.manila-stage-sub { font-size: 0.78rem; color: #574534; }
+.manila-auc-price-big {
+  background: linear-gradient(135deg, #b45309, #78350f);
+  color: #fef3c7;
+  padding: 6px 14px;
+  border-radius: 10px;
+  text-align: center;
+  min-width: 110px;
+}
+.manila-auc-price-big small { display: block; font-size: 0.66rem; opacity: 0.85; }
+.manila-auc-price-big strong { font-size: 1.3rem; }
+.manila-auc-price-big strong span { font-size: 0.78rem; }
+
+.manila-auc-seats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.manila-auc-seat {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1.5px solid #d6c5a7;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.manila-auc-seat.is-active {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.3);
+}
+.manila-auc-seat.is-leader {
+  background: #fef3c7;
+  border-color: #b45309;
+}
+.manila-auc-seat.is-passed { opacity: 0.55; background: #f1f5f9; }
+.manila-auc-seat-top { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; }
+.manila-auc-cash { margin-left: auto; font-weight: 800; color: #854d0e; font-size: 0.75rem; }
+.manila-auc-seat-status { font-size: 0.76rem; font-weight: 700; color: #334155; }
+
+.manila-auc-history { display: flex; flex-wrap: wrap; gap: 5px; }
+.manila-auc-hist-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.manila-auc-hist-chip.is-bid { background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; }
+.manila-auc-hist-chip.is-pass { background: #e2e8f0; color: #475569; }
+
+.manila-auc-my-shares {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #f5efe0;
+}
+.manila-auc-share-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #fff;
+  border: 1px solid #d4b886;
+}
+.manila-auc-share-chip img { width: 18px; height: 18px; border-radius: 3px; }
+
+.manila-auc-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 7px;
+  margin-bottom: 8px;
+}
+.manila-auc-tap { padding: 9px 10px; font-weight: 800; font-size: 0.85rem; }
+.manila-auc-custom-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.manila-auc-custom-row input {
+  width: 82px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1.5px solid #b45309;
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+.manila-auc-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 9px;
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 700;
+}
+
+/* Harbor Master Setup Direct 0-5 Picker */
+.manila-stage-sec { display: flex; flex-direction: column; gap: 7px; }
+.manila-stage-sec-hdr { font-size: 0.82rem; font-weight: 800; color: #164255; }
+.manila-stage-sec-hdr-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #164255;
+}
+.manila-buy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 6px;
+}
+.manila-buy-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 6px;
+  border-radius: 9px;
+  border: 2px solid #d6c5a7;
+  background: #fff;
+  color: #1f160f;
+  cursor: pointer;
+  text-align: center;
+  font-size: 0.74rem;
+}
+.manila-buy-card img { width: 34px; height: 34px; border-radius: 6px; }
+.manila-buy-card small { font-size: 0.65rem; color: #64748b; }
+.manila-buy-card.active {
+  border-color: var(--ware-hex, #0e7490);
+  background: #fef3c7;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.35);
+}
+.manila-buy-card:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.manila-preset-row { display: flex; gap: 4px; flex-wrap: wrap; }
+.manila-preset-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid #0e7490;
+  background: #ecfeff;
+  color: #155e75;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.manila-preset-btn:hover { background: #0e7490; color: #fff; }
+
+.manila-setup-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+}
+.manila-setup-card {
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: #fff;
+  border: 2px solid #d6c5a7;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.manila-setup-card.is-sailing {
+  border-color: var(--ware-hex);
+  background: #fffdf7;
+}
+.manila-setup-card.is-docked { opacity: 0.72; background: #f1f5f9; }
+.manila-setup-card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.manila-setup-ware-id { display: flex; align-items: center; gap: 7px; font-size: 0.82rem; }
+.manila-setup-ware-id img { width: 32px; height: 32px; border-radius: 6px; }
+.manila-setup-ware-id small { display: block; font-size: 0.68rem; color: #64748b; }
+.manila-num-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.manila-num-lbl { font-size: 0.74rem; font-weight: 700; color: #475569; }
+.manila-num-pills { display: flex; gap: 4px; }
+.manila-num-pill {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  color: #1e293b;
+  font-weight: 800;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+.manila-num-pill:hover { border-color: var(--ware-hex); background: #fef3c7; }
+.manila-num-pill.active {
+  background: var(--ware-hex);
+  color: #fff;
+  border-color: #1c1917;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.manila-docked-hint { font-size: 0.7rem; color: #64748b; }
+.manila-setup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+.manila-sum-meter { font-size: 0.85rem; font-weight: 800; }
+.sum-ok { color: #15803d; }
+.sum-warn { color: #b45309; }
+.sum-err { color: #dc2626; }
+
+/* 3D Rolling Dice Overlay over the Bay */
+.manila-dice-roll-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(5, 20, 32, 0.72);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.28s ease;
+}
+.manila-dice-roll-overlay.fade-out { opacity: 0; pointer-events: none; }
+.manila-dice-stage {
+  background: linear-gradient(145deg, #12384c, #071e2d);
+  border: 2.5px solid #f5c451;
+  border-radius: 18px;
+  padding: 18px 26px;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+}
+.manila-dice-stage-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #fef08a;
+  margin-bottom: 14px;
+}
+.manila-dice-stage-cubes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+.manila-stage-die-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.manila-stage-die-wrap.tumbling .manila-die-svg {
+  animation: diceTumble3D 0.22s linear infinite;
+}
+.manila-stage-die-wrap.landed .manila-die-svg {
+  animation: diceSlam 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.manila-stage-die-name { font-size: 0.78rem; font-weight: 700; color: #e2e8f0; }
+.manila-stage-die-val {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #22c55e;
+  color: #052e16;
+  font-weight: 900;
+  font-size: 0.85rem;
+}
+@keyframes diceTumble3D {
+  0% { transform: translateY(0) rotate(0deg) scale(1); }
+  25% { transform: translateY(-16px) rotate(90deg) scale(1.12); }
+  50% { transform: translateY(4px) rotate(180deg) scale(0.94); }
+  75% { transform: translateY(-10px) rotate(270deg) scale(1.08); }
+  100% { transform: translateY(0) rotate(360deg) scale(1); }
+}
+@keyframes diceSlam {
+  0% { transform: scale(1.42) translateY(-14px); }
+  60% { transform: scale(0.92) translateY(3px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+/* Step-by-Step Boat Sailing Wave Rocking */
+.manila-boat-float.is-sailing {
+  animation: boatSailRock 0.24s ease-in-out infinite alternate;
+  filter: drop-shadow(0 6px 10px rgba(56, 189, 248, 0.55));
+}
+@keyframes boatSailRock {
+  0% { transform: translateY(-2px) rotate(-1.6deg); }
+  100% { transform: translateY(2px) rotate(1.6deg); }
+}
+
+/* Jumping Meeple VFX & Landing Ripple */
+.manila-vfx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+}
+.manila-jumping-meeple {
+  position: fixed;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.55));
+}
+.manila-splash-ring {
+  position: fixed;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 3px solid #fbbf24;
+  transform: translate(-50%, -50%);
+  animation: splashExpand 0.52s ease-out forwards;
+}
+@keyframes splashExpand {
+  0% { transform: translate(-50%, -50%) scale(0.5); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(2.8); opacity: 0; }
+}
+.manila-float-pop {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid #fde047;
+  color: #fef08a;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+  animation: floatPopUp 1.4s ease-out forwards;
+}
+.manila-cash-delta {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 900;
+  animation: floatPopUp 1.35s ease-out forwards;
+}
+.manila-cash-delta.pos { background: #16a34a; color: #fff; border: 1.5px solid #86efac; }
+.manila-cash-delta.neg { background: #dc2626; color: #fff; border: 1.5px solid #fca5a5; }
+@keyframes floatPopUp {
+  0% { transform: translate(-50%, 0) scale(0.8); opacity: 0; }
+  20% { transform: translate(-50%, -14px) scale(1.06); opacity: 1; }
+  80% { transform: translate(-50%, -34px) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -48px) scale(0.95); opacity: 0; }
+}
+.just-landed {
+  animation: landedBounce 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes landedBounce {
+  0% { transform: scale(1.35); }
+  50% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+.pulse-cta {
+  box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7);
+  animation: ctaPulse 1.5s infinite;
+}
+@keyframes ctaPulse {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.65); }
+  70% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+.manila-pawn-svg { flex-shrink: 0; vertical-align: middle; }
+.manila-meeple-chip.with-pawn { padding: 1px 7px 1px 4px; }
+
+.manila-top-docks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.manila-dock-group,
+.manila-special-box {
+  background: rgba(8, 25, 36, 0.76);
+  backdrop-filter: blur(4px);
+  border: 1.5px solid rgba(229, 190, 103, 0.42);
+  border-radius: 11px;
+  padding: 8px;
+}
+
+.manila-dock-hdr {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #fde68a;
+  margin-bottom: 6px;
+}
+
+.manila-dock-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.manila-special-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px;
+}
+
+.manila-space-slot {
+  text-align: left;
+  padding: 6px 7px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 250, 238, 0.12);
+  color: #f8f1df;
+  cursor: default;
+  transition: all 0.16s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.manila-space-slot.selectable {
+  cursor: pointer;
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.22);
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.38);
+}
+
+.manila-space-slot.selectable:hover {
+  transform: translateY(-2px);
+  background: rgba(251, 191, 36, 0.34);
+}
+
+.manila-space-slot.occupied {
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.manila-space-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.manila-space-meta {
+  font-size: 0.68rem;
+  color: #fde68a;
+  font-weight: 600;
+}
+
+.manila-meeple-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #1e293b;
+  font-size: 0.66rem;
+  font-weight: 800;
+  border: 1.5px solid var(--m-col, #333);
+}
+
+.manila-meeple-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--m-col, #333);
+}
+
+.manila-lanes-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.manila-lanes-empty {
+  text-align: center;
+  padding: 36px 16px;
+  border-radius: 12px;
+  background: rgba(8, 25, 36, 0.68);
+  border: 1.5px dashed rgba(229, 190, 103, 0.45);
+  color: #fef3c7;
+  font-weight: 600;
+}
+
+.manila-lane-row {
+  background: rgba(7, 30, 44, 0.78);
+  border: 1.5px solid color-mix(in srgb, var(--ware-hex) 65%, #f5d487);
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.manila-lane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.manila-lane-ware {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.manila-ware-thumb {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  border: 1.5px solid #f5d487;
+  object-fit: cover;
+}
+
+.manila-ware-mini {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid #d4a03a;
+  object-fit: cover;
+}
+
+.manila-payout-tag,
+.manila-prob-tag,
+.manila-roll-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.manila-payout-tag { background: #fef3c7; color: #78350f; }
+.manila-prob-tag { background: rgba(56, 189, 248, 0.22); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.4); }
+.manila-roll-tag { background: #22c55e; color: #052e16; }
+
+.manila-track-strip {
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.manila-track-cell {
+  text-align: center;
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 3px 1px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(240, 249, 255, 0.78);
+}
+
+.manila-track-cell.is-start { background: rgba(251, 191, 36, 0.14); }
+.manila-track-cell.is-pirate { background: rgba(220, 38, 38, 0.36); color: #fecaca; }
+.manila-track-cell.is-harbor { background: rgba(34, 197, 94, 0.36); color: #dcfce7; }
+.manila-track-cell.is-here {
+  background: #fbbf24;
+  color: #1c1917;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.75);
+}
+
+.manila-water-channel {
+  position: relative;
+  height: 54px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgba(14, 116, 144, 0.35), rgba(6, 78, 107, 0.55) 84%, rgba(220, 38, 38, 0.28) 91%, rgba(22, 163, 74, 0.35) 100%);
+  border: 1px solid rgba(125, 211, 252, 0.24);
+  overflow: hidden;
+}
+
+.manila-boat-float {
+  position: absolute;
+  top: 4px;
+  width: 36%;
+  min-width: 190px;
+  max-width: 265px;
+  transition: left 0.22s linear;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+}
+
+.manila-boat-seats {
+  position: absolute;
+  inset: 0 18px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.manila-seat-box {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  background: rgba(0, 0, 0, 0.48);
+  color: #fef3c7;
+  border: 1px dashed rgba(254, 243, 199, 0.55);
+}
+
+.manila-seat-box.next-open {
+  background: #f59e0b;
+  color: #1c1917;
+  border-style: solid;
+  border-color: #fff;
+}
+
+.manila-seat-box.filled {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.manila-bottom-specials {
+  display: grid;
+  grid-template-columns: 1fr 1fr 0.72fr;
+  gap: 8px;
+}
+
+.manila-dice-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: rgba(8, 25, 36, 0.84);
+  border: 1px solid rgba(229, 190, 103, 0.38);
+}
+
+.manila-dice-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.manila-dice-tray {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.manila-die-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.manila-die-svg {
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45));
+  animation: dicePopIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes dicePopIn {
+  0% { transform: rotate(-28deg) scale(0.7); opacity: 0.3; }
+  65% { transform: rotate(10deg) scale(1.08); opacity: 1; }
+  100% { transform: rotate(0deg) scale(1); opacity: 1; }
+}
+
+.manila-side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.manila-card {
+  background: rgba(252, 246, 234, 0.97);
+  color: #261b12;
+  border: 1.5px solid #c9a66b;
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+.manila-action-card {
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  border-color: #d97706;
+}
+
+.manila-card-hdr {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #164255;
+  margin-bottom: 7px;
+}
+
+.manila-wait-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #78350f;
+}
+
+.manila-bid-info { font-size: 0.8rem; margin-bottom: 7px; }
+.manila-bid-quick,
+.manila-bid-custom,
+.manila-chip-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.manila-bid-custom input {
+  width: 72px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  border: 1.5px solid #b45309;
+  font-weight: 700;
+}
+
+.manila-chip-btn {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1.5px solid #cbd5e1;
+  background: #fff;
+  color: #1e293b;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.manila-chip-btn.active {
+  background: #0e7490;
+  color: #fff;
+  border-color: #0e7490;
+}
+
+.manila-setup-sec { margin-bottom: 8px; }
+.manila-setup-lbl { font-size: 0.76rem; font-weight: 800; margin-bottom: 5px; color: #78350f; }
+.manila-setup-boats { display: flex; flex-direction: column; gap: 5px; }
+.manila-setup-boat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid #e5d5b5;
+}
+.manila-pos-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+}
+
+.manila-market-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.manila-mkt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.manila-mkt-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.manila-mkt-steps {
+  display: flex;
+  gap: 3px;
+}
+
+.manila-mkt-step {
+  width: 28px;
+  text-align: center;
+  padding: 2px 0;
+  border-radius: 5px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: #e2e8f0;
+  color: #64748b;
+}
+
+.manila-mkt-step.passed { background: #cbd5e1; color: #334155; }
+.manila-mkt-step.current {
+  background: var(--ware-hex);
+  color: #fff;
+  box-shadow: 0 0 0 2px #fbbf24;
+}
+.manila-mkt-step.max-end { border: 1px dashed #dc2626; }
+
+.manila-shares-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 6px;
+}
+
+.manila-share-card {
+  display: flex;
+  gap: 7px;
+  padding: 6px;
+  border-radius: 9px;
+  background: #fff;
+  border: 1.5px solid var(--ware-hex);
+}
+
+.manila-share-card img {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.manila-share-info { font-size: 0.72rem; display: flex; flex-direction: column; gap: 3px; }
+.manila-share-counts { color: #475569; font-weight: 600; }
+.mort-tag { color: #b91c1c; font-weight: 800; }
+.manila-share-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+
+.manila-feed-card .game-log { max-height: 170px; }
+.manila-feed-card .chat-messages { max-height: 150px; }
+
+/* Shared Bot Thinking Indicator Animation */
+.bot-thinking-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  font-size: 0.64rem;
+  font-weight: 800;
+  animation: thinkPulse 1.1s ease-in-out infinite;
+}
+
+.bot-think-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+.bot-think-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d97706;
+  animation: dotBounce 1.1s infinite ease-in-out;
+}
+.bot-think-dots span:nth-child(2) { animation-delay: 0.18s; }
+.bot-think-dots span:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes thinkPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+@keyframes dotBounce {
+  0%, 80%, 100% { transform: scale(0.6); opacity: 0.5; }
+  40% { transform: scale(1.1); opacity: 1; }
+}
+
+@media (max-width: 960px) {
+  .manila-arena { grid-template-columns: 1fr; }
+  .manila-top-docks,
+  .manila-bottom-specials { grid-template-columns: 1fr; }
+}

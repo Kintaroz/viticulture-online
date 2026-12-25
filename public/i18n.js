@@ -88,13 +88,17 @@ export const UI_STRINGS = {
     orderBtn: '🎲 ลำดับ',
     cardsRefBtn: '📋 การ์ดทั้งหมด',
     chronicleBtn: '🌳 ตำนาน',
-    pageTitleLobby: 'Board Game Lounge — วิถีแห่งไวน์, Azul & Love Letter',
+    pageTitleLobby: 'Board Game Lounge — วิถีแห่งไวน์, Azul, Love Letter, Manila & Shark',
     gameName_viticulture: 'วิถีแห่งไวน์',
     gameName_azul: 'Azul: ศาลาฤดูร้อน',
     gameName_loveletter: 'Love Letter (จดหมายรัก)',
+    gameName_manila: 'Manila (มะนิลา)',
+    gameName_shark: 'Shark (ชาร์ค)',
     gameBadge_viticulture: '🍷 วิถีแห่งไวน์',
     gameBadge_azul: '💠 Azul',
     gameBadge_loveletter: '💌 Love Letter',
+    gameBadge_manila: '⚓ Manila',
+    gameBadge_shark: '🦈 Shark',
     hubTitle_viticulture: '🍷 วิถีแห่งไวน์',
     hubPlayers_viticulture: '1–6 คน',
     hubSub_viticulture: 'Viticulture EE • วางคนงาน 4 ฤดู บ่มไวน์ ส่งออเดอร์',
@@ -104,6 +108,12 @@ export const UI_STRINGS = {
     hubTitle_loveletter: '💌 Love Letter',
     hubPlayers_loveletter: '2–6 คน',
     hubSub_loveletter: 'จดหมายรัก (21 ใบ) • ทายใจ หักเหลี่ยม ชิงตราประทับ',
+    hubTitle_manila: '⚓ Manila: มะนิลา',
+    hubPlayers_manila: '3–5 คน',
+    hubSub_manila: 'ประมูลเจ้าท่า ซื้อหุ้นสินค้า ลงเรือขายทำกำไร โจรสลัด & ต้นหน',
+    hubTitle_shark: '🦈 Shark: ชาร์ค',
+    hubPlayers_shark: '2–6 คน',
+    hubSub_shark: 'ทอยเต๋าสร้างตึก 2.5D ซื้อขายหุ้น ฉลามกลืนกิจการคู่แข่ง',
     heroBadge_viticulture: 'Viticulture Essential Edition • 232 การ์ดมาตรฐาน • 1–6 ผู้เล่น',
     heroTitle_viticulture: '🍷 วิถีแห่งไวน์',
     heroDesc_viticulture: 'สืบทอดไร่องุ่นในแคว้นทัสคานี ปลูกองุ่น บ่มไวน์ ส่งออเดอร์ และพิชิต 20 คะแนนไปกับเพื่อน',
@@ -113,14 +123,24 @@ export const UI_STRINGS = {
     heroBadge_loveletter: 'Love Letter (2019 Edition) • 21 การ์ด • 2–6 ผู้เล่น',
     heroTitle_loveletter: '💌 Love Letter (จดหมายรัก)',
     heroDesc_loveletter: 'จั่ว ทายใจ หักเหลี่ยม และรักษาไพ่แต้มสูงสุดในราชสำนัก เพื่อส่งจดหมายรักให้ถึงมือเจ้าหญิง!',
+    heroBadge_manila: 'Manila • 4 สินค้า • 3 เรือสินค้า • โจรสลัด & ประกันภัย • 3–5 ผู้เล่น',
+    heroTitle_manila: '⚓ Manila (มะนิลา)',
+    heroDesc_manila: 'ประมูลเป็นเจ้าท่า ซื้อหุ้นสินค้าในตลาดมืด ส่งลูกน้องขึ้นเรือขนหยก ผ้าไหม จันทน์เทศ และโสมฝ่าคลื่นเข้าท่าเรือมะนิลา!',
+    heroBadge_shark: 'Shark (2022 Modern Edition) • ผังเมือง 10×10 • 4 บริษัทมหาชน • 2–6 ผู้เล่น',
+    heroTitle_shark: '🦈 Shark (ชาร์ค)',
+    heroDesc_shark: 'ทอยลูกเต๋า 2 ลูกสร้างตึก 2.5D ขยายอาณาจักร 4 บริษัทมหาชน เก็งกำไรซื้อขายหุ้น และส่งฉลามกลืนกิจการคู่แข่งให้หุ้นร่วง!',
     createRoom_viticulture: 'สร้างห้อง วิถีแห่งไวน์',
     createRoom_azul: 'สร้างห้อง Azul: ศาลาฤดูร้อน',
     createRoom_loveletter: 'สร้างห้อง Love Letter',
+    createRoom_manila: 'สร้างห้อง Manila (มะนิลา)',
+    createRoom_shark: 'สร้างห้อง Shark (ชาร์ค)',
     colorLabelViti: 'เลือกสีประจำไร่องุ่น',
     colorLabelPlayer: 'เลือกสีประจำตัวผู้เล่น',
     guideTitle_viticulture: 'วิธีเล่นฉบับย่อ',
     guideTitle_azul: 'วิธีเล่น Azul ฉบับย่อ',
     guideTitle_loveletter: 'วิธีเล่น Love Letter ฉบับย่อ',
+    guideTitle_manila: 'วิธีเล่น Manila ฉบับย่อ',
+    guideTitle_shark: 'วิธีเล่น Shark ฉบับย่อ',
     guideHtml_viticulture: `
       <li><strong>1 ปี มี 4 ฤดู:</strong> ใบไม้ผลิ (ตารางตื่นนอน) → ฤดูร้อน (ช่องวงรีเหลือง) → ใบไม้ร่วง (รับผู้มาเยือน) → ฤดูหนาว (ช่องวงรีน้ำเงิน)</li>
       <li><strong>การวางคนงานจริง:</strong> ลากตัวคนงานจากแถบกลางมือไพ่ขึ้นไปวางบนช่องวงรีที่ส่องแสง หรือคลิกหยิบแล้วคลิกช่องได้เลย</li>
@@ -138,6 +158,18 @@ export const UI_STRINGS = {
       <li><strong>จั่ว 1 ทิ้ง 1:</strong> เริ่มรอบทุกคนถือไพ่ลับ 1 ใบ พอถึงตาให้จั่วเพิ่มเป็น 2 ใบ แล้วเลือกลง 1 ใบพร้อมใช้เอฟเฟกต์</li>
       <li><strong>การ์ด 0–9 (21 ใบ):</strong> สายลับ (0) ให้โบนัสจบรอบ, ทหารยาม (1) ทายคนอื่นตกรอบ, นักบวช (2) แอบดู, บารอน (3) เทียบแต้ม, สาวรับใช้ (4) คุ้มครอง, เจ้าชาย (5) สั่งทิ้งจั่วใหม่, เสนาบดี (6) จั่ว 2 เก็บ 1, พระราชา (7) สลับมือ, เคาน์เตส (8) บังคับลง, เจ้าหญิง (9) ห้ามทิ้ง!</li>
       <li><strong>ชนะรอบ & สายลับ:</strong> เหลือรอดคนสุดท้าย (+1 แต้ม) หรือปล่อยหมดกองแต้มสูงสุด (+2 แต้ม) + โบนัสสายลับ (0) หากเหลือรอดคนเดียวที่เคยลงสายลับ (+1 แต้ม)</li>
+    `,
+    guideHtml_manila: `
+      <li><strong>ประมูลเจ้าท่า:</strong> ผู้ชนะได้สิทธิ์ <strong>ซื้อหุ้นสินค้า 1 ใบ</strong> (ราคาขั้นต่ำ 5 เปโซ) และเลือกเรือ 3 ลำวางจุดเริ่มรวม 9 ช่อง</li>
+      <li><strong>วางลูกน้อง & ทอยเต๋า 3 ครั้ง:</strong> ผลัดกันส่งลูกน้องขึ้นเรือ, ท่าเรือ, อู่ซ่อม, โจรสลัด (ช่อง 13), ต้นหนเรือ (±1/±2) หรือรับประกันภัย (+10 เปโซทันที)</li>
+      <li><strong>ปันผล & ตลาดมืด:</strong> เรือที่ถึงช่อง <strong>14+</strong> เข้าท่าสำเร็จ แบ่งเงินรางวัลให้ลูกน้องบนเรือ และดันราคาตลาดมืดขึ้น (<code>0 → 5 → 10 → 20 → 30</code>)</li>
+      <li><strong>จบเกม:</strong> เมื่อมีสินค้าใดแตะ <strong>30 เปโซ</strong> นับเงินสด + มูลค่าหุ้น − หนี้จำนอง (15/ใบ) ใครรวยที่สุดชนะ!</li>
+    `,
+    guideHtml_shark: `
+      <li><strong>ซื้อขายหุ้นได้ทุกตา:</strong> ซื้อได้สูงสุด <strong>5 ใบ/ตา</strong> และขายได้ไม่จำกัด ทั้งก่อนและหลังวางตึก!</li>
+      <li><strong>ทอยเต๋า 2 ลูก & วางตึก:</strong> ลูกเต๋าบริษัท + ลูกเต๋าเขต (1–4, 🦈 Shark Plaza, ★ ทุกเขต) วางตึกเชื่อมต่อกลุ่ม (≥2 ตึก) เพื่อดันราคาหุ้นตึกละ $1K</li>
+      <li><strong>ฉลามกลืนกิจการ (Takeover):</strong> หากวางตึกแล้วกลุ่มเรา <strong>ใหญ่กว่า</strong> กลุ่มต่างสีที่ติดกัน จะกลืนตึกคู่แข่งหายไปและทำให้ผู้ถือหุ้นนั้นต้องจ่ายชดเชย!</li>
+      <li><strong>จบเกม:</strong> บริษัทใดวางครบ 15 ตึก, ราคาหุ้นแตะ <strong>$15K</strong> หรือหุ้นถูกซื้อหมด 64 ใบ — แปลงหุ้นเป็นเงินสด ใครรวยสุดชนะ!</li>
     `,
     langMenuTitle: '🌐 เปลี่ยนภาษา (ไทย / 中文)',
     langMenuSub: 'ปัจจุบัน: ภาษาไทย — แตะเพื่อสลับเป็นภาษาจีน (简体中文)',
@@ -165,13 +197,17 @@ export const UI_STRINGS = {
     orderBtn: '🎲 顺位',
     cardsRefBtn: '📋 卡牌图鉴',
     chronicleBtn: '🌳 家族史',
-    pageTitleLobby: '桌游大厅 — 葡萄园、花砖物语：夏日亭 & 情书',
+    pageTitleLobby: '桌游大厅 — 葡萄园、花砖物语、情书、马尼拉 & 鲨鱼大亨',
     gameName_viticulture: '葡萄园',
     gameName_azul: '花砖物语：夏日亭',
     gameName_loveletter: '情书 (Love Letter)',
+    gameName_manila: '马尼拉 (Manila)',
+    gameName_shark: '鲨鱼大亨 (Shark)',
     gameBadge_viticulture: '🍷 葡萄园',
     gameBadge_azul: '💠 花砖夏日亭',
     gameBadge_loveletter: '💌 情书',
+    gameBadge_manila: '⚓ 马尼拉',
+    gameBadge_shark: '🦈 鲨鱼大亨',
     hubTitle_viticulture: '🍷 葡萄园',
     hubPlayers_viticulture: '1–6 人',
     hubSub_viticulture: 'Viticulture EE • 四季工人放置、酿酒与交付订单',
@@ -181,6 +217,12 @@ export const UI_STRINGS = {
     hubTitle_loveletter: '💌 情书',
     hubPlayers_loveletter: '2–6 人',
     hubSub_loveletter: 'Love Letter (21张) • 推理博弈、智斗赢取倾慕印章',
+    hubTitle_manila: '⚓ 马尼拉',
+    hubPlayers_manila: '3–5 人',
+    hubSub_manila: '竞拍港务长、炒作黑市股票、登船运货与海盗博弈',
+    hubTitle_shark: '🦈 鲨鱼大亨',
+    hubPlayers_shark: '2–6 人',
+    hubSub_shark: '双骰建楼 2.5D、股市拉升抛售与残酷商业吞并',
     heroBadge_viticulture: 'Viticulture Essential Edition • 232 张标准卡牌 • 1–6 位玩家',
     heroTitle_viticulture: '🍷 葡萄园 (Viticulture)',
     heroDesc_viticulture: '继承托斯卡纳庄园，种植葡萄、陈酿美酒、交付订单，与好友竞逐 20 胜利分！',
@@ -190,14 +232,24 @@ export const UI_STRINGS = {
     heroBadge_loveletter: 'Love Letter (2019 修订版) • 21 张卡牌 • 2–6 位玩家',
     heroTitle_loveletter: '💌 情书 (Love Letter)',
     heroDesc_loveletter: '抽一打一、读心推理，在宫廷博弈中笑到最后，把情书送到公主手中！',
+    heroBadge_manila: 'Manila • 4 种货物 • 3 艘商船 • 海盗与保险 • 3–5 位玩家',
+    heroTitle_manila: '⚓ 马尼拉 (Manila)',
+    heroDesc_manila: '竞拍港务长掌控航线，购买玉石、丝绸、肉豆蔻与人参股票，派遣船员押注海运赚取暴利！',
+    heroBadge_shark: 'Shark (2022 新版) • 10×10 金融都市 • 四大公司 • 2–6 位玩家',
+    heroTitle_shark: '🦈 鲨鱼大亨 (Shark)',
+    heroDesc_shark: '掷双骰在城市网格建起 2.5D 摩天大楼，炒股分红并吞并对手公司令其股价崩盘！',
     createRoom_viticulture: '创建 葡萄园 房间',
     createRoom_azul: '创建 花砖物语：夏日亭 房间',
     createRoom_loveletter: '创建 情书 房间',
+    createRoom_manila: '创建 马尼拉 房间',
+    createRoom_shark: '创建 鲨鱼大亨 房间',
     colorLabelViti: '选择酒庄代表色',
     colorLabelPlayer: '选择玩家代表色',
     guideTitle_viticulture: '快速玩法指南',
     guideTitle_azul: '花砖物语：夏日亭 快速指南',
     guideTitle_loveletter: '情书 快速指南',
+    guideTitle_manila: '马尼拉 快速指南',
+    guideTitle_shark: '鲨鱼大亨 快速指南',
     guideHtml_viticulture: `
       <li><strong>一年四季：</strong>春季（起床顺位表）→ 夏季（黄色行动格）→ 秋季（抽访客卡）→ 冬季（蓝色行动格）</li>
       <li><strong>放置工人：</strong>从下方手牌中央栏拖出工人放到发光的行动格，或点击拿取后再点击格子</li>
@@ -215,6 +267,18 @@ export const UI_STRINGS = {
       <li><strong>抽 1 打 1：</strong>每轮每人起始 1 张暗牌，轮到你时摸 1 张变成 2 张，打出其中 1 张并结算效果</li>
       <li><strong>0–9 号共 21 张：</strong>间谍(0)结算奖励、侍卫(1)猜牌淘汰、牧师(2)偷看、男爵(3)比点、侍女(4)保护、王子(5)弃牌重摸、宰相(6)摸2留1、国王(7)换牌、女伯爵(8)强制打出、公主(9)离手即出局！</li>
       <li><strong>赢得本轮：</strong>最后存活 (+1 分) 或牌库抽空点数最大 (+2 分)，唯一打出间谍且存活再 +1 分！</li>
+    `,
+    guideHtml_manila: `
+      <li><strong>竞拍港务长：</strong>赢家有权 <strong>购买 1 张股票</strong>（最低 5 比索），并挑选 3 艘货船设定起点（合计 9 格）</li>
+      <li><strong>布人与 3 次掷骰：</strong>轮流派遣船员登船、押注港口/修船厂、当海盗（13 格触发）、领航员（±1/±2）或保险公司（立得 +10 比索）</li>
+      <li><strong>分红与黑市：</strong>抵达 <strong>14+ 格</strong> 进港成功，船上船员平分货物奖金，且该货物黑市涨价（<code>0 → 5 → 10 → 20 → 30</code>）</li>
+      <li><strong>终局计分：</strong>任意货物达 <strong>30 比索</strong> 即结束，现金 + 股票总值 − 抵押罚金 (15/张) 最高者获胜！</li>
+    `,
+    guideHtml_shark: `
+      <li><strong>每回合买卖股票：</strong>掷骰前后均可交易，每回合最多 <strong>买 5 股</strong>，卖出不限！</li>
+      <li><strong>双骰建楼：</strong>公司骰 + 区域骰（1–4区、🦈 鲨鱼广场、★ 任选），2 栋以上相连楼群每栋值 $1K 推高股价并派发分红！</li>
+      <li><strong>鲨鱼吞并 (Takeover)：</strong>己方楼群规模 <strong>严格大于</strong> 相邻异色楼群时，直接吞并移除对手建筑并令对方股东赔钱！</li>
+      <li><strong>游戏结束：</strong>任一公司 15 栋建完、股价触顶 <strong>$15K</strong> 或 64 股售罄即清算，总资产最高者胜！</li>
     `,
     langMenuTitle: '🌐 切换语言 (中文 / ไทย)',
     langMenuSub: '当前：简体中文 — 点击切换为泰语 (ภาษาไทย)',
@@ -1014,6 +1078,59 @@ const PATTERN_RULES = [
   [/ตั้งค่า Environment Variable/g, '配置环境变量'],
   [/บันทึกศาลา\s*&amp;\s*แชท/g, '对局日志与聊天'],
   [/บันทึกศาลา\s*&\s*แชท/g, '对局日志与聊天'],
+  // Manila & Shark bilingual log & phase rules
+  [/รุ่นใหม่ 2022 \(มีตึกดำ\/เทา\)/g, '2022 新版（含黑/灰塔）'],
+  [/คลาสสิก \(4 บริษัทล้วน\)/g, '经典版（纯四巨头）'],
+  [/เปิดตลาดหุ้นทั้ง 4 บริษัทที่/g, '四大上市公司开盘价'],
+  [/ทุกคนเริ่มด้วยเงินสด/g, '每人初始现金'],
+  [/ซื้อหุ้น/g, '买入股票'],
+  [/ขายหุ้น/g, '卖出股票'],
+  [/ทอยได้/g, '掷出'],
+  [/วางตึกดำ/g, '建造黑塔'],
+  [/วางตึกเทา/g, '建造灰塔'],
+  [/วางตึก/g, '建造大楼'],
+  [/ที่ \((\d+),(\d+)\)/g, '于 ($1,$2)'],
+  [/กลืนกิจการ/g, '吞并公司'],
+  [/เลือกบริษัทอิสระ/g, '自由选公司'],
+  [/ตึกดำพิเศษ/g, '特殊黑塔'],
+  [/ตึกเทาบล็อก/g, '阻断灰塔'],
+  [/ทุกเขต/g, '全部区域'],
+  [/เขต\s*(\d+)/g, '区域 $1'],
+  [/ไม่มีช่องว่างที่วางได้ตามกฎ — ข้ามไปช่วงซื้อขายหุ้น/g, '无合法落点 — 跳过至股票交易阶段'],
+  [/ประมูลเจ้าท่าที่/g, '竞拍港务长出价'],
+  [/ผ่านการประมูลเจ้าท่า/g, '放弃竞拍港务长'],
+  [/ชนะประมูลเป็นเจ้าท่าในราคา/g, '赢得港务长竞拍，出价'],
+  [/ทุกคนผ่านการประมูล —/g, '全员放弃竞拍 —'],
+  [/รับตำแหน่งเจ้าท่าฟรี/g, '免费担任港务长'],
+  [/เริ่มเที่ยวเดินเรือที่\s*(\d+)\s*—\s*เปิดประมูลตำแหน่งเจ้าท่า/g, '第 $1 航次开始 — 竞拍港务长'],
+  [/เสนอราคาคนแรก/g, '率先出价'],
+  [/เจ้าท่าจัดเรือ/g, '港务长布船'],
+  [/ประมูลเจ้าท่า/g, '竞拍港务长'],
+  [/จัดเรือ:/g, '航船布局：'],
+  [/ส่งลูกน้องขึ้นเรือ/g, '派船员登上货船'],
+  [/วางลูกน้องที่/g, '派遣船员至'],
+  [/รับตำแหน่งบริษัทประกันภัย/g, '担任保险公司'],
+  [/ทอยลูกเต๋าครั้งที่/g, '第次掷骰'],
+  [/สรุปเที่ยวเรือที่\s*(\d+)/g, '第 $1 航次结算'],
+  [/เข้าท่า/g, '进港'],
+  [/ล่มเข้าอู่/g, '失事进船厂'],
+  [/จำนองใบหุ้น/g, '抵押股票'],
+  [/จำนองหุ้นอัตโนมัติ/g, '自动抵押股票'],
+  [/ไถ่ถอนหุ้นคืน/g, '赎回股票'],
+  [/รับเงินกู้/g, '获贷款'],
+  [/เพื่อชำระหนี้/g, '以偿还债务'],
+  [/โจรสลัดบุกขึ้นเรือ/g, '海盗登船'],
+  [/โจรสลัดปล้นเรือ/g, '海盗劫船'],
+  [/ต้นหนเรือ/g, '领航员'],
+  [/ซื้อขายหุ้น/g, '买卖股票'],
+  [/ปิดตลาด/g, '收盘交易'],
+  [/เปโซ/g, '比索'],
+  [/จันทน์เทศ/g, '肉豆蔻'],
+  [/ผ้าไหม/g, '丝绸'],
+  [/โสม/g, '人参'],
+  [/หยก/g, '玉石'],
+  [/ช่อง\s*(\d+)/g, '第 $1 格'],
+  [/ท่าเรือ!/g, '进港！'],
   [/บันทึกพระราชวัง\s*&amp;\s*แชท/g, '宫廷日志与聊天'],
   [/บันทึกพระราชวัง\s*&\s*แชท/g, '宫廷日志与聊天'],
   [/อุปทาน\s*&amp;\s*จานหยิบ/g, '补给盘与工厂圆盘'],

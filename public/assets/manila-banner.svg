@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1a2c5b"/>
+      <stop offset="35%" stop-color="#6c3b68"/>
+      <stop offset="68%" stop-color="#d97236"/>
+      <stop offset="100%" stop-color="#f7c866"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="58%" cy="56%" r="34%">
+      <stop offset="0%" stop-color="#fff9db"/>
+      <stop offset="35%" stop-color="#ffd56b" stop-opacity="0.92"/>
+      <stop offset="70%" stop-color="#f08c2e" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#f08c2e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0e5b73"/>
+      <stop offset="38%" stop-color="#0b465e"/>
+      <stop offset="100%" stop-color="#06283a"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#a8642d"/>
+      <stop offset="50%" stop-color="#6e3a16"/>
+      <stop offset="100%" stop-color="#3d1e0a"/>
+    </linearGradient>
+    <linearGradient id="sail" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff4d6"/>
+      <stop offset="60%" stop-color="#e7cfa0"/>
+      <stop offset="100%" stop-color="#be9a63"/>
+    </linearGradient>
+  </defs>
+  <!-- Sunset Sky & Sun -->
+  <rect width="960" height="310" fill="url(#sky)"/>
+  <circle cx="555" cy="248" r="185" fill="url(#sun)"/>
+  <circle cx="555" cy="248" r="56" fill="#fff7d4" opacity="0.95"/>
+  <!-- Distant Tropical Mountains & Colonial Manila Skyline -->
+  <path d="M0,295 Q110,210 245,265 Q360,220 490,280 L490,312 L0,312 Z" fill="#2c2544" opacity="0.72"/>
+  <path d="M580,295 Q710,205 840,255 Q910,225 960,260 L960,312 L580,312 Z" fill="#231f3b" opacity="0.82"/>
+  <!-- Colonial Harbor Fort & Lighthouse Silhouette (Right) -->
+  <g fill="#2b1e2e" opacity="0.9">
+    <rect x="745" y="230" width="95" height="65" rx="2"/>
+    <path d="M740,230 L755,215 L770,230 L785,215 L800,230 L815,215 L830,230 L845,215 L845,236 L740,236 Z"/>
+    <rect x="855" y="170" width="26" height="125" rx="3"/>
+    <polygon points="850,170 868,144 886,170"/>
+    <circle cx="868" cy="176" r="10" fill="#ffe680" opacity="0.95"/>
+  </g>
+  <!-- Pirate Schooner Silhouette (Far Left Mist) -->
+  <g transform="translate(86,216) scale(0.7)" opacity="0.68" fill="#1b182a">
+    <path d="M10,75 Q65,98 138,72 L124,95 Q68,108 20,93 Z"/>
+    <rect x="52" y="10" width="5" height="68"/>
+    <rect x="92" y="20" width="4" height="58"/>
+    <path d="M57,16 Q92,35 57,68 Z"/>
+    <path d="M96,26 Q124,42 96,68 Z"/>
+    <polygon points="55,6 76,12 55,18" fill="#a82424"/>
+  </g>
+  <!-- Tropical Sea -->
+  <rect y="290" width="960" height="250" fill="url(#sea)"/>
+  <!-- Sun Shimmer Path -->
+  <g fill="#ffd77a" opacity="0.28">
+    <ellipse cx="555" cy="312" rx="95" ry="6"/>
+    <ellipse cx="548" cy="336" rx="115" ry="7"/>
+    <ellipse cx="562" cy="366" rx="135" ry="8"/>
+    <ellipse cx="545" cy="404" rx="155" ry="9"/>
+    <ellipse cx="555" cy="450" rx="185" ry="11"/>
+    <ellipse cx="555" cy="500" rx="220" ry="12"/>
+  </g>
+  <!-- Stylized Rolling Waves -->
+  <g fill="none" stroke="#4ac3d6" stroke-opacity="0.28" stroke-width="2.5">
+    <path d="M0,330 Q60,318 120,330 T240,330 T360,330 T480,330 T600,330 T720,330 T840,330 T960,330"/>
+    <path d="M-20,382 Q55,368 130,382 T280,382 T430,382 T580,382 T730,382 T880,382 T1020,382"/>
+    <path d="M0,446 Q75,430 150,446 T300,446 T450,446 T600,446 T750,446 T900,446 T1050,446"/>
+    <path d="M-30,506 Q80,488 190,506 T410,506 T630,506 T850,506 T1050,506"/>
+  </g>
+  <!-- Boat 1 (Background Left - Blue Silk Punt) -->
+  <g transform="translate(200,318) scale(0.82)">
+    <ellipse cx="105" cy="88" rx="98" ry="12" fill="#031926" opacity="0.45"/>
+    <path d="M12,56 Q105,86 198,52 L176,84 Q105,100 32,82 Z" fill="url(#wood)" stroke="#2e1607" stroke-width="2.5"/>
+    <rect x="64" y="34" width="38" height="24" rx="4" fill="#1d5bbf" stroke="#93c5fd" stroke-width="2"/>
+    <rect x="108" y="38" width="34" height="20" rx="4" fill="#2563eb" stroke="#bfdbfe" stroke-width="1.8"/>
+    <rect x="96" y="-42" width="6" height="96" fill="#4e290f"/>
+    <path d="M102,-38 Q166,-4 152,44 Q122,34 102,42 Z" fill="url(#sail)" stroke="#8c6838" stroke-width="2"/>
+    <path d="M102,-14 L154,-6 M102,10 L155,18" stroke="#a67c46" stroke-width="1.5"/>
+  </g>
+  <!-- Boat 2 (Mid Right - Nutmeg & Ginseng Punt) -->
+  <g transform="translate(610,336) scale(0.9)">
+    <ellipse cx="110" cy="90" rx="106" ry="13" fill="#031926" opacity="0.48"/>
+    <path d="M8,54 Q110,88 212,50 L188,86 Q110,104 30,84 Z" fill="url(#wood)" stroke="#2e1607" stroke-width="2.5"/>
+    <rect x="52" y="30" width="38" height="26" rx="4" fill="#a85520" stroke="#fed7aa" stroke-width="2"/>
+    <rect x="96" y="32" width="42" height="24" rx="4" fill="#d99b18" stroke="#fef08a" stroke-width="2"/>
+    <rect x="114" y="-50" width="7" height="106" fill="#4e290f"/>
+    <path d="M121,-45 Q190,-6 172,46 Q140,36 121,44 Z" fill="url(#sail)" stroke="#8c6838" stroke-width="2"/>
+  </g>
+  <!-- Boat 3 (Hero Foreground Center - Imperial Jade Punt) -->
+  <g transform="translate(320,352) scale(1.18)">
+    <ellipse cx="132" cy="108" rx="135" ry="18" fill="#02131d" opacity="0.52"/>
+    <path d="M8,66 Q132,110 256,62 L226,104 Q132,126 36,102 Z" fill="url(#wood)" stroke="#2b1406" stroke-width="3"/>
+    <path d="M22,74 Q132,108 242,72" fill="none" stroke="#d99b4e" stroke-width="2.2" opacity="0.7"/>
+    <!-- Jade Cargo Crates -->
+    <rect x="58" y="38" width="46" height="32" rx="5" fill="#15803d" stroke="#86efac" stroke-width="2.2"/>
+    <polygon points="81,44 92,54 81,64 70,54" fill="#4ade80" opacity="0.85"/>
+    <rect x="110" y="34" width="52" height="36" rx="5" fill="#166534" stroke="#bbf7d0" stroke-width="2.2"/>
+    <circle cx="136" cy="52" r="10" fill="#4ade80" opacity="0.85"/>
+    <rect x="168" y="42" width="38" height="28" rx="4" fill="#d97706" stroke="#fde68a" stroke-width="2"/>
+    <!-- Mast & Junk Sail -->
+    <rect x="128" y="-82" width="8" height="150" fill="#47230b"/>
+    <path d="M136,-76 Q226,-24 206,52 Q166,38 136,50 Z" fill="url(#sail)" stroke="#8a6230" stroke-width="2.4"/>
+    <path d="M136,-46 L205,-34 M136,-16 L212,-4 M136,14 L208,24" stroke="#9e743c" stroke-width="2"/>
+    <!-- Golden Pennant -->
+    <polygon points="132,-84 176,-76 132,-68" fill="#dc2626"/>
+  </g>
+  <!-- Decorative Brass Corner Frame -->
+  <rect x="10" y="10" width="940" height="520" rx="14" fill="none" stroke="#e5be67" stroke-width="3" opacity="0.65"/>
+</svg>

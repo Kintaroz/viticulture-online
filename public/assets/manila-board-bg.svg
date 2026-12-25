@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" width="1200" height="750">
+  <defs>
+    <radialGradient id="bayWater" cx="50%" cy="52%" r="62%">
+      <stop offset="0%" stop-color="#19788e"/>
+      <stop offset="52%" stop-color="#0f5369"/>
+      <stop offset="100%" stop-color="#093142"/>
+    </radialGradient>
+    <linearGradient id="sand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#dfc38c"/>
+      <stop offset="100%" stop-color="#a8834b"/>
+    </linearGradient>
+    <linearGradient id="pierWood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8b5a2b"/>
+      <stop offset="100%" stop-color="#543214"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="750" fill="url(#bayWater)"/>
+  <!-- Subtle Nautical Depth Contours & Latitude Lines -->
+  <g stroke="#7be0ec" stroke-opacity="0.1" fill="none">
+    <ellipse cx="600" cy="400" rx="460" ry="260" stroke-width="2" stroke-dasharray="10 8"/>
+    <ellipse cx="600" cy="400" rx="320" ry="180" stroke-width="1.5"/>
+    <line x1="0" y1="250" x2="1200" y2="250" stroke-width="1"/>
+    <line x1="0" y1="500" x2="1200" y2="500" stroke-width="1"/>
+    <line x1="300" y1="0" x2="300" y2="750" stroke-width="1"/>
+    <line x1="600" y1="0" x2="600" y2="750" stroke-width="1"/>
+    <line x1="900" y1="0" x2="900" y2="750" stroke-width="1"/>
+  </g>
+  <!-- Upper-Left Shipyard Cove Shoreline -->
+  <path d="M0,0 L430,0 Q390,95 270,132 Q145,168 0,210 Z" fill="url(#sand)" opacity="0.88"/>
+  <path d="M0,0 L395,0 Q355,74 245,108 Q130,136 0,175 Z" fill="#4d6b3c" opacity="0.72"/>
+  <rect x="40" y="120" width="170" height="22" rx="4" fill="url(#pierWood)" transform="rotate(-12 40 120)"/>
+  <!-- Upper-Right Stone Manila Harbor Pier -->
+  <path d="M770,0 L1200,0 L1200,225 Q1060,170 925,135 Q815,102 770,0 Z" fill="url(#sand)" opacity="0.9"/>
+  <path d="M815,0 L1200,0 L1200,185 Q1070,132 950,104 Q855,78 815,0 Z" fill="#6b5d47" opacity="0.78"/>
+  <rect x="940" y="100" width="210" height="32" rx="5" fill="#bfa985" stroke="#6c593e" stroke-width="2" transform="rotate(14 940 100)"/>
+  <!-- Lower-Left Pirate Cove Rocks -->
+  <path d="M0,565 Q125,585 210,660 Q255,705 290,750 L0,750 Z" fill="#3b3634" opacity="0.82"/>
+  <ellipse cx="145" cy="655" rx="52" ry="26" fill="#2a2422" opacity="0.72"/>
+  <!-- Lower-Right Compass Rose & Lighthouse Peninsula -->
+  <path d="M930,750 Q985,665 1075,610 Q1145,575 1200,560 L1200,750 Z" fill="url(#sand)" opacity="0.85"/>
+  <g transform="translate(1075,665)" opacity="0.42" stroke="#f7df9d" fill="none">
+    <circle r="54" stroke-width="2"/>
+    <circle r="42" stroke-width="1" stroke-dasharray="4 4"/>
+    <polygon points="0,-52 10,-10 52,0 10,10 0,52 -10,10 -52,0 -10,-10" fill="#f7df9d" fill-opacity="0.35" stroke-width="1.5"/>
+  </g>
+  <!-- Soft Wave Ripples across Bay -->
+  <g fill="none" stroke="#93ecfa" stroke-opacity="0.16" stroke-width="2">
+    <path d="M180,285 Q240,275 300,285 T420,285"/>
+    <path d="M720,330 Q780,320 840,330 T960,330"/>
+    <path d="M350,490 Q420,478 490,490 T630,490"/>
+    <path d="M680,565 Q740,555 800,565 T920,565"/>
+  </g>
+  <rect x="8" y="8" width="1184" height="734" rx="16" fill="none" stroke="#d8b263" stroke-width="3" opacity="0.45"/>
+</svg>

@@ -235,11 +235,11 @@ button, input { font-family: inherit; }
 .btn-ghost { background: transparent; color: var(--ink-muted); }
 .btn-pass { background: #4a372d; color: #fff; font-weight: 600; }
 
-/* Game Selector Hub on Lobby */
+/* Game Selector Hub on Lobby (5 Games Responsive Grid) */
 .game-selector-hub {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 10px;
   margin-bottom: 16px;
 }
 
@@ -3376,8 +3376,28 @@ body.is-touch-layout .viti-mat-expand-btn,
   border-color: #16a34a;
   color: #166534;
 }
+.shark-mode-pills {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.game-type-badge.manila {
+  background: linear-gradient(135deg, #0f5369, #b45309);
+  color: #fff;
+}
+.game-type-badge.shark {
+  background: linear-gradient(135deg, #0f172a, #ca8a04);
+  color: #fef08a;
+}
+.hero-banner.manila-theme {
+  background: linear-gradient(135deg, #0b3a4f 0%, #155e75 55%, #8c4a19 100%);
+}
+.hero-banner.shark-theme {
+  background: linear-gradient(135deg, #081224 0%, #172d4e 55%, #78500b 100%);
+}
 @media (max-width: 480px) {
-  .azul-opt-pills {
+  .azul-opt-pills,
+  .shark-mode-pills {
     grid-template-columns: repeat(2, 1fr);
   }
 }

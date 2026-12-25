@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320">
+    <defs>
+      <radialGradient id="g" cx="50%" cy="46%" r="58%">
+        <stop offset="0%" stop-color="#3b82f6"/>
+        <stop offset="55%" stop-color="#17428f"/>
+        <stop offset="100%" stop-color="#091b42"/>
+      </radialGradient>
+      <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#fff0b5"/>
+        <stop offset="50%" stop-color="#d4a03a"/>
+        <stop offset="100%" stop-color="#8b5d12"/>
+      </linearGradient>
+    </defs>
+    <rect width="320" height="320" rx="20" fill="url(#g)"/>
+    <rect x="12" y="12" width="296" height="296" rx="14" fill="none" stroke="url(#gold)" stroke-width="4"/>
+    <rect x="22" y="22" width="276" height="276" rx="10" fill="none" stroke="#f7e2a8" stroke-width="1.2" stroke-dasharray="6 4" opacity="0.6"/>
+    <!-- Ornate Corner Flourishes -->
+    <g fill="url(#gold)" opacity="0.88">
+      <circle cx="28" cy="28" r="6"/><circle cx="292" cy="28" r="6"/>
+      <circle cx="28" cy="292" r="6"/><circle cx="292" cy="292" r="6"/>
+    </g>
+    <circle cx="160" cy="160" r="98" fill="#000" fill-opacity="0.24" stroke="#93c5fd" stroke-width="2.5" stroke-opacity="0.7"/>
+    
+    <g transform="translate(160,160)">
+      <ellipse cx="0" cy="68" rx="76" ry="16" fill="#040d21" opacity="0.6"/>
+      <!-- Flowing Royal Brocade Silk Ribbons & Roll -->
+      <path d="M-76,34 C-48,-52 24,-54 78,-12 C48,36 -18,64 -76,34 Z" fill="#2563eb" stroke="#bfdbfe" stroke-width="3"/>
+      <path d="M-66,52 C-18,-26 42,-28 74,26 C26,68 -24,78 -66,52 Z" fill="#1d4ed8" stroke="#93c5fd" stroke-width="2.5"/>
+      <path d="M-54,-22 C-10,-62 46,-56 64,-24 C22,-4 -20,2 -54,-22 Z" fill="#60a5fa" opacity="0.72"/>
+      <!-- Gold Embroidery Motifs -->
+      <g fill="none" stroke="#fde047" stroke-width="2.2" opacity="0.9">
+        <path d="M-40,18 Q0,-12 42,8"/>
+        <circle cx="-12" cy="8" r="8"/><circle cx="22" cy="2" r="7"/>
+        <path d="M-24,38 Q12,24 44,34"/>
+      </g>
+    </g>
+  </svg>

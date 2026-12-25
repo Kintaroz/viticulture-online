@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320">
+    <defs>
+      <radialGradient id="g" cx="50%" cy="46%" r="58%">
+        <stop offset="0%" stop-color="#eab308"/>
+        <stop offset="55%" stop-color="#8f5b0b"/>
+        <stop offset="100%" stop-color="#3b2103"/>
+      </radialGradient>
+      <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#fff0b5"/>
+        <stop offset="50%" stop-color="#d4a03a"/>
+        <stop offset="100%" stop-color="#8b5d12"/>
+      </linearGradient>
+    </defs>
+    <rect width="320" height="320" rx="20" fill="url(#g)"/>
+    <rect x="12" y="12" width="296" height="296" rx="14" fill="none" stroke="url(#gold)" stroke-width="4"/>
+    <rect x="22" y="22" width="276" height="276" rx="10" fill="none" stroke="#f7e2a8" stroke-width="1.2" stroke-dasharray="6 4" opacity="0.6"/>
+    <!-- Ornate Corner Flourishes -->
+    <g fill="url(#gold)" opacity="0.88">
+      <circle cx="28" cy="28" r="6"/><circle cx="292" cy="28" r="6"/>
+      <circle cx="28" cy="292" r="6"/><circle cx="292" cy="292" r="6"/>
+    </g>
+    <circle cx="160" cy="160" r="98" fill="#000" fill-opacity="0.24" stroke="#fde047" stroke-width="2.5" stroke-opacity="0.7"/>
+    
+    <g transform="translate(160,160)">
+      <ellipse cx="0" cy="70" rx="70" ry="15" fill="#1f1001" opacity="0.6"/>
+      <!-- Golden Wild Ginseng Root & Red Silk Cord -->
+      <path d="M0,-66 C14,-46 18,-18 14,10 C28,28 44,50 38,68 C22,56 10,38 2,26 C-8,42 -22,62 -38,66 C-38,44 -20,26 -14,8 C-20,-18 -14,-46 0,-66 Z" fill="#f3c969" stroke="#fef9c3" stroke-width="2.8"/>
+      <path d="M-12,-20 C-36,-10 -52,6 -58,24 M14,-16 C38,-6 54,10 60,26" fill="none" stroke="#eab308" stroke-width="6" stroke-linecap="round"/>
+      <!-- Red Silk Tie -->
+      <rect x="-18" y="-12" width="36" height="10" rx="5" fill="#dc2626" stroke="#fca5a5" stroke-width="1.5"/>
+      <path d="M12,-4 Q30,10 38,24 M6,-2 Q22,18 22,34" stroke="#ef4444" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      <!-- Glowing Leaf Sprout -->
+      <path d="M0,-64 Q-22,-84 -32,-68 Q-14,-56 0,-64 Z M0,-64 Q22,-84 32,-68 Q14,-56 0,-64 Z" fill="#4ade80" stroke="#dcfce7" stroke-width="1.5"/>
+    </g>
+  </svg>

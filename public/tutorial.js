@@ -44,7 +44,63 @@ function miniDiamond(color, { wild = false, size = 20 } = {}) {
 function renderGuideTab(gameType, ctx) {
   if (gameType === 'azul') return renderAzulGuide(ctx);
   if (gameType === 'loveletter') return renderLoveLetterGuide(ctx);
+  if (gameType === 'manila') return renderManilaGuide();
+  if (gameType === 'shark') return renderSharkGuide();
   return renderViticultureGuide();
+}
+
+function renderManilaGuide() {
+  return `
+    <div class="tut-section">
+      <div class="tut-goal-card tone-azul">
+        <div class="tut-goal-icon">⚓</div>
+        <div>
+          <h4>${L('เป้าหมายของเกม Manila (มะนิลา)', '马尼拉游戏目标')}</h4>
+          <p>${L(
+            'ทำกำไรให้ได้มากที่สุดจากการค้าขายสินค้าเถื่อน 4 ชนิด (<strong>โสม 18, จันทน์เทศ 24, ผ้าไหม 30, หยก 36</strong>) เมื่อมีสินค้าใดราคาตลาดมืดแตะ <strong>30 เปโซ</strong> เกมจบลงทันที — นับเงินสด + มูลค่าหุ้น − หนี้จำนอง (15/ใบ) ใครรวยที่สุดชนะ!',
+            '通过投资 4 种黑市货物（<strong>人参 18、肉豆蔻 24、丝绸 30、玉石 36</strong>）与海运押注赚取暴利！一旦有任意货物黑市价格达到 <strong>30 比索</strong> 立即结束，现金 + 股票市值 − 抵押罚金 (15/张) 最高者获胜！'
+          )}</p>
+        </div>
+      </div>
+      <div class="tut-grid-2">
+        <div class="tut-step-card">
+          <div class="tut-step-badge spring">1. ${L('ประมูลเจ้าท่า & จัดเรือ', '竞拍港务长与布船')}</div>
+          <p>${L('ผู้ชนะประมูลได้ซื้อหุ้น 1 ใบ (ขั้นต่ำ 5 เปโซ) เลือก 3 จาก 4 สินค้าขึ้นเรือ และกระจายจุดเริ่ม 0–5 ให้ผลรวมเท่ากับ <strong>9</strong>', '竞拍胜者可买 1 张股票（最低 5 比索），选 3 种货物装船并分配 0–5 的起始格（合计必须为 <strong>9</strong>）。')}</p>
+        </div>
+        <div class="tut-step-card">
+          <div class="tut-step-badge summer">2. ${L('วางลูกน้อง & ทอย 3 ครั้ง', '布人与 3 次掷骰')}</div>
+          <p>${L('ส่งลูกน้องขึ้นเรือ, ท่าเรือ A/B/C, อู่ซ่อม A/B/C, โจรสลัด (ช่อง 13), ต้นหนเรือ (±1/±2 ก่อนทอย 3) หรือประกันภัย (รับทันที +10 เปโซ แต่ต้องจ่ายค่าอู่ซ่อม!)', '派遣船员登船、押注港口/修船厂 A/B/C、海盗（13格触发）、领航员（第3掷前±1/±2）或保险公司（立得+10但须赔付船厂！）。')}</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSharkGuide() {
+  return `
+    <div class="tut-section">
+      <div class="tut-goal-card tone-ll">
+        <div class="tut-goal-icon">🦈</div>
+        <div>
+          <h4>${L('เป้าหมายของเกม Shark (ชาร์ค)', '鲨鱼大亨游戏目标')}</h4>
+          <p>${L(
+            'บริหารพอร์ตหุ้น 4 บริษัทมหาชน (แดง / น้ำเงิน / เขียว / เหลือง) ทอยลูกเต๋า 2 ลูกวางตึก 2.5D ลงตารางเมือง 10×10 ดันราคาหุ้นรับเงินปันผล และกลืนกิจการคู่แข่ง — จบเกมเมื่อบริษัทใดวางครบ 15 ตึก, หุ้นแตะ <strong>$15K</strong>, หรือหุ้นหมดตลาด ใครทรัพย์สินรวมสูงสุดชนะ!',
+            '操盘四大上市公司（红/蓝/绿/黄），掷双骰在 10×10 都市建造 2.5D 大楼推高股价领分红并吞并对手！当任一公司建满 15 栋、股价达 <strong>$15K</strong> 或 64 股售罄时清算，总资产最高者胜！'
+          )}</p>
+        </div>
+      </div>
+      <div class="tut-grid-2">
+        <div class="tut-step-card">
+          <div class="tut-step-badge spring">1. ${L('กลุ่มตึก & ราคาหุ้น', '楼群与股价计算')}</div>
+          <p>${L('เฉพาะกลุ่มตึกสีเดียวกันที่ติดกัน <strong>≥2 หลัง</strong> จะนับเป็นราคาหุ้นหลังละ <strong>$1K</strong> (ตึกแรกสุดของบริษัทเปิดที่ $1K) ทุกครั้งที่ราคาขึ้น ผู้ถือหุ้นรับปันผลทันที!', '仅 <strong>≥2 栋</strong> 同色相连楼群计入股价（每栋 <strong>$1K</strong>；公司首栋孤楼开盘价 $1K）。股价每涨，股东立即按涨幅领现金分红！')}</p>
+        </div>
+        <div class="tut-step-card">
+          <div class="tut-step-badge winter">2. ${L('ฉลามกลืนกิจการ (Takeover)', '鲨鱼吞并 (Takeover)')}</div>
+          <p>${L('ห้ามวางชนกลุ่มต่างสีที่ใหญ่กว่าหรือเท่ากัน — แต่ถ้ากลุ่มเรา <strong>ใหญ่กว่า</strong> จะกลืนตึกคู่แข่งหายไปทันที และผู้ถือหุ้นนั้นต้องจ่ายคืนธนาคารตามราคาที่ร่วง!', '不能紧邻更大或相等的异色楼群；但只要己方规模<strong>严格更大</strong>，立即吞并移除对手楼群，对方股东必须按跌幅赔钱给银行！')}</p>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 function renderViticultureGuide() {
@@ -250,7 +306,39 @@ function renderLoveLetterGuide(ctx) {
 function renderExamplesTab(gameType, ctx) {
   if (gameType === 'azul') return renderAzulExamples(ctx);
   if (gameType === 'loveletter') return renderLoveLetterExamples(ctx);
+  if (gameType === 'manila') return renderManilaExamples();
+  if (gameType === 'shark') return renderSharkExamples();
   return renderViticultureExamples();
+}
+
+function renderManilaExamples() {
+  return `
+    <div class="tut-section">
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge spring">⛵ ${L('ตัวอย่าง Manila: จัดเรือ & แบ่งเงินรางวัล', '马尼拉示例：布船与奖金分配')}</span></div>
+        <div class="tut-example-flow">
+          <div class="tut-ex-node"><div class="tut-ex-title">👑 ${L('เจ้าท่าตั้งเรือรวม 9', '港务长分配起点=9')}</div><p>${L('ถือหุ้นหยก 2 ใบ → วางเรือหยกที่ <strong>ช่อง 5</strong>, ผ้าไหม ช่อง 3, โสม ช่อง 1 (5+3+1=9)', '手握 2 张玉石股 → 玉石放 <strong>5格</strong>、丝绸 3格、人参 1格 (5+3+1=9)')}</p></div>
+          <div class="tut-ex-arrow">➜</div>
+          <div class="tut-ex-node"><div class="tut-ex-title">🎲 ${L('ทอย 3 รอบถึง 14+', '3次掷骰抵 14+')}</div><p>${L('เรือหยกถึงท่า! มีลูกน้องนั่งอยู่ 3 คน → หารรางวัล 36÷3 = <strong>คนละ 12 เปโซ</strong> + หุ้นหยกขึ้นราคา!', '玉石成功进港！船上 3 名船员平分 36÷3 = <strong>每人 12 比索</strong>，且玉石黑市涨价！')}</p></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSharkExamples() {
+  return `
+    <div class="tut-section">
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge winter">🦈 ${L('ตัวอย่าง Shark: ปันผล & กลืนกิจการ!', '鲨鱼示例：拉升分红与吞并！')}</span></div>
+        <div class="tut-example-flow">
+          <div class="tut-ex-node"><div class="tut-ex-title">💹 ${L('ซื้อหุ้นแดง 3 ใบก่อนทอย', '掷骰前先买 3 股红')}</div><p>${L('แดงราคา $2K (มีกลุ่ม 2 ตึก) ซื้อ 3 ใบจ่าย $6K', '红股价 $2K（2连楼），花 $6K 买入 3 股')}</p></div>
+          <div class="tut-ex-arrow">➜</div>
+          <div class="tut-ex-node"><div class="tut-ex-title">🏗️ ${L('วางแดงเชื่อมกลุ่ม = 3 ตึก ชนเขียว 2 ตึก!', '红扩至 3 连楼并撞击绿 2 连楼！')}</div><p>${L('แดงขึ้น $3K (+1K×3 = +$3K ปันผล + $3K โบนัส) • <strong>🦈 กลืนเขียว 2 ตึกหายวับ!</strong>', '红涨至 $3K（获 $3K 分红 + $3K 建楼奖）• <strong>🦈 吞并绿色 2 栋楼令绿股崩盘！</strong>')}</p></div>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 function renderViticultureExamples() {
@@ -463,7 +551,140 @@ function renderLoveLetterExamples(ctx) {
 function getDrills(gameType) {
   if (gameType === 'azul') return getAzulDrills();
   if (gameType === 'loveletter') return getLoveLetterDrills();
+  if (gameType === 'manila') return getManilaDrills();
+  if (gameType === 'shark') return getSharkDrills();
   return getViticultureDrills();
+}
+
+function getManilaDrills() {
+  return [
+    {
+      id: 'm1',
+      title: L('ภารกิจ 1/4: กฎจัดตำแหน่งเริ่มต้นของเรือ 3 ลำ', '练习 1/4：港务长布船起点规则'),
+      prompt: L('คุณชนะประมูลเจ้าท่า! ชุดตำแหน่งเรือทั้ง 3 ลำใดที่ <strong>ถูกต้องตามกติกา</strong> (แต่ละลำ 0–5, ผลรวม = 9)?', '你竞拍成为港务长！以下哪组 3 艘船起始格数<strong>符合规则</strong>（每艘 0–5，合计 = 9）？'),
+      renderWidget(st) {
+        const opts = [
+          { id: 'a', txt: '5, 3, 1 (= 9)' },
+          { id: 'b', txt: '6, 2, 1 (= 9)' },
+          { id: 'c', txt: '4, 4, 3 (= 11)' },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.id ? (o.id === 'a' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.id}">${o.txt}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'a'
+          ? { ok: true, msg: L('✅ ถูกต้อง! ทุกเรืออยู่ระหว่าง 0–5 และรวมกันได้ 9 พอดี', '✅ 正确！每艘都在 0–5 之间且总和恰好为 9。') }
+          : { ok: false, msg: L('❌ แต่ละลำวางได้สูงสุดแค่ช่อง 5 และผลรวมต้องเท่ากับ 9 พอดี!', '❌ 每艘船最多放 5 格，且 3 艘合计必须等于 9！') };
+      },
+    },
+    {
+      id: 'm2',
+      title: L('ภารกิจ 2/4: ช่องอันตรายของโจรสลัด!', '练习 2/4：海盗触发格是哪一格？'),
+      prompt: L('เรือสินค้าต้องจอดตรงช่องหมายเลขใด โจรสลัดจึงจะบุกขึ้นเรือหรือปล้นสินค้าได้?', '货船停在哪一格时，海盗可以登船或洗劫货物？'),
+      renderWidget(st) {
+        return `<div class="tut-choice-stack">${['12', '13', '14'].map((n) => `<button type="button" class="tut-sim-btn ${String(st.picked) === n ? (n === '13' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${n}">${L(`ช่อง ${n}`, `第 ${n} 格`)}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === '13'
+          ? { ok: true, msg: L('✅ แม่นมาก! ช่อง 13 คือแนวหินโจรสลัด ส่วนช่อง 14 คือเข้าท่าเรือมะนิลาปลอดภัย!', '✅ 精准！第 13 格是海盗埋伏区，到达 14 格才安全进港！') }
+          : { ok: false, msg: L('❌ คำตอบคือ ช่อง 13 พอดี! (14 คือถึงท่าเรือแล้ว, ≤12 คือจมลงอู่)', '❌ 正确格是第 13 格！（14 格已安全进港，≤12 格进修船厂）') };
+      },
+    },
+    {
+      id: 'm3',
+      title: L('ภารกิจ 3/4: กฎบริษัทประกันภัย (+10 เปโซ)', '练习 3/4：保险公司的收益与风险'),
+      prompt: L('เมื่อวางลูกน้องที่บริษัทประกันภัย คุณได้เงินฟรีทันที +10 เปโซ แต่ต้องรับผิดชอบอะไรตอนจบรอบ?', '派人进保险公司立得 +10 比索，但本航次结束时必须承担什么支出？'),
+      renderWidget(st) {
+        const opts = [
+          { id: 'shipyard', txt: L('จ่ายรางวัลให้ช่องอู่ซ่อมเรือ (Shipyard) ที่เรือล่ม', '赔付所有修船厂 (Shipyard) 失事格奖金') },
+          { id: 'harbor', txt: L('จ่ายรางวัลให้ช่องท่าเรือ (Harbor) ที่เรือเข้าท่า', '支付所有港口 (Harbor) 进港奖金') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.id ? (o.id === 'shipyard' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.id}">${o.txt}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'shipyard'
+          ? { ok: true, msg: L('✅ ถูกต้อง! ถ้าเรือเข้าท่าหมด 3 ลำ คุณเก็บ 10 เปโซเข้ากระเป๋าฟรีๆ เลย!', '✅ 正确！如果 3 艘船全部安全进港，10 比索全额净赚！') }
+          : { ok: false, msg: L('❌ บริษัทประกันภัยจ่ายค่าซ่อมเรือให้ช่องอู่ซ่อมเรือ (Shipyard) เท่านั้นครับ!', '❌ 保险公司只赔付进修船厂 (Shipyard) 的失事船只！') };
+      },
+    },
+    {
+      id: 'm4',
+      title: L('ภารกิจ 4/4: เงื่อนไขจบเกม Manila', '练习 4/4：马尼拉终局触发条件'),
+      prompt: L('เกม Manila จะจบลงทันทีเมื่อมีสินค้าใดบนกระดานตลาดมืดราคาขึ้นไปแตะกี่เปโซ?', '黑市行情表中任意一种货物达到多少比索时，游戏立刻结束？'),
+      renderWidget(st) {
+        return `<div class="tut-choice-stack">${['20', '30', '50'].map((n) => `<button type="button" class="tut-sim-btn ${String(st.picked) === n ? (n === '30' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${n}">${n} ${L('เปโซ', '比索')}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === '30'
+          ? { ok: true, msg: L('🎉 ครบทั้ง 4 ข้อแล้ว! 0 → 5 → 10 → 20 → 30 เปโซ พร้อมลุยอ่าวมะนิลาได้เลย!', '🎉 全部通关！黑市阶梯 0 → 5 → 10 → 20 → 30 比索，准备起航吧！') }
+          : { ok: false, msg: L('❌ ราคาสูงสุดบนกระดานตลาดมืดคือ 30 เปโซครับ!', '❌ 黑市最高价是 30 比索！') };
+      },
+    },
+  ];
+}
+
+function getSharkDrills() {
+  return [
+    {
+      id: 's1',
+      title: L('ภารกิจ 1/4: คำนวณราคาหุ้นจากกลุ่มตึก', '练习 1/4：根据楼群计算股价'),
+      prompt: L('บริษัทสีแดงมีกลุ่มตึกติดกัน <strong>4 หลัง</strong> หนึ่งกลุ่ม และอีกกลุ่มติดกัน <strong>3 หลัง</strong> (รวมมีตึกเดี่ยวอีก 1 หลัง) — ราคาหุ้นแดงคือกี่พันดอลลาร์?', '绯红公司有 1 处 <strong>4连楼</strong>、1 处 <strong>3连楼</strong>，以及 1 栋孤立独楼 —— 当前红股价是多少？'),
+      renderWidget(st) {
+        return `<div class="tut-choice-stack">${['$4K', '$7K', '$8K'].map((v) => `<button type="button" class="tut-sim-btn ${st.picked === v ? (v === '$7K' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${v}">${v}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === '$7K'
+          ? { ok: true, msg: L('✅ ถูกต้อง! นับเฉพาะกลุ่ม ≥2 หลัง (4 + 3 = $7K) ตึกเดี่ยวไม่นับเพิ่มราคา!', '✅ 正确！仅计算 ≥2 栋的连片楼群 (4 + 3 = $7K)，孤楼不计价！') }
+          : { ok: false, msg: L('❌ ตึกเดี่ยวขนาด 1 ไม่นับรวมในราคาหุ้น — ต้องเป็น 4 + 3 = $7K ครับ!', '❌ 孤立单楼不计入股价，应为 4 + 3 = $7K！') };
+      },
+    },
+    {
+      id: 's2',
+      title: L('ภารกิจ 2/4: กฎฉลามกลืนกิจการ (Takeover)', '练习 2/4：鲨鱼吞并判定'),
+      prompt: L('กลุ่มสีน้ำเงินขนาด <strong>3 หลัง</strong> ขยายเพิ่ม 1 หลังเป็น <strong>4 หลัง</strong> ไปติดกับกลุ่มสีเขียวขนาด <strong>3 หลัง</strong> — จะเกิดอะไรขึ้น?', '蔚蓝 <strong>3连楼</strong> 扩建到 <strong>4连楼</strong> 并紧邻翡翠 <strong>3连楼</strong> —— 会发生什么？'),
+      renderWidget(st) {
+        const opts = [
+          { id: 'swallow', txt: L('🦈 น้ำเงินกลืนเขียว! ตึกเขียว 3 หลังหายไปและผู้ถือหุ้นเขียวต้องจ่ายคืนธนาคาร', '🦈 蓝吞并绿！绿 3 栋楼被移除且绿股股东按跌幅赔钱') },
+          { id: 'illegal', txt: L('🚫 วางไม่ได้ ผิดกติกา', '🚫 违反规则，禁止放置') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.id ? (o.id === 'swallow' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.id}">${o.txt}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'swallow'
+          ? { ok: true, msg: L('✅ เยี่ยมมาก! เพราะ 4 > 3 กลุ่มที่ใหญ่กว่ากลืนกลุ่มต่างสีที่เล็กกว่าทันที!', '✅ 完美！因为 4 > 3，严格更大的楼群会吞并移除相邻的较小异色楼群！') }
+          : { ok: false, msg: L('❌ วางได้ครับ! ห้ามชนเฉพาะกลุ่มที่ "เท่ากันหรือใหญ่กว่า" แต่ 4 ใหญ่กว่า 3 จึงกลืนได้เลย!', '❌ 可以放！只有等于或更大时才禁止，4 > 3 会直接吞并！') };
+      },
+    },
+    {
+      id: 's3',
+      title: L('ภารกิจ 3/4: โควตาซื้อหุ้นต่อตา', '练习 3/4：每回合购股上限'),
+      prompt: L('ใน 1 ตาของคุณ (รวมก่อนและหลังทอยลูกเต๋า) สามารถซื้อหุ้นได้สูงสุดกี่ใบ?', '在你自己的 1 个回合内（含掷骰前后），最多可买几股？'),
+      renderWidget(st) {
+        return `<div class="tut-choice-stack">${['3', '5', '10'].map((n) => `<button type="button" class="tut-sim-btn ${String(st.picked) === n ? (n === '5' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${n}">${n} ${L('ใบ (ขายได้ไม่จำกัด)', '股（卖出不限）')}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === '5'
+          ? { ok: true, msg: L('✅ ถูกต้อง! ซื้อได้สูงสุด 5 ใบ/ตา แต่ขายหุ้นทำกำไรได้ไม่จำกัดจำนวน!', '✅ 正确！每回合最多买 5 股，卖出则不限数量！') }
+          : { ok: false, msg: L('❌ โควตาซื้อหุ้นสูงสุดคือ 5 ใบต่อตาครับ!', '❌ 每回合最多购买 5 股！') };
+      },
+    },
+    {
+      id: 's4',
+      title: L('ภารกิจ 4/4: ตึกดำพิเศษ (รุ่นใหม่ 2022)', '练习 4/4：2022 新版黑塔效果'),
+      prompt: L('เมื่อทอยได้ ⬛ ตึกดำพิเศษและวางลงช่องเดี่ยวๆ คุณจะได้โบนัสทันทีอย่างไร?', '掷出 ⬛ 黑塔并孤立放置时，你会立刻获得什么奖励？'),
+      renderWidget(st) {
+        const opts = [
+          { id: 'maxcash', txt: L('รับเงินสดเท่าราคาหุ้นบริษัทที่แพงที่สุด + ตึกดำจะแปลงสีเมื่อมีบริษัทมาเชื่อม!', '获得等同当前最高股价的现金 + 日后被相连公司吸收变色！') },
+          { id: 'block', txt: L('ไม่ได้เงิน เป็นเพียงตึกบล็อกถาวร', '无现金奖励，仅作永久路障') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.id ? (o.id === 'maxcash' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.id}">${o.txt}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'maxcash'
+          ? { ok: true, msg: L('🎉 ผ่านครบ 4 ด่าน Shark แล้ว! (ส่วนตึกเทา ⬜ คือตึกบล็อกถาวร) พร้อมลุยตลาดหุ้นได้เลย!', '🎉 通关全部 4 关！（灰塔 ⬜ 才是永久路障）现在去纵横股市吧！') }
+          : { ok: false, msg: L('❌ อันนั้นคือตึกเทา (⬜) ครับ — ตึกดำ (⬛) ให้เงินสดเท่าราคาหุ้นแพงสุดและดูดเชื่อมสีได้!', '❌ 那是灰塔 (⬜) 的效果；黑塔 (⬛) 会奖最高股价现金且可被公司吸收！') };
+      },
+    },
+  ];
 }
 
 function getViticultureDrills() {
@@ -1117,7 +1338,7 @@ function renderPracticeTab(gameType, state) {
 // MAIN UNIFIED MODAL CONTROLLER
 // ============================================================
 export function openGameGuideModal(gameType, ctx, { initialTab = 'guide' } = {}) {
-  const safeGame = gameType === 'azul' ? 'azul' : gameType === 'loveletter' ? 'loveletter' : 'viticulture';
+  const safeGame = ['azul', 'loveletter', 'manila', 'shark'].includes(gameType) ? gameType : 'viticulture';
   activeGuideState = {
     gameType: safeGame,
     tab: initialTab === 'examples' || initialTab === 'practice' ? initialTab : 'guide',
@@ -1160,6 +1381,8 @@ function renderActiveGuideModal() {
             <button type="button" class="tut-game-pill ${st.gameType === 'viticulture' ? 'active' : ''}" data-tut-game="viticulture">${t('gameBadge_viticulture')}</button>
             <button type="button" class="tut-game-pill ${st.gameType === 'azul' ? 'active' : ''}" data-tut-game="azul">${t('gameBadge_azul')}</button>
             <button type="button" class="tut-game-pill ${st.gameType === 'loveletter' ? 'active' : ''}" data-tut-game="loveletter">${t('gameBadge_loveletter')}</button>
+            <button type="button" class="tut-game-pill ${st.gameType === 'manila' ? 'active' : ''}" data-tut-game="manila">${t('gameBadge_manila')}</button>
+            <button type="button" class="tut-game-pill ${st.gameType === 'shark' ? 'active' : ''}" data-tut-game="shark">${t('gameBadge_shark')}</button>
           </div>
           ${renderLangSwitcherHtml('tut-lang', true)}
         </div>
@@ -1363,6 +1586,31 @@ export function getLiveCoachTip(snapshot) {
     return L('⏳ รอคู่แข่งลงการ์ด... สังเกตไพ่ที่คู่แข่งทิ้งเพื่อเดาว่าเขาน่าจะถืออะไรในมือ', '⏳ 等待对手出牌……留意对手弃掉的卡牌，推理他们手里的秘密底牌！');
   }
 
+  if (gt === 'manila') {
+    if (game.phase === 'auction') {
+      return L('🔨 ประมูลเจ้าท่า: ชนะแล้วได้ซื้อหุ้น 1 ใบ (ขั้นต่ำ 5 เปโซ) และตั้งตำแหน่งเรือ 3 ลำ — อย่าประมูลสูงเกิน ~12–15 เปโซถ้าไม่มีหุ้นเยอะ!', '🔨 竞拍港务长：赢家可买 1 张股票并安排 3 艘船起点——手头股票不多时别溢价超过 12–15 比索！');
+    }
+    if (game.phase === 'harbor_setup') {
+      return L('⛵ เจ้าท่าจัดเรือ: ซื้อหุ้นที่ราคาถูก (5–10 เปโซ) แล้ววางเรือที่คุณถือหุ้นไว้ช่อง 4–5 เพื่อเพิ่มโอกาสเข้าท่าสูงถึง 80%+!', '⛵ 港务长布船：优先买低价股 (5–10)，并把你持股最多的货船放在 4–5 格，进港概率超 80%！');
+    }
+    if (game.phase === 'place') {
+      return L('👥 ช่วงวางลูกน้อง: ดูค่า % โอกาสเข้าท่าบนเรือแต่ละลำ หรือลงช่องประกันภัย (+10 ฟรี) หากเรือทุกำอยู่ใกล้ท่า!', '👥 派遣船员：参考各船的进港概率 % 登船，若三艘船都靠前可抢保险公司立拿 +10！');
+    }
+    return L('🎲 ลุ้นลูกเต๋าเดินเรือ! ช่อง 14+ เข้าท่าเรือสำเร็จ • ช่อง 13 โจรสลัดทำงาน • ≤12 ล่มเข้าอู่ซ่อม', '🎲 掷骰航行！14+ 进港分红 • 13 格触发海盗 • ≤12 进修船厂！');
+  }
+
+  if (gt === 'shark') {
+    if (game.phase === 'trade_before') {
+      return L('💹 ก่อนทอยเต๋า: ซื้อหุ้นบริษัทราคาถูก ($1K–$3K) ที่มีตึกใกล้เชื่อมกันไว้ล่วงหน้า ถ้าทอยได้สีนั้นจะรับเงินปันผลทันที!', '💹 掷骰前：可提前买入便宜 ($1K–$3K) 且有连片潜力的股票，掷中该色立刻吃分红！');
+    }
+    if (game.phase === 'place_building') {
+      return L('🏗️ ช่วงวางตึก: เอาเมาส์ชี้ช่องสีทองเพื่อดูพรีวิวโบนัสและจังหวะ 🦈 กลืนกิจการคู่แข่งก่อนคลิกวาง!', '🏗️ 建楼阶段：鼠标悬停金色格可实时预览奖金与 🦈 吞并对手的效果，再点击落子！');
+    }
+    if (game.phase === 'trade_after') {
+      return L('💹 หลังวางตึก: นำเงินสดไปลงทุนซื้อหุ้นบริษัทที่เป็นกลุ่มใหญ่ปลอดภัย (เหลือสิทธิ์ซื้อรวม 5 ใบ/ตา) แล้วกดจบตา!', '💹 建楼后：把现金投入安全强势的龙头股（每回合最多买 5 股），然后点击结束回合！');
+    }
+  }
+
   // Viticulture
   if (game.phase === 'setup') {
     return L('🏡 เตรียมตัวเริ่มเกม: เลือกมรดกจากการ์ด Papa (รับเงินเพิ่ม หรือรับสิ่งก่อสร้างฟรีเพื่อเริ่มสร้างไร่องุ่น!)', '🏡 开局准备：选择父亲卡遗产（拿额外里拉，或直接免费获得起始建筑！）。');
@@ -1409,11 +1657,13 @@ export function renderCoachBarHtml(snapshot) {
 
 export function getTutorialSelfCheck() {
   return {
-    games: ['viticulture', 'azul', 'loveletter'],
+    games: ['viticulture', 'azul', 'loveletter', 'manila', 'shark'],
     drillCounts: {
       viticulture: getViticultureDrills().length,
       azul: getAzulDrills().length,
       loveletter: getLoveLetterDrills().length,
+      manila: getManilaDrills().length,
+      shark: getSharkDrills().length,
     },
     lang: getLang(),
   };

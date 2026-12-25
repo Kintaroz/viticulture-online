@@ -43,6 +43,41 @@ import {
   createLoveLetterGame,
   sanitizeLoveLetterStateForPlayer,
 } from './loveletter.js';
+import {
+  MANILA_BOARD_SPACES,
+  MANILA_BOT_DIFFICULTIES,
+  MANILA_BOT_DIFFICULTY_ORDER,
+  MANILA_PRICE_STEPS,
+  MANILA_WARES,
+  MANILA_WARE_META,
+  applyManilaAction,
+  computeManilaBotAction,
+  createManilaGame,
+  getManilaCurrentPlayer,
+  normalizeManilaBotDifficulty,
+  sanitizeManilaStateForPlayer,
+} from './manila.js';
+import {
+  SHARK_BOT_DIFFICULTIES,
+  SHARK_BOT_DIFFICULTY_ORDER,
+  SHARK_COMPANIES,
+  SHARK_COMPANY_META,
+  SHARK_GRID_SIZE,
+  SHARK_MAX_BUILDINGS,
+  SHARK_MAX_BUYS_PER_TURN,
+  SHARK_MAX_PRICE,
+  SHARK_MODES,
+  SHARK_SHARES_PER_COMPANY,
+  SHARK_STARTING_CASH,
+  SHARK_ZONES,
+  applySharkAction,
+  computeSharkBotAction,
+  createSharkGame,
+  getSharkCurrentPlayer,
+  normalizeSharkBotDifficulty,
+  normalizeSharkMode,
+  sanitizeSharkStateForPlayer,
+} from './shark.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, 'public');
@@ -422,6 +457,8 @@ const MAX_SPECTATORS = 20;
 function normalizeGameType(raw) {
   if (raw === 'azul') return 'azul';
   if (raw === 'loveletter') return 'loveletter';
+  if (raw === 'manila') return 'manila';
+  if (raw === 'shark') return 'shark';
   return 'viticulture';
 }
 
@@ -449,6 +486,28 @@ function getGameEngine(gameType) {
       computeBotAction: computeLoveLetterBotAction,
     };
   }
+  if (normalized === 'manila') {
+    return {
+      gameType: 'manila',
+      minPlayers: 3,
+      maxPlayers: 5,
+      createGame: createManilaGame,
+      applyAction: applyManilaAction,
+      sanitizeState: sanitizeManilaStateForPlayer,
+      computeBotAction: computeManilaBotAction,
+    };
+  }
+  if (normalized === 'shark') {
+    return {
+      gameType: 'shark',
+      minPlayers: 2,
+      maxPlayers: 6,
+      createGame: createSharkGame,
+      applyAction: applySharkAction,
+      sanitizeState: sanitizeSharkStateForPlayer,
+      computeBotAction: computeSharkBotAction,
+    };
+  }
   return {
     gameType: 'viticulture',
     minPlayers: 1,
@@ -469,6 +528,15 @@ function sanitizeGameOptions(gameType, raw) {
   }
   if (gt === 'azul') {
     return { botDifficulty: normalizeAzulBotDifficulty(raw?.botDifficulty, 'hard') };
+  }
+  if (gt === 'manila') {
+    return { botDifficulty: normalizeManilaBotDifficulty(raw?.botDifficulty, 'hard') };
+  }
+  if (gt === 'shark') {
+    return {
+      botDifficulty: normalizeSharkBotDifficulty(raw?.botDifficulty, 'hard'),
+      sharkMode: normalizeSharkMode(raw?.sharkMode),
+    };
   }
   return {};
 }
@@ -491,6 +559,16 @@ function getActiveThinkingPlayerIds(game, gameType) {
     if (game.pendingChancellor?.playerId) return [game.pendingChancellor.playerId];
     const cur = players[game.currentTurnIndex];
     return cur && !cur.eliminated ? [cur.id] : [];
+  }
+
+  if (gt === 'manila') {
+    const cur = getManilaCurrentPlayer(game);
+    return cur ? [cur.id] : [];
+  }
+
+  if (gt === 'shark') {
+    const cur = getSharkCurrentPlayer(game);
+    return cur ? [cur.id] : [];
   }
 
   // Viticulture
@@ -817,17 +895,40 @@ export function createApiHandler({
     if (!next) return;
 
     let delayMs = botDelayMs;
-    if (botDelayMs >= 200 && gameType === 'loveletter') {
-      const lp = room.game?.lastPlay;
-      const isDramatic = Boolean(
-        lp &&
-          ((lp.cardValue === 1 && lp.targetId) ||
-            (lp.cardValue === 3 && lp.targetId) ||
-            (lp.cardValue === 5 && lp.targetId) ||
-            (lp.cardValue === 7 && lp.targetId) ||
-            lp.eliminatedId)
-      );
-      delayMs = isDramatic ? 3100 : 1450;
+    if (botDelayMs >= 200) {
+      if (gameType === 'loveletter') {
+        const lp = room.game?.lastPlay;
+        const isDramatic = Boolean(
+          lp &&
+            ((lp.cardValue === 1 && lp.targetId) ||
+              (lp.cardValue === 3 && lp.targetId) ||
+              (lp.cardValue === 5 && lp.targetId) ||
+              (lp.cardValue === 7 && lp.targetId) ||
+              lp.eliminatedId)
+        );
+        delayMs = isDramatic ? 3100 : 1450 + randomInt(450);
+      } else if (gameType === 'manila') {
+        const actType = next.action?.type || '';
+        const justRolled = room.game?.lastEvent?.kind === 'roll_dice';
+        const rollBreath = justRolled ? 2200 : 0;
+        if (actType === 'roll_dice') delayMs = 1550 + randomInt(550);
+        else if (actType === 'setup_voyage' || actType === 'navigate' || actType === 'pirate_plunder') {
+          delayMs = 1750 + randomInt(650) + rollBreath;
+        } else if (actType === 'bid' || actType === 'pass_bid') {
+          delayMs = 1350 + randomInt(650);
+        } else {
+          delayMs = 1450 + randomInt(700) + rollBreath;
+        }
+      } else if (gameType === 'shark') {
+        const actType = next.action?.type || '';
+        if (actType === 'place_building') delayMs = 2150 + randomInt(700);
+        else if (actType === 'roll_dice') delayMs = 1150 + randomInt(500);
+        else if (actType === 'end_turn') delayMs = 850 + randomInt(350);
+        else delayMs = 1000 + randomInt(550); // buy/sell shares
+      } else {
+        // Humanized thinking pause for Azul & Viticulture bots too
+        delayMs = 1100 + randomInt(750);
+      }
     }
 
     const timer = setTimeout(async () => {
@@ -936,6 +1037,28 @@ export function createApiHandler({
             TARGET_TOKENS: LOVELETTER_TARGET_TOKENS,
             MODES: LOVELETTER_MODES,
           },
+          MANILA: {
+            WARES: MANILA_WARES,
+            WARE_META: MANILA_WARE_META,
+            PRICE_STEPS: MANILA_PRICE_STEPS,
+            BOARD_SPACES: MANILA_BOARD_SPACES,
+            BOT_DIFFICULTIES: MANILA_BOT_DIFFICULTIES,
+            BOT_DIFFICULTY_ORDER: MANILA_BOT_DIFFICULTY_ORDER,
+          },
+          SHARK: {
+            GRID_SIZE: SHARK_GRID_SIZE,
+            COMPANIES: SHARK_COMPANIES,
+            COMPANY_META: SHARK_COMPANY_META,
+            ZONES: SHARK_ZONES,
+            MODES: SHARK_MODES,
+            MAX_PRICE: SHARK_MAX_PRICE,
+            MAX_BUILDINGS: SHARK_MAX_BUILDINGS,
+            SHARES_PER_COMPANY: SHARK_SHARES_PER_COMPANY,
+            MAX_BUYS_PER_TURN: SHARK_MAX_BUYS_PER_TURN,
+            STARTING_CASH: SHARK_STARTING_CASH,
+            BOT_DIFFICULTIES: SHARK_BOT_DIFFICULTIES,
+            BOT_DIFFICULTY_ORDER: SHARK_BOT_DIFFICULTY_ORDER,
+          },
           realtime: serverless ? 'poll' : 'sse',
           storage: roomStore.type || 'memory',
           googleClientId: String(googleClientId || ''),
@@ -1014,7 +1137,11 @@ export function createApiHandler({
             ? `Azul รอบที่ ${roundOrYear} — ห้อง ${room.code}`
             : gameType === 'loveletter'
               ? `Love Letter รอบที่ ${roundOrYear} — ห้อง ${room.code}`
-              : `ปีที่ ${roundOrYear} — ห้อง ${room.code}`;
+              : gameType === 'manila'
+                ? `Manila เที่ยวเรือที่ ${roundOrYear} — ห้อง ${room.code}`
+                : gameType === 'shark'
+                  ? `Shark รอบที่ ${roundOrYear} — ห้อง ${room.code}`
+                  : `ปีที่ ${roundOrYear} — ห้อง ${room.code}`;
         const title = String(body.title || defaultTitle).trim().slice(0, 60);
         const saveData = {
           id: saveId,
