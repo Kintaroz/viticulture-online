@@ -799,9 +799,10 @@ export function renderSharkGame(root, snapshot, ctx) {
       ? L(ctx, 'คลิกช่องทองวางตึก', '点击金格建楼')
       : L(ctx, `โควตา ${previewBuysUsed}/${S.MAX_BUYS_PER_TURN}`, `额度 ${previewBuysUsed}/${S.MAX_BUYS_PER_TURN}`);
 
-  // End-Game Market Race stats
+  // End-Game Market Race stats (all 3 official endgame triggers: $15K price, 15 buildings, or 64 shares sold out)
   const maxPriceNow = Math.max(...companies.map((c) => game.prices[c] || 0));
   const minBuildLeft = Math.min(...companies.map((c) => game.buildingsLeft[c] || 0));
+  const maxBuiltNow = Math.max(0, 15 - minBuildLeft);
   const totalSharesLeft = companies.reduce((s, c) => s + (game.sharesLeft[c] || 0), 0);
   const raceHot = maxPriceNow >= 11 || minBuildLeft <= 3 || totalSharesLeft <= 12;
 
@@ -996,13 +997,23 @@ export function renderSharkGame(root, snapshot, ctx) {
       </div>
     `;
   } else if (canTrade) {
+    const myTotalShares = companies.reduce((s, c) => s + (self?.shares?.[c] || 0), 0);
+    const needsSeedCash = (self?.cash || 0) <= 0 && myTotalShares === 0;
     tradeCartBarHtml = `
       <div class="shark-cart-tip">
-        💡 ${L(
-          ctx,
-          'กด + / − ปรับจำนวนได้อิสระ (กดลดไม่เสียโควตา!) แล้วกดยืนยันหรือทอยเต๋าได้เลย',
-          '自由点击 + / − 调整数量（减少不消耗额度！），可直接确认或直接掷骰'
-        )}
+        💡 ${
+          needsSeedCash
+            ? L(
+                ctx,
+                'เริ่มเกมเงินสด $0K — กด 🎲 ทอยลูกเต๋า เพื่อวางตึกรับโบนัสเงินทุนก้อนแรกก่อน แล้วค่อยซื้อหุ้น!',
+                '开局现金 $0K — 请先点击 🎲 掷双骰 建楼赚取第一笔启动资金，然后再购股！'
+              )
+            : L(
+                ctx,
+                'กด + / − ปรับจำนวนได้อิสระ (กดลดไม่เสียโควตา!) แล้วกดยืนยันหรือทอยเต๋าได้เลย',
+                '自由点击 + / − 调整数量（减少不消耗额度！），可直接确认或直接掷骰'
+              )
+        }
       </div>
     `;
   }
@@ -1107,8 +1118,8 @@ export function renderSharkGame(root, snapshot, ctx) {
       <section class="shark-board-panel">
         <div class="shark-board-meta-row">
           ${renderTurnStepperHtml(game, ctx)}
-          <div class="shark-race-pill ${raceHot ? 'is-hot' : ''}" title="${L(ctx, 'จบเกมเมื่อราคาถึง $15K, ตึกครบ 15 หลัง หรือหุ้นหมด 64 ใบ', '股价达$15K、15座塔建完或64股售罄时终局')}">
-            🏁 ${L(ctx, `สูงสุด $${maxPriceNow}/15K • หุ้น ${totalSharesLeft}/64`, `最高 $${maxPriceNow}/15K • 余股 ${totalSharesLeft}/64`)}
+          <div class="shark-race-pill ${raceHot ? 'is-hot' : ''}" title="${L(ctx, 'จบเกมเมื่อราคาหุ้นแตะ $15K, บริษัทใดสร้างตึกครบ 15 หลัง หรือหุ้นหมดตลาด 64 ใบ', '股价达 $15K、任一公司建满 15 栋或 64 股全部售罄时终局')}">
+            🏁 ${L(ctx, `สูงสุด $${maxPriceNow}/15K • ตึก ${maxBuiltNow}/15 • หุ้น ${totalSharesLeft}/64`, `最高 $${maxPriceNow}/15K • 楼 ${maxBuiltNow}/15 • 余股 ${totalSharesLeft}/64`)}
           </div>
         </div>
         <div class="shark-live-ticker ${isNewEvent ? 'is-fresh' : ''}">

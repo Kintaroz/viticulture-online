@@ -6,7 +6,7 @@ export const SHARK_MAX_PRICE = 15; // $15K
 export const SHARK_MAX_BUILDINGS = 15;
 export const SHARK_SHARES_PER_COMPANY = 16;
 export const SHARK_MAX_BUYS_PER_TURN = 5;
-export const SHARK_STARTING_CASH = 15; // $15K
+export const SHARK_STARTING_CASH = 0; // $0K (official box rule: earn seed cash by placing buildings first!)
 
 export const SHARK_COMPANY_META = {
   red: {
