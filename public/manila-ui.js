@@ -885,34 +885,6 @@ export function renderManilaGame(root, snapshot, ctx) {
   // Render the 3 Sea Lanes & Boats (Spaces 0..14) — or Interactive Center Stage during Auction / Harbor Setup!
   const rollsLeft = Math.max(0, 3 - (game.rollsDone || 0));
   let centerBayHtml = '';
-  if (game.phase === 'voyage_end') {
-    const isSpecViewer = !self;
-    el.innerHTML = `
-      <div class="manila-card-hdr">💰 ${L(ctx, `จบเที่ยวเรือที่ ${game.voyage}!`, `第 ${game.voyage} 航次结束！`)}</div>
-      <div style="font-size:0.84rem;margin-bottom:10px;line-height:1.45">
-        ${L(
-          ctx,
-          'เรือเข้าเส้นชัยและคำนวณเงินรางวัลเสร็จแล้ว ดูตำแหน่งเรือกับรายละเอียดเงินของแต่ละคนทางซ้ายได้เลยครับ',
-          '货船已抵达终点并完成结算！可在左侧查看各船最终位置与每人详细收支。'
-        )}
-      </div>
-      ${
-        isSpecViewer
-          ? `<div class="muted-label">${L(ctx, 'รอผู้เล่นกดเริ่มเที่ยวเรือถัดไป...', '等待玩家开启下一航次...')}</div>`
-          : `<button type="button" id="manila-side-next-voyage" class="btn btn-primary btn-lg pulse-cta" style="width:100%">⛵ ${L(ctx, `เริ่มเที่ยวเรือที่ ${game.voyage + 1} →`, `开始第 ${game.voyage + 1} 航次 →`)}</button>`
-      }
-    `;
-    const btn = el.querySelector('#manila-side-next-voyage');
-    if (btn) {
-      btn.onclick = () => {
-        ctx.SFX.shipBell?.();
-        manilaVoyageRevealPending = 0;
-        ctx.sendAction({ type: 'next_voyage' });
-      };
-    }
-    return;
-  }
-
   if (game.phase === 'auction') {
     centerBayHtml = renderAuctionStageHtml(game, self, isMyAction, isBotThinking, active, ctx);
   } else if (game.phase === 'harbor_setup' && isMyAction) {
