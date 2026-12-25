@@ -563,6 +563,7 @@ function phaseLabel(phase) {
       pirate_plunder: '🏴‍☠️ โจรสลัดปล้น',
       voyage_end: '💰 สรุปเที่ยวเรือ',
       trade_before: '💹 ซื้อขายหุ้น',
+      initial_pick: '🎁 เลือกหุ้นฟรี',
       place_building: '🏗️ วางตึก',
       trade_after: '💹 ปิดตลาด',
       gameover: '🏆 จบเกม',

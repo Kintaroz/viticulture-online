@@ -14,6 +14,12 @@ let sharkHoveredMove = null;
 let sharkTradeCart = { red: 0, blue: 0, green: 0, yellow: 0 };
 let sharkCartPhaseKey = null;
 let sharkDiceAnim = null;
+let sharkEndgameTimers = [];
+
+function clearSharkEndgameTimers() {
+  for (const t of sharkEndgameTimers) clearTimeout(t);
+  sharkEndgameTimers = [];
+}
 
 function clearSharkDiceAnim() {
   if (!sharkDiceAnim) return;
@@ -23,6 +29,7 @@ function clearSharkDiceAnim() {
 
 export function resetSharkUiState() {
   clearSharkDiceAnim();
+  clearSharkEndgameTimers();
   sharkFeedMode = 'all';
   sharkDismissedGameOver = false;
   sharkChosenWildCompany = 'red';
@@ -82,6 +89,7 @@ function formatZoneFace(face, ctx) {
 function getSharkPhaseShort(phase, ctx) {
   const map = {
     trade_before: L(ctx, 'ซื้อขายก่อนทอย', '掷骰前交易'),
+    initial_pick: L(ctx, 'เลือกหุ้นฟรี', '选免费股票'),
     place_building: L(ctx, 'วางตึก 2.5D', '建造大楼'),
     trade_after: L(ctx, 'ซื้อขายหลังวาง', '建楼后交易'),
     gameover: L(ctx, 'จบเกม', '游戏结束'),
@@ -547,62 +555,102 @@ function skyscraperSvg(pieceType, clusterSize, ctx, isGhost = false) {
   `;
 }
 
-// Upgraded Wall Street Stock Price Chart with Axis Labels, Legend & Tied-Price Separation
-function renderStockChartHtml(history, prices, companies, ctx) {
-  const ptsList = Array.isArray(history) && history.length >= 2 ? history : [{ turn: 0, ...prices }, { turn: 1, ...prices }];
-  const w = 280;
-  const h = 66;
-  const leftPad = 26;
-  const rightPad = 8;
-  const topPad = 8;
-  const botPad = 9;
-  const maxTurn = Math.max(1, ptsList.length - 1);
-  // Subtle micro-offset per company so tied prices (e.g. all at $1K) show all 4 colored lines cleanly!
-  const yOffsets = { red: -2.1, blue: -0.7, green: 0.7, yellow: 2.1 };
-
-  const paths = companies
-    .map((col) => {
-      const off = yOffsets[col] || 0;
-      const pts = ptsList
-        .map((pt, idx) => {
-          const x = leftPad + (idx / maxTurn) * (w - leftPad - rightPad);
-          const rawY = h - botPad - ((pt[col] || 0) / 15) * (h - topPad - botPad);
-          const y = Math.max(topPad, Math.min(h - 4, rawY + off));
-          return `${x.toFixed(1)},${y.toFixed(1)}`;
-        })
-        .join(' ');
-      const hex = ctx.CONFIG.SHARK.COMPANY_META[col].hex;
-      return `<polyline points="${pts}" fill="none" stroke="${hex}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+// Tall Vertical Stock Price Ladder ($0K -> $15K) with smoothly gliding company price markers!
+function renderStockLadderHtml(prices, startPrices, priceChanged, companies, ctx) {
+  const S = ctx.CONFIG.SHARK;
+  const levels = Array.from({ length: 16 }, (_, i) => 15 - i); // 15 down to 0
+  const rungsHtml = levels
+    .map((lvl) => {
+      const isTop = lvl === 15;
+      const isMilestone = lvl === 10 || lvl === 5;
+      const lbl = isTop ? '🏁15K' : lvl === 0 ? '$0' : `${lvl}K`;
+      return `
+        <div class="shark-ladder-rung ${isTop ? 'is-finish' : ''} ${isMilestone ? 'is-milestone' : ''}">
+          <span class="shark-ladder-axis">${lbl}</span>
+          <span class="shark-ladder-cell"></span>
+          <span class="shark-ladder-cell"></span>
+          <span class="shark-ladder-cell"></span>
+          <span class="shark-ladder-cell"></span>
+        </div>
+      `;
     })
     .join('');
 
-  const legend = companies
+  const tracksHtml = companies
     .map((col) => {
-      const hex = ctx.CONFIG.SHARK.COMPANY_META[col].hex;
-      return `<span class="shark-chart-leg-item"><i style="background:${hex}"></i>$${prices[col] || 0}K</span>`;
+      const meta = S.COMPANY_META[col];
+      const curP = Math.max(0, Math.min(15, prices[col] || 0));
+      const initP = Math.max(0, Math.min(15, startPrices?.[col] ?? curP));
+      const delta = priceChanged?.[col] || 0;
+      const pct = (((initP + 0.5) / 16) * 100).toFixed(2);
+      const fillPct = (initP === 0 ? 3.5 : ((initP + 0.5) / 16) * 100).toFixed(2);
+      return `
+        <div class="shark-ladder-track" style="--corp-hex:${meta.hex}" title="${ctx.escapeHtml(compName(col, ctx))}: $${curP}K">
+          <div class="shark-ladder-fill" data-ladder-fill="${col}" style="height:${fillPct}%"></div>
+          <div class="shark-ladder-token ${delta > 0 ? 'is-climbing' : delta < 0 ? 'is-dropping' : ''} ${curP >= 15 ? 'is-max' : ''}"
+            data-ladder-token="${col}"
+            style="bottom:${pct}%">
+            <span class="shark-ladder-token-val">$${curP}K</span>
+            ${delta !== 0 ? `<span class="shark-ladder-delta ${delta > 0 ? 'up' : 'down'}">${delta > 0 ? `+${delta}` : delta}</span>` : ''}
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  const footerHtml = companies
+    .map((col) => {
+      const p = prices[col] || 0;
+      return `
+        <div class="shark-ladder-foot-col" title="${ctx.escapeHtml(compName(col, ctx))}">
+          <span>${SHARK_COLOR_EMOJI[col]}</span>
+          <strong>$${p}K</strong>
+        </div>
+      `;
     })
     .join('');
 
   return `
-    <div class="shark-chart-wrap">
-      <div class="shark-chart-hdr">
-        <span>📈 ${L(ctx, 'กราฟราคาหุ้น', '股价走势')}</span>
-        <span class="shark-chart-legend">${legend}</span>
+    <div class="shark-ladder-panel" data-no-i18n="1">
+      <div class="shark-ladder-hdr">
+        <span>📈 ${L(ctx, 'ราคาหุ้น', '股价榜')}</span>
+        <span class="shark-ladder-goal">🏁 $15K</span>
       </div>
-      <svg class="shark-sparkline" viewBox="0 0 ${w} ${h}" width="100%" height="62" aria-hidden="true">
-        <line x1="${leftPad}" y1="${h - botPad}" x2="${w - rightPad}" y2="${h - botPad}" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
-        <line x1="${leftPad}" y1="${(h - botPad + topPad) / 2}" x2="${w - rightPad}" y2="${(h - botPad + topPad) / 2}" stroke="rgba(255,255,255,0.1)" stroke-dasharray="3 3" stroke-width="1"/>
-        <line x1="${leftPad}" y1="${topPad}" x2="${w - rightPad}" y2="${topPad}" stroke="rgba(250,204,21,0.32)" stroke-dasharray="3 3" stroke-width="1"/>
-        <text x="2" y="${topPad + 3}" font-size="7.5" fill="#fde047" font-weight="700">$15K</text>
-        <text x="5" y="${(h - botPad + topPad) / 2 + 3}" font-size="7.5" fill="#94a3b8">$8K</text>
-        <text x="5" y="${h - botPad + 2}" font-size="7.5" fill="#94a3b8">$1K</text>
-        ${paths}
-      </svg>
+      <div class="shark-ladder-body">
+        <div class="shark-ladder-rungs">${rungsHtml}</div>
+        <div class="shark-ladder-overlay">${tracksHtml}</div>
+      </div>
+      <div class="shark-ladder-foot">${footerHtml}</div>
     </div>
   `;
 }
 
+function animateSharkPriceLadder(root, priceChanged, prices) {
+  const changedCols = Object.keys(priceChanged || {});
+  if (changedCols.length === 0) return;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      for (const col of changedCols) {
+        const curP = Math.max(0, Math.min(15, prices[col] || 0));
+        const pct = (((curP + 0.5) / 16) * 100).toFixed(2);
+        const fillPct = (curP === 0 ? 3.5 : ((curP + 0.5) / 16) * 100).toFixed(2);
+        const tok = root.querySelector(`[data-ladder-token="${col}"]`);
+        const fill = root.querySelector(`[data-ladder-fill="${col}"]`);
+        if (tok) tok.style.bottom = `${pct}%`;
+        if (fill) fill.style.height = `${fillPct}%`;
+      }
+    });
+  });
+}
+
 function renderTurnStepperHtml(game, ctx) {
+  if (game.phase === 'initial_pick') {
+    return `
+      <div class="shark-stepper">
+        <span class="shark-step-pill active"><strong>🎁</strong> ${L(ctx, 'เลือกหุ้นฟรีคนละ 1 ใบ (วนตามเข็มนาฬิกา)', '每人免费选 1 股（顺时针）')}</span>
+      </div>
+    `;
+  }
   const steps = [
     { id: 'trade_before', num: '1', label: L(ctx, 'ซื้อ/ขายก่อนทอย', '掷骰前买卖') },
     { id: 'place_building', num: '2', label: L(ctx, 'ทอยเต๋า & วางตึก', '掷骰并建楼') },
@@ -621,15 +669,41 @@ function renderTurnStepperHtml(game, ctx) {
   `;
 }
 
+const SHARK_COLOR_EMOJI = {
+  red: '🔴',
+  blue: '🔵',
+  green: '🟢',
+  yellow: '🟡',
+  black: '⬛',
+  gray: '⬜',
+};
+
+function detectSharkLogColor(entry) {
+  const direct = entry?.pieceColor || entry?.company;
+  if (direct && SHARK_COLOR_EMOJI[direct]) return direct;
+  const txt = String(entry?.text || '');
+  if (/ตึกดำ|黑塔/.test(txt)) return 'black';
+  if (/ตึกเทา|灰塔/.test(txt)) return 'gray';
+  if (/แดง|红/.test(txt)) return 'red';
+  if (/น้ำเงิน|蓝/.test(txt)) return 'blue';
+  if (/เขียว|绿/.test(txt)) return 'green';
+  if (/เหลือง|黄/.test(txt)) return 'yellow';
+  return null;
+}
+
 function openSharkGameOverModal(game, snapshot, isHost, isSpec, ctx) {
+  clearSharkEndgameTimers();
+  const S = ctx.CONFIG.SHARK;
+  const companies = S.COMPANIES;
+
   ctx.openModal(L(ctx, '🏆 สรุปผลเกม Shark (ชาร์ค)', '🏆 鲨鱼大亨终局结算'), (body, footer) => {
     const standings = game.standings || [];
     const winners = standings.filter((s) => s.rank === 1);
+
     const hero = document.createElement('div');
-    hero.style.textAlign = 'center';
-    hero.style.marginBottom = '10px';
+    hero.className = 'shark-go-hero';
     hero.innerHTML = `
-      <div style="font-size:1.22rem;font-weight:800;color:#0f172a">
+      <div class="shark-go-winner">
         👑 ${
           winners.length > 1
             ? `${L(ctx, 'แชมป์ร่วม', '并列首富')}: ${winners.map((w) => ctx.escapeHtml(ctx.localizeText?.(w.name) || w.name)).join(' & ')}`
@@ -637,9 +711,19 @@ function openSharkGameOverModal(game, snapshot, isHost, isSpec, ctx) {
         }
       </div>
       <div class="muted-label">${ctx.escapeHtml(ctx.localizeText?.(game.endReason || '') || '')}</div>
+      <div class="shark-go-prices" data-no-i18n="1">
+        ${companies
+          .map((col) => {
+            const p = game.prices?.[col] || 0;
+            return `<span class="shark-go-price-chip col-${col}">${SHARK_COLOR_EMOJI[col]} ${ctx.escapeHtml(compShort(col, ctx))} <strong>$${p}K</strong></span>`;
+          })
+          .join('')}
+      </div>
     `;
     body.appendChild(hero);
 
+    // Build each player's step-by-step animated valuation card!
+    const revealSteps = [];
     for (const s of standings) {
       const botMeta =
         s.isBot && ctx.getBotDifficultyMeta
@@ -649,24 +733,116 @@ function openSharkGameOverModal(game, snapshot, isHost, isSpec, ctx) {
         ? ` <span class="azul-bot-diff-chip diff-${ctx.escapeHtml(botMeta.id)}" data-no-i18n="1">🤖 ${ctx.escapeHtml(botMeta.shortLabel)}</span>`
         : '';
       const dispName = ctx.localizeText?.(s.name) || s.name;
-      const row = document.createElement('div');
-      row.className = 'standing-row';
-      row.innerHTML = `
-        <div>
-          <strong>#${s.rank} ${ctx.escapeHtml(dispName)}</strong>${botChip} ${ctx.thinkTimerChipHtml?.(snapshot, s.id, { compact: true }) || ''}
-          <div class="hand-card-meta">
-            ${L(ctx, `เงินสด $${s.cash}K + มูลค่าหุ้น $${s.stockValue}K`, `现金 $${s.cash}K + 股票市值 $${s.stockValue}K`)}
+
+      const card = document.createElement('div');
+      card.className = `shark-go-card ${s.rank === 1 ? 'is-winner' : ''}`;
+      card.setAttribute('data-no-i18n', '1');
+      card.innerHTML = `
+        <div class="shark-go-card-top">
+          <div class="shark-go-name">
+            <span class="shark-go-rank">#${s.rank}</span>
+            <strong>${ctx.escapeHtml(dispName)}</strong>${botChip}
+            ${ctx.thinkTimerChipHtml?.(snapshot, s.id, { compact: true }) || ''}
+          </div>
+          <div class="shark-go-total-box">
+            <span class="shark-go-running-val">$0K</span>
           </div>
         </div>
-        <span class="azul-score-val">$${s.netWorth}K</span>
+        <div class="shark-go-steps"></div>
+        <div class="shark-go-formula is-pending">
+          💵 ${L(ctx, 'เงินสด', '现金')} $${s.cash}K + 📈 ${L(ctx, 'หุ้นรวม', '股票合计')} $${s.stockValue}K = <strong>💎 $${s.netWorth}K</strong>
+        </div>
       `;
-      body.appendChild(row);
+      body.appendChild(card);
+
+      const stepsWrap = card.querySelector('.shark-go-steps');
+      const totalEl = card.querySelector('.shark-go-running-val');
+      const formulaEl = card.querySelector('.shark-go-formula');
+
+      // Step 0: Cash
+      let running = s.cash || 0;
+      const cashStep = document.createElement('span');
+      cashStep.className = 'shark-go-step is-cash';
+      cashStep.innerHTML = `💵 ${L(ctx, 'เงินสด', '现金')} <strong>$${s.cash}K</strong>`;
+      stepsWrap.appendChild(cashStep);
+      revealSteps.push({ el: cashStep, totalEl, val: running, sound: 'click' });
+
+      // Steps 1..k: Each held stock company with emoji + qty × price = subtotal!
+      let heldAny = false;
+      for (const col of companies) {
+        const qty = s.shares?.[col] || 0;
+        if (qty <= 0) continue;
+        heldAny = true;
+        const unitPrice = game.prices?.[col] || 0;
+        const subVal = qty * unitPrice;
+        running += subVal;
+        const chip = document.createElement('span');
+        chip.className = `shark-go-step col-${col}`;
+        chip.innerHTML = `+ ${SHARK_COLOR_EMOJI[col]} ${ctx.escapeHtml(compShort(col, ctx))} ${qty}×$${unitPrice}K = <strong>$${subVal}K</strong>`;
+        stepsWrap.appendChild(chip);
+        revealSteps.push({ el: chip, totalEl, val: running, sound: 'tick' });
+      }
+      if (!heldAny) {
+        const noneChip = document.createElement('span');
+        noneChip.className = 'shark-go-step is-none';
+        noneChip.textContent = `+ 📜 ${L(ctx, 'ไม่มีหุ้น ($0K)', '无持股 ($0K)')}`;
+        stepsWrap.appendChild(noneChip);
+        revealSteps.push({ el: noneChip, totalEl, val: running, sound: null });
+      }
+
+      // Final lock-in step for this player
+      revealSteps.push({
+        el: formulaEl,
+        totalEl,
+        val: s.netWorth,
+        isFinalPlayer: true,
+        isWinner: s.rank === 1,
+        sound: s.rank === 1 ? 'coin' : null,
+      });
     }
+
+    // Play step-by-step tally animation!
+    const finishAllNow = () => {
+      clearSharkEndgameTimers();
+      for (const st of revealSteps) {
+        st.el.classList.add('is-shown');
+        st.el.classList.remove('is-pending');
+        st.totalEl.textContent = `💎 $${st.val}K`;
+        if (st.isFinalPlayer) st.totalEl.classList.add('is-final');
+      }
+    };
+
+    const stepIntervalMs = Math.max(170, Math.min(300, Math.floor(2800 / Math.max(1, revealSteps.length))));
+    revealSteps.forEach((st, idx) => {
+      const t = setTimeout(() => {
+        if (!st.el.isConnected) return;
+        st.el.classList.add('is-shown');
+        st.el.classList.remove('is-pending');
+        st.totalEl.textContent = st.isFinalPlayer ? `💎 $${st.val}K` : `$${st.val}K`;
+        st.totalEl.classList.remove('is-bump');
+        void st.totalEl.offsetWidth;
+        st.totalEl.classList.add('is-bump');
+        if (st.isFinalPlayer) st.totalEl.classList.add('is-final');
+        if (st.sound === 'tick') ctx.SFX?.tileClack?.(1.0 + (idx % 5) * 0.08);
+        else if (st.sound === 'coin') ctx.SFX?.coin?.();
+      }, 180 + idx * stepIntervalMs);
+      sharkEndgameTimers.push(t);
+    });
+
+    const skipBtn = document.createElement('button');
+    skipBtn.className = 'btn btn-outline';
+    skipBtn.textContent = L(ctx, '⏩ แสดงยอดรวมทันที', '⏩ 立即显示总计');
+    skipBtn.onclick = () => {
+      ctx.SFX?.click?.();
+      finishAllNow();
+    };
+    footer.appendChild(skipBtn);
 
     const closeBtn = document.createElement('button');
     closeBtn.className = 'btn btn-outline';
     closeBtn.textContent = L(ctx, 'ดูกระดาน', '查看棋盘');
     closeBtn.onclick = () => {
+      clearSharkEndgameTimers();
       sharkDismissedGameOver = true;
       ctx.closeModal();
     };
@@ -677,6 +853,7 @@ function openSharkGameOverModal(game, snapshot, isHost, isSpec, ctx) {
       rematch.className = 'btn btn-primary';
       rematch.textContent = L(ctx, '🔄 เล่นใหม่อีกครั้ง', '🔄 再来一局');
       rematch.onclick = async () => {
+        clearSharkEndgameTimers();
         const res = await ctx.api(`/api/rooms/${snapshot.code}/restart`, { mode: 'rematch' });
         sharkDismissedGameOver = false;
         ctx.closeModal();
@@ -719,6 +896,7 @@ export function renderSharkGame(root, snapshot, ctx) {
 
   const cashDeltas = {};
   const priceChanged = {};
+  const prevPricesSnapshot = isNewVersion && sharkPrevPrices ? { ...sharkPrevPrices } : { ...game.prices };
   if (isNewVersion) {
     for (const p of game.players) {
       const prev = sharkPrevCashMap[p.id];
@@ -795,11 +973,13 @@ export function renderSharkGame(root, snapshot, ctx) {
 
   const previewBuysUsed = canTrade && cartBase.valid ? cartBase.simBuysUsed : game.turnBuysUsed || 0;
   const bannerSub =
-    game.phase === 'place_building' && game.lastRoll
+    game.phase === 'initial_pick'
+      ? L(ctx, 'เลือกหุ้นฟรี 1 ใบ', '免费选 1 股')
+      : game.phase === 'place_building' && game.lastRoll
       ? L(ctx, 'คลิกช่องทองวางตึก', '点击金格建楼')
       : L(ctx, `โควตา ${previewBuysUsed}/${S.MAX_BUYS_PER_TURN}`, `额度 ${previewBuysUsed}/${S.MAX_BUYS_PER_TURN}`);
 
-  // End-Game Market Race stats (all 3 official endgame triggers: $15K price, 15 buildings, or 64 shares sold out)
+  // End-Game Market Race stats (all 3 official endgame triggers: $15K price, 15 buildings, or 88 shares sold out)
   const maxPriceNow = Math.max(...companies.map((c) => game.prices[c] || 0));
   const minBuildLeft = Math.min(...companies.map((c) => game.buildingsLeft[c] || 0));
   const maxBuiltNow = Math.max(0, 15 - minBuildLeft);
@@ -953,7 +1133,7 @@ export function renderSharkGame(root, snapshot, ctx) {
             <div class="shark-price-bar"><span style="width:${pct}%;background:${meta.hex}"></span></div>
             <div class="shark-stock-meta">
               <span>🏢 ${bLeft}/15</span>
-              <span>📜 ${sLeft}/16</span>
+              <span>📜 ${sLeft}/${S.SHARES_PER_COMPANY || 22}</span>
               <span class="shark-own-tag">${ownLabel}</span>
             </div>
             ${pendingBadgeHtml ? `<div class="shark-cart-badge-row">${pendingBadgeHtml}</div>` : ''}
@@ -1051,6 +1231,26 @@ export function renderSharkGame(root, snapshot, ctx) {
         }
       </div>
     `;
+  } else if (game.phase === 'initial_pick') {
+    turnCtaHtml = `
+      <div class="shark-pick-panel">
+        <div class="shark-pick-title">🎁 ${L(ctx, 'เลือกหุ้นฟรี 1 ใบ (สีไหนก็ได้ ซ้ำกับคนอื่นได้)', '免费选 1 股（任意颜色，可与他人重复）')}</div>
+        <div class="shark-pick-grid">
+          ${companies
+            .map((col) => {
+              const meta = S.COMPANY_META[col];
+              const left = game.sharesLeft[col] || 0;
+              return `
+              <button type="button" class="shark-pick-btn" style="--corp-hex:${meta.hex}" data-shark-pick="${col}" ${left > 0 ? '' : 'disabled'}>
+                <img src="${meta.art}" alt="" />
+                <strong>${SHARK_COLOR_EMOJI[col]} ${ctx.escapeHtml(compShort(col, ctx))}</strong>
+                <small>$${game.prices[col] || 0}K • ${L(ctx, 'เหลือ', '余')} ${left}</small>
+              </button>`;
+            })
+            .join('')}
+        </div>
+      </div>
+    `;
   } else if (game.phase === 'trade_before') {
     turnCtaHtml = `
       <button type="button" id="shark-roll-btn" class="btn btn-primary btn-lg" style="width:100%">${
@@ -1118,8 +1318,8 @@ export function renderSharkGame(root, snapshot, ctx) {
       <section class="shark-board-panel">
         <div class="shark-board-meta-row">
           ${renderTurnStepperHtml(game, ctx)}
-          <div class="shark-race-pill ${raceHot ? 'is-hot' : ''}" title="${L(ctx, 'จบเกมเมื่อราคาหุ้นแตะ $15K, บริษัทใดสร้างตึกครบ 15 หลัง หรือหุ้นหมดตลาด 64 ใบ', '股价达 $15K、任一公司建满 15 栋或 64 股全部售罄时终局')}">
-            🏁 ${L(ctx, `สูงสุด $${maxPriceNow}/15K • ตึก ${maxBuiltNow}/15 • หุ้น ${totalSharesLeft}/64`, `最高 $${maxPriceNow}/15K • 楼 ${maxBuiltNow}/15 • 余股 ${totalSharesLeft}/64`)}
+          <div class="shark-race-pill ${raceHot ? 'is-hot' : ''}" title="${L(ctx, 'จบเกมเมื่อราคาหุ้นแตะ $15K, บริษัทใดสร้างตึกครบ 15 หลัง หรือหุ้นหมดตลาด 88 ใบ', '股价达 $15K、任一公司建满 15 栋或 88 股全部售罄时终局')}">
+            🏁 ${L(ctx, `สูงสุด $${maxPriceNow}/15K • ตึก ${maxBuiltNow}/15 • หุ้น ${totalSharesLeft}/88`, `最高 $${maxPriceNow}/15K • 楼 ${maxBuiltNow}/15 • 余股 ${totalSharesLeft}/88`)}
           </div>
         </div>
         <div class="shark-live-ticker ${isNewEvent ? 'is-fresh' : ''}">
@@ -1133,8 +1333,11 @@ export function renderSharkGame(root, snapshot, ctx) {
         </div>
         <div id="shark-preview-bar" class="shark-preview-bar">${defaultPreviewText}</div>
         ${wildPickerHtml}
-        <div class="shark-grid-wrap">
-          <div class="shark-grid">${cellsHtml.join('')}</div>
+        <div class="shark-board-stage">
+          <div class="shark-grid-wrap">
+            <div class="shark-grid">${cellsHtml.join('')}</div>
+          </div>
+          ${renderStockLadderHtml(game.prices, prevPricesSnapshot, priceChanged, companies, ctx)}
         </div>
       </section>
 
@@ -1162,7 +1365,6 @@ export function renderSharkGame(root, snapshot, ctx) {
           </div>
           <div class="shark-stocks-list">${stockCardsHtml}</div>
           ${tradeCartBarHtml}
-          ${renderStockChartHtml(game.priceHistory, game.prices, companies, ctx)}
         </div>
 
         <div class="shark-card shark-feed-card">
@@ -1345,6 +1547,13 @@ export function renderSharkGame(root, snapshot, ctx) {
   }
 
   // Wire Roll / End Turn / Summary (auto-commits Trade Cart seamlessly!)
+  root.querySelectorAll('[data-shark-pick]').forEach((btn) => {
+    btn.onclick = () => {
+      if (btn.disabled) return;
+      ctx.SFX.stockBell?.();
+      ctx.sendAction({ type: 'pick_initial_share', company: btn.dataset.sharkPick });
+    };
+  });
   const rollBtn = root.querySelector('#shark-roll-btn');
   if (rollBtn) {
     rollBtn.onclick = async () => {
@@ -1384,10 +1593,12 @@ export function renderSharkGame(root, snapshot, ctx) {
   if (logEl) {
     logEl.innerHTML = (game.log || [])
       .slice(0, 45)
-      .map(
-        (e) =>
-          `<div class="log-entry ${e.kind ? `log-${e.kind}` : ''}"><span class="log-yr">R${e.round || 1}</span> ${ctx.escapeHtml(ctx.localizeText?.(e.text) || e.text)}</div>`
-      )
+      .map((e) => {
+        const col = detectSharkLogColor(e);
+        const colCls = col ? `shark-log-${col}` : '';
+        const dot = col ? `<span class="shark-log-dot">${SHARK_COLOR_EMOJI[col]}</span>` : '';
+        return `<div class="log-entry ${e.kind ? `log-${e.kind}` : ''} ${colCls}"><span class="log-yr">R${e.round || 1}</span>${dot} ${ctx.escapeHtml(ctx.localizeText?.(e.text) || e.text)}</div>`;
+      })
       .join('');
   }
   const chatMsgs = root.querySelector('#shark-chat-messages');
@@ -1421,6 +1632,9 @@ export function renderSharkGame(root, snapshot, ctx) {
   }
   if (Object.keys(cashDeltas).length > 0) {
     triggerSharkCashDeltas(root, cashDeltas);
+  }
+  if (Object.keys(priceChanged).length > 0) {
+    animateSharkPriceLadder(root, priceChanged, game.prices);
   }
 
   if (game.phase === 'gameover' && !sharkDismissedGameOver && !ctx.isModalOpen?.()) {

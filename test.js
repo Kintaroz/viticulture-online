@@ -59,6 +59,7 @@ import {
   SHARK_BOT_DIFFICULTY_ORDER,
   SHARK_COMPANIES,
   SHARK_MAX_BUYS_PER_TURN,
+  SHARK_SHARES_PER_COMPANY,
   applySharkAction,
   computeSharkBotAction,
   createSharkGame,
@@ -3197,9 +3198,30 @@ function testSharkEngineFullRulesAndBotBenchmark() {
   assert.deepEqual(SHARK_BOT_DIFFICULTY_ORDER, ['easy', 'normal', 'hard', 'master']);
   const lobby = makeLobby(3).map((p) => ({ ...p, isBot: false }));
   const g = createSharkGame(lobby, { randomizeOrder: false, sharkMode: 'modern', botDifficulty: 'hard' });
-  assert.equal(g.phase, 'trade_before');
+  assert.equal(g.phase, 'initial_pick', 'Shark opens with each player picking 1 free share');
   assert.equal(g.players[0].cash, 0, 'Official Shark starts with $0K cash');
-  for (const col of SHARK_COMPANIES) assert.equal(g.prices[col], 1);
+  assert.equal(SHARK_SHARES_PER_COMPANY, 22, '22 share cards per company (88 total)');
+  for (const col of SHARK_COMPANIES) {
+    assert.equal(g.sharesLeft[col], 22);
+    assert.equal(g.prices[col], 1);
+  }
+  // Only the first player (banker) may pick first; wrong order / invalid actions are rejected
+  assert.throws(() => applySharkAction(g, 'p2', { type: 'pick_initial_share', company: 'red' }));
+  assert.throws(() => applySharkAction(g, 'p1', { type: 'roll_dice' }));
+  assert.throws(() => applySharkAction(g, 'p1', { type: 'pick_initial_share', company: 'purple' }));
+  // p1 + p2 both pick yellow (duplicates allowed), p3 picks green -> trade_before begins with p1
+  applySharkAction(g, 'p1', { type: 'pick_initial_share', company: 'yellow' });
+  applySharkAction(g, 'p2', { type: 'pick_initial_share', company: 'yellow' });
+  assert.equal(g.phase, 'initial_pick');
+  applySharkAction(g, 'p3', { type: 'pick_initial_share', company: 'green' });
+  assert.equal(g.phase, 'trade_before');
+  assert.equal(getSharkCurrentPlayer(g).id, 'p1');
+  assert.equal(g.players[0].shares.yellow, 1);
+  assert.equal(g.players[1].shares.yellow, 1);
+  assert.equal(g.players[2].shares.green, 1);
+  assert.equal(g.sharesLeft.yellow, 20);
+  assert.equal(g.sharesLeft.green, 21);
+  assert.equal(g.players[0].cash, 0);
 
   // Give p1 $15K to test buy limit + same-phase +/- quota refund + batch execute_trade!
   g.players[0].cash = 15;
@@ -3226,13 +3248,16 @@ function testSharkEngineFullRulesAndBotBenchmark() {
     new RegExp(String(SHARK_MAX_BUYS_PER_TURN))
   );
 
-  // Official 3rd endgame trigger: buying the last remaining share in the bank (0/64 left) immediately ends Shark!
+  // Official 3rd endgame trigger: buying the last remaining share in the bank (0/88 left) immediately ends Shark!
   const gShareOut = createSharkGame(lobby, { randomizeOrder: false, sharkMode: 'modern', botDifficulty: 'hard' });
+  for (const pl of gShareOut.players) {
+    applySharkAction(gShareOut, pl.id, { type: 'pick_initial_share', company: 'yellow' });
+  }
   gShareOut.players[0].cash = 5;
   gShareOut.sharesLeft = { red: 1, blue: 0, green: 0, yellow: 0 };
   applySharkAction(gShareOut, 'p1', { type: 'buy_shares', company: 'red', qty: 1 });
   assert.equal(gShareOut.sharesLeft.red, 0);
-  assert.equal(gShareOut.phase, 'gameover', 'Buying the last share in the bank (0/64) must trigger Shark endgame');
+  assert.equal(gShareOut.phase, 'gameover', 'Buying the last share in the bank (0/88) must trigger Shark endgame');
 
   // Hostile takeover simulation test: Red chain of 3 swallows adjacent Green chain of 2; equal 2 vs 2 is illegal!
   const testGrid = Array.from({ length: 10 }, () => Array(10).fill(null));

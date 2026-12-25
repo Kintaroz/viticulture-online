@@ -4,7 +4,7 @@ export const SHARK_GRID_SIZE = 10;
 export const SHARK_COMPANIES = ['red', 'blue', 'green', 'yellow'];
 export const SHARK_MAX_PRICE = 15; // $15K
 export const SHARK_MAX_BUILDINGS = 15;
-export const SHARK_SHARES_PER_COMPANY = 16;
+export const SHARK_SHARES_PER_COMPANY = 22; // 22 share cards per color (88 total, excluding black/gray)
 export const SHARK_MAX_BUYS_PER_TURN = 5;
 export const SHARK_STARTING_CASH = 0; // $0K (official box rule: earn seed cash by placing buildings first!)
 
@@ -434,7 +434,7 @@ export function createSharkGame(
     sharkMode: mode,
     round: 1,
     turnNumber: 1,
-    phase: 'trade_before', // 'trade_before' -> 'place_building' -> 'trade_after' -> next player
+    phase: 'initial_pick', // 'initial_pick' (1 free share each) -> 'trade_before' -> 'place_building' -> 'trade_after' -> next player
     grid,
     prices: analysis.prices,
     priceHistory: [{ turn: 0, ...analysis.prices }],
@@ -470,7 +470,7 @@ export function createSharkGame(
 
   addSharkLog(
     state,
-    `🦈 เริ่มเกม Shark (${SHARK_MODES[mode].name})! เปิดตลาดหุ้นทั้ง 4 บริษัทที่ $1K • ทุกคนเริ่มด้วยเงินสด $${SHARK_STARTING_CASH}K (${ordered[0].name} เริ่มก่อน)`
+    `🦈 เริ่มเกม Shark (${SHARK_MODES[mode].name})! เปิดตลาดหุ้นทั้ง 4 บริษัทที่ $1K • ทุกคนเริ่มด้วยเงินสด $${SHARK_STARTING_CASH}K • 🎁 เลือกหุ้นฟรีคนละ 1 ใบเริ่มจาก ${ordered[0].name} วนตามเข็มนาฬิกา`
   );
   return state;
 }
@@ -489,7 +489,7 @@ function checkSharkEndgame(state) {
   }
   if (!reason) {
     const totalSharesLeft = SHARK_COMPANIES.reduce((s, col) => s + (state.sharesLeft[col] || 0), 0);
-    if (totalSharesLeft <= 0) reason = 'หุ้นในตลาดทั้ง 64 ใบถูกซื้อหมดแล้ว!';
+    if (totalSharesLeft <= 0) reason = 'หุ้นในตลาดทั้ง 88 ใบถูกซื้อหมดแล้ว!';
   }
   if (!reason) return false;
 
@@ -558,6 +558,32 @@ export function applySharkAction(state, playerId, action) {
     throw new Error(`ยังไม่ถึงตาของคุณ (ขณะนี้เป็นตาของ ${current?.name || 'ผู้เล่นอื่น'})`);
   }
   const player = current;
+
+  // Opening: each player (starting with the banker/first player, clockwise) picks 1 FREE share of any company (duplicate colors allowed)
+  if (state.phase === 'initial_pick') {
+    if (action.type !== 'pick_initial_share') {
+      throw new Error('ต้องเลือกหุ้นฟรี 1 ใบให้ครบทุกคนก่อนเริ่มเกม');
+    }
+    const company = action.company;
+    if (!SHARK_COMPANIES.includes(company)) throw new Error('บริษัทไม่ถูกต้อง');
+    if ((state.sharesLeft[company] || 0) <= 0) throw new Error('หุ้นบริษัทนี้หมดตลาดแล้ว');
+    player.shares[company] += 1;
+    state.sharesLeft[company] -= 1;
+    state.eventSeq = (state.eventSeq || 0) + 1;
+    const pickMsg = `🎁 ${player.name} เลือกรับหุ้น${SHARK_COMPANY_META[company].short}ฟรี 1 ใบ`;
+    state.lastEvent = { seq: state.eventSeq, kind: 'initial_pick', playerId: player.id, text: pickMsg };
+    addSharkLog(state, pickMsg, { company });
+    const nextIdx = state.currentTurnIndex + 1;
+    if (nextIdx >= state.players.length) {
+      state.currentTurnIndex = 0;
+      state.phase = 'trade_before';
+      addSharkLog(state, `🎲 ทุกคนได้หุ้นเริ่มต้นครบแล้ว — ${state.players[0].name} เริ่มตาแรก!`);
+    } else {
+      state.currentTurnIndex = nextIdx;
+    }
+    return state;
+  }
+  if (action.type === 'pick_initial_share') throw new Error('ช่วงเลือกหุ้นฟรีเริ่มต้นจบไปแล้ว');
 
   // Batch stock order (Buy + Sell in one confirmed ticket from the UI!)
   if (action.type === 'execute_trade') {
@@ -643,7 +669,8 @@ export function applySharkAction(state, playerId, action) {
       state.eventSeq = (state.eventSeq || 0) + 1;
       const msg = `💹 ${player.name}: ${summaryParts.join(', ')}`;
       state.lastEvent = { seq: state.eventSeq, kind: 'trade', playerId: player.id, text: msg };
-      addSharkLog(state, msg);
+      const touchedCols = SHARK_COMPANIES.filter((c) => Number(changes[c] || 0) !== 0);
+      addSharkLog(state, msg, touchedCols.length === 1 ? { company: touchedCols[0] } : null);
       checkSharkEndgame(state);
     }
     return state;
@@ -678,7 +705,7 @@ export function applySharkAction(state, playerId, action) {
     state.eventSeq = (state.eventSeq || 0) + 1;
     const msg = `📈 ${player.name} ซื้อหุ้น${SHARK_COMPANY_META[company].short} ×${qty} (@$${price}K = -$${cost}K)`;
     state.lastEvent = { seq: state.eventSeq, kind: 'buy', playerId: player.id, text: msg };
-    addSharkLog(state, msg);
+    addSharkLog(state, msg, { company });
     checkSharkEndgame(state);
     return state;
   }
@@ -708,7 +735,7 @@ export function applySharkAction(state, playerId, action) {
     state.eventSeq = (state.eventSeq || 0) + 1;
     const msg = `📉 ${player.name} ขายหุ้น${SHARK_COMPANY_META[company].short} ×${qty} (@$${price}K = +$${revenue}K)`;
     state.lastEvent = { seq: state.eventSeq, kind: 'sell', playerId: player.id, text: msg };
-    addSharkLog(state, msg);
+    addSharkLog(state, msg, { company });
     return state;
   }
 
@@ -751,7 +778,7 @@ export function applySharkAction(state, playerId, action) {
     const zoneLabel = zoneFace === 'any' ? '★ ทุกเขต' : zoneFace === 'shark' ? '🦈 Shark Plaza' : `เขต ${zoneFace}`;
     const rollMsg = `🎲 ${player.name} ทอยได้ [${compLabel}] + [${zoneLabel}]`;
     state.lastEvent = { seq: state.eventSeq, kind: 'roll_dice', playerId: player.id, text: rollMsg };
-    addSharkLog(state, rollMsg);
+    addSharkLog(state, rollMsg, { pieceColor: companyFace });
 
     // Edge case: if literally zero legal placements exist anywhere on board, skip straight to trade_after
     if (getSharkLegalPlacements(state).length === 0) {
@@ -834,7 +861,7 @@ export function applySharkAction(state, playerId, action) {
     const placeMsg = `🏗️ ${player.name} วาง${pLabel} ที่ (${r + 1},${c + 1})${bonusTxt}${swallowTxt}`;
     state.eventSeq = (state.eventSeq || 0) + 1;
     state.lastEvent = { seq: state.eventSeq, kind: matched.swallowed.length > 0 ? 'takeover' : 'place', playerId: player.id, text: placeMsg };
-    addSharkLog(state, placeMsg, { kind: matched.swallowed.length > 0 ? 'vp_loss' : 'vp_gain' });
+    addSharkLog(state, placeMsg, { kind: matched.swallowed.length > 0 ? 'vp_loss' : 'vp_gain', pieceColor: pieceType });
 
     if (checkSharkEndgame(state)) return state;
     state.phaseBoughtByCompany = emptyShareMap();
@@ -952,6 +979,13 @@ export function computeSharkBotAction(state, playerId, difficultyOverride = null
   const isNormal = diff === 'normal';
   const isHard = diff === 'hard';
   const isMaster = diff === 'master';
+
+  // 0. OPENING FREE SHARE PICK (1 free share of any company)
+  if (state.phase === 'initial_pick') {
+    const opts = SHARK_COMPANIES.filter((col) => (state.sharesLeft[col] || 0) > 0);
+    const pick = opts[Math.floor(Math.random() * opts.length)] || 'red';
+    return { type: 'pick_initial_share', company: pick };
+  }
 
   // 1. TRADE BEFORE ROLL
   if (state.phase === 'trade_before') {
