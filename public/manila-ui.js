@@ -9,6 +9,7 @@ let manilaPrevEventSeq = -1;
 let manilaPrevRollSeq = -1;
 let manilaPrevCashMap = new Map();
 let manilaDismissedSummaryVoyage = 0;
+let manilaVoyageRevealPending = 0; // Holds off showing settlement summary until Roll #3 boat sailing animation finishes!
 
 // Persistent user drafts (survive re-renders cleanly!)
 let manilaSetupDraft = null; // { key, buyWare, selectedWares: [], positions: { ware: n } }
@@ -36,6 +37,7 @@ export function resetManilaUiState() {
   manilaPrevRollSeq = -1;
   manilaPrevCashMap = new Map();
   manilaDismissedSummaryVoyage = 0;
+  manilaVoyageRevealPending = 0;
   manilaSetupDraft = null;
   manilaNavDraft = null;
   manilaPlunderDraft = null;
@@ -59,6 +61,7 @@ function getManilaPhaseLabel(phase, ctx) {
     pirate_board: L(ctx, '🏴‍☠️ โจรสลัดบุกขึ้นเรือ', '🏴‍☠️ 海盗登船'),
     navigator: L(ctx, '🧭 ต้นหนเรือขยับเรือ', '🧭 领航员调船'),
     pirate_plunder: L(ctx, '🏴‍☠️ โจรสลัดปล้นเรือ', '🏴‍☠️ 海盗劫船'),
+    voyage_end: L(ctx, '💰 สรุปผลเที่ยวเรือ', '💰 航次结算'),
     gameover: L(ctx, '🏆 จบเกม', '🏆 游戏结束'),
   };
   return map[phase] || phase;
@@ -247,11 +250,14 @@ function spawnScoreCashDelta(playerId, delta, ctx) {
 }
 
 // Launch 3D Rolling Dice Overlay + Step-by-Step Sailing Animation!
-function triggerManilaDiceAndSailAnimation(rollData, root, snapshot, ctx) {
+function triggerManilaDiceAndSailAnimation(rollData, root, snapshot, ctx, onComplete = null) {
   clearManilaRollAnim();
   const M = ctx.CONFIG.MANILA;
   const wares = Object.keys(rollData.rolls || {});
-  if (wares.length === 0) return;
+  if (wares.length === 0) {
+    if (typeof onComplete === 'function') onComplete();
+    return;
+  }
 
   const displayPos = {};
   const diceFaces = {};
@@ -315,6 +321,8 @@ function triggerManilaDiceAndSailAnimation(rollData, root, snapshot, ctx) {
         const leftPct = Math.min(100, (pos / 14) * 100);
         boatEl.style.left = `calc(${leftPct}% * 0.64)`;
         boatEl.classList.toggle('is-sailing', sailing);
+        boatEl.classList.toggle('arrived', pos >= 14);
+        boatEl.classList.toggle('at-pirate', pos === 13);
       }
       const laneEl = root.querySelector(`.manila-lane-row[data-lane-ware="${w}"]`);
       if (laneEl) {
@@ -382,12 +390,13 @@ function triggerManilaDiceAndSailAnimation(rollData, root, snapshot, ctx) {
         );
       }
 
-      // Finish sailing wave motion
+      // Finish sailing wave motion + reveal finish-line badges & settlement summary!
       manilaRollAnim.timers.push(
         setTimeout(() => {
           applyBoatPositionsToDom(false);
           manilaRollAnim = null;
-        }, maxSteps * 235 + 220)
+          if (typeof onComplete === 'function') onComplete();
+        }, maxSteps * 235 + 480)
       );
     }, 1520)
   );
@@ -403,6 +412,7 @@ function renderVoyageStepperHtml(game, ctx) {
     { id: 'r2', label: L(ctx, '🎲 ทอย 2', '🎲 掷骰2') },
     { id: 'p3', label: L(ctx, '🧍 วาง #3', '🧍 布人3') },
     { id: 'r3', label: L(ctx, '🎲 ทอย 3', '🎲 掷骰3') },
+    { id: 'voyage_end', label: L(ctx, '💰 สรุปผล', '💰 结算') },
   ];
   let curKey = 'auction';
   if (game.phase === 'harbor_setup') curKey = 'harbor_setup';
@@ -410,6 +420,7 @@ function renderVoyageStepperHtml(game, ctx) {
   else if (game.phase === 'roll') curKey = `r${Math.max(1, Math.min(3, (game.rollsDone || 0) + 1))}`;
   else if (game.phase === 'pirate_board') curKey = 'r2';
   else if (game.phase === 'navigator' || game.phase === 'pirate_plunder') curKey = 'r3';
+  else if (game.phase === 'voyage_end' || game.phase === 'gameover') curKey = 'voyage_end';
 
   const curIdx = steps.findIndex((s) => s.id === curKey);
   return `
@@ -756,7 +767,15 @@ export function renderManilaGame(root, snapshot, ctx) {
   );
   if (latestRollObj?.seq) manilaPrevRollSeq = latestRollObj.seq;
 
-  if (isNewVersion && game.phase === 'gameover') ctx.SFX?.fanfare?.();
+  // Hold off settlement card / game-over modal until Roll #3 boat sailing finishes!
+  if (shouldPlayRollAnim && (game.phase === 'voyage_end' || game.phase === 'gameover')) {
+    manilaVoyageRevealPending = game.voyage;
+  } else if (game.phase !== 'voyage_end' && game.phase !== 'gameover') {
+    manilaVoyageRevealPending = 0;
+  }
+  const isWaitingRollReveal = Boolean(manilaVoyageRevealPending === game.voyage);
+
+  if (isNewVersion && game.phase === 'gameover' && !isWaitingRollReveal) ctx.SFX?.fanfare?.();
   if (hasNewEvent && ev.kind === 'bid') ctx.SFX?.auctionGavel?.();
   if (hasNewEvent && ev.kind === 'auction_won') ctx.SFX?.shipBell?.();
 
@@ -771,11 +790,13 @@ export function renderManilaGame(root, snapshot, ctx) {
   const bannerTitle =
     game.phase === 'gameover'
       ? L(ctx, `🏆 จบเกม: ${game.standings?.[0]?.name || ''}`, `🏆 游戏结束: ${ctx.localizeText?.(game.standings?.[0]?.name || '') || game.standings?.[0]?.name || ''}`)
-      : isMyAction
-        ? L(ctx, `✨ ตาของคุณ: ${getManilaPhaseLabel(game.phase, ctx)}`, `✨ 轮到你: ${getManilaPhaseLabel(game.phase, ctx)}`)
-        : isBotThinking
-          ? L(ctx, `🤖 ${activeDispName} กำลังคิด...`, `🤖 ${activeDispName} 思考中...`)
-          : L(ctx, `⏳ ตาของ ${activeDispName}`, `⏳ 等待 ${activeDispName}`);
+      : game.phase === 'voyage_end'
+        ? L(ctx, `💰 จบเที่ยวเรือที่ ${game.voyage}! ตรวจเรือเข้าท่าและเงินรางวัล`, `💰 第 ${game.voyage} 航次结算！查看进港与分红`)
+        : isMyAction
+          ? L(ctx, `✨ ตาของคุณ: ${getManilaPhaseLabel(game.phase, ctx)}`, `✨ 轮到你: ${getManilaPhaseLabel(game.phase, ctx)}`)
+          : isBotThinking
+            ? L(ctx, `🤖 ${activeDispName} กำลังคิด...`, `🤖 ${activeDispName} 思考中...`)
+            : L(ctx, `⏳ ตาของ ${activeDispName}`, `⏳ 等待 ${activeDispName}`);
 
   const bannerSub =
     game.phase === 'auction'
@@ -786,7 +807,9 @@ export function renderManilaGame(root, snapshot, ctx) {
           ? L(ctx, `วางสลับกันทีละ 1 ตัว (รอบวาง ${game.placementSubRound}/3 • เหลืออีก ${game.placementTurnsRemaining} ตาก่อนทอยเต๋า)`, `轮流每次放 1 人（第 ${game.placementSubRound}/3 轮 • 距掷骰还剩 ${game.placementTurnsRemaining} 次）`)
           : game.phase === 'roll'
             ? L(ctx, `ทอยลูกเต๋าครั้งที่ ${game.rollsDone + 1}/3`, `第 ${game.rollsDone + 1}/3 次掷骰航行`)
-            : getManilaPhaseLabel(game.phase, ctx);
+            : game.phase === 'voyage_end'
+              ? L(ctx, 'ตรวจเรือที่เข้าเส้นชัยและที่มาเงินรางวัล แล้วกดเริ่มเที่ยวถัดไป', '查看船只进港与各项收益，确认后开始下一航次')
+              : getManilaPhaseLabel(game.phase, ctx);
 
   // Scoreboard strip
   const scoreCardsHtml = game.players
@@ -834,6 +857,7 @@ export function renderManilaGame(root, snapshot, ctx) {
     const def = M.BOARD_SPACES[spaceId];
     const occ = game.boardSpaces[spaceId];
     const lockedMate = spaceId === 'pirate_mate' && !game.boardSpaces.pirate_captain;
+    const tooPoor = canPlace && !occ && !lockedMate && myPesos < def.cost;
     const clickable = canPlace && !occ && !lockedMate && myPesos >= def.cost;
     const label = ctx.isZh?.() ? def.labelZh : def.label;
     const rewardTxt =
@@ -843,10 +867,16 @@ export function renderManilaGame(root, snapshot, ctx) {
           ? `${L(ctx, 'จ่าย', '付')} ${def.cost} → +${def.payout}`
           : `${L(ctx, 'จ่าย', '付')} ${def.cost}`;
     const justLanded = Boolean(hasNewEvent && ev?.kind === 'place_space' && ev.spaceId === spaceId);
+    const lockHint = tooPoor
+      ? `<div class="manila-slot-reason">💸 ${L(ctx, `เงินไม่พอ (${def.cost})`, `现金不足 (${def.cost})`)}</div>`
+      : lockedMate && canPlace
+        ? `<div class="manila-slot-reason">🔒 ${L(ctx, 'รอกัปตันก่อน', '需先有船长')}</div>`
+        : '';
     return `
-      <button type="button" class="manila-space-slot kind-${def.kind} ${occ ? 'occupied' : ''} ${clickable ? 'selectable' : ''} ${justLanded ? 'just-landed' : ''}" data-manila-space="${spaceId}" ${clickable ? '' : 'disabled'}>
+      <button type="button" class="manila-space-slot kind-${def.kind} ${occ ? 'occupied' : ''} ${clickable ? 'selectable' : ''} ${tooPoor ? 'is-unaffordable' : ''} ${justLanded ? 'just-landed' : ''}" data-manila-space="${spaceId}" ${clickable ? '' : 'disabled'}>
         <div class="manila-space-title">${ctx.escapeHtml(label)}</div>
         <div class="manila-space-meta">${rewardTxt}</div>
+        ${lockHint}
         ${occ ? `<div class="manila-space-occ">${meepleBadgeHtml(occ, game, ctx)}</div>` : ''}
       </button>
     `;
@@ -855,6 +885,34 @@ export function renderManilaGame(root, snapshot, ctx) {
   // Render the 3 Sea Lanes & Boats (Spaces 0..14) — or Interactive Center Stage during Auction / Harbor Setup!
   const rollsLeft = Math.max(0, 3 - (game.rollsDone || 0));
   let centerBayHtml = '';
+  if (game.phase === 'voyage_end') {
+    const isSpecViewer = !self;
+    el.innerHTML = `
+      <div class="manila-card-hdr">💰 ${L(ctx, `จบเที่ยวเรือที่ ${game.voyage}!`, `第 ${game.voyage} 航次结束！`)}</div>
+      <div style="font-size:0.84rem;margin-bottom:10px;line-height:1.45">
+        ${L(
+          ctx,
+          'เรือเข้าเส้นชัยและคำนวณเงินรางวัลเสร็จแล้ว ดูตำแหน่งเรือกับรายละเอียดเงินของแต่ละคนทางซ้ายได้เลยครับ',
+          '货船已抵达终点并完成结算！可在左侧查看各船最终位置与每人详细收支。'
+        )}
+      </div>
+      ${
+        isSpecViewer
+          ? `<div class="muted-label">${L(ctx, 'รอผู้เล่นกดเริ่มเที่ยวเรือถัดไป...', '等待玩家开启下一航次...')}</div>`
+          : `<button type="button" id="manila-side-next-voyage" class="btn btn-primary btn-lg pulse-cta" style="width:100%">⛵ ${L(ctx, `เริ่มเที่ยวเรือที่ ${game.voyage + 1} →`, `开始第 ${game.voyage + 1} 航次 →`)}</button>`
+      }
+    `;
+    const btn = el.querySelector('#manila-side-next-voyage');
+    if (btn) {
+      btn.onclick = () => {
+        ctx.SFX.shipBell?.();
+        manilaVoyageRevealPending = 0;
+        ctx.sendAction({ type: 'next_voyage' });
+      };
+    }
+    return;
+  }
+
   if (game.phase === 'auction') {
     centerBayHtml = renderAuctionStageHtml(game, self, isMyAction, isBotThinking, active, ctx);
   } else if (game.phase === 'harbor_setup' && isMyAction) {
@@ -901,31 +959,58 @@ export function renderManilaGame(root, snapshot, ctx) {
           })
           .join('');
 
+        const showFinishOutcome = Boolean(
+          (game.phase === 'voyage_end' || game.phase === 'gameover') && !isWaitingRollReveal && boat.outcome
+        );
+        const isArrivedOutcome = boat.outcome === 'harbor' || boat.outcome === 'plunder_harbor';
+        const isPlunderOutcome = boat.outcome === 'plunder_harbor' || boat.outcome === 'plunder_shipyard';
+        const mktCh = showFinishOutcome
+          ? game.lastVoyageSummary?.marketChanges?.find((m) => m.ware === boat.ware)
+          : null;
+        const finishBadgeHtml = showFinishOutcome
+          ? isPlunderOutcome
+            ? `<span class="manila-finish-pill is-plunder">🏴‍☠️ ${
+                boat.outcome === 'plunder_harbor'
+                  ? L(ctx, 'โดนโจรสลัดปล้น → เข้าท่า!', '海盗洗劫 → 进港！')
+                  : L(ctx, 'โดนโจรสลัดปล้น → ล่มเข้าอู่!', '海盗洗劫 → 沉船厂！')
+              }</span>`
+            : isArrivedOutcome
+              ? `<span class="manila-finish-pill is-arrived">⚓ ${L(ctx, 'เข้าท่าสำเร็จ!', '成功进港！')}${
+                  mktCh ? ` 📈 ${mktCh.beforePrice}→${mktCh.afterPrice}` : ''
+                }</span>`
+              : `<span class="manila-finish-pill is-wrecked">🔧 ${L(ctx, `ล่มเข้าอู่ (หยุดช่อง ${boat.position})`, `失事进厂 (停于第${boat.position}格)`)}</span>`
+          : '';
+
+        const boardBtnLabel =
+          nextEmptySeat === -1
+            ? L(ctx, 'เต็มแล้ว', '已满员')
+            : canPlace && myPesos < nextSeatCost
+              ? L(ctx, `💸 เงินไม่พอ (${nextSeatCost} เปโซ)`, `💸 现金不足 (${nextSeatCost})`)
+              : L(ctx, `🧍 โดดขึ้นเรือ (-${nextSeatCost} เปโซ)`, `🧍 登船 (-${nextSeatCost} 比索)`);
+
         return `
-          <div class="manila-lane-row" data-lane-ware="${boat.ware}" style="--ware-hex:${meta.hex}">
+          <div class="manila-lane-row ${showFinishOutcome ? (isArrivedOutcome ? 'lane-arrived' : 'lane-wrecked') : ''}" data-lane-ware="${boat.ware}" style="--ware-hex:${meta.hex}">
             <div class="manila-lane-head">
               <div class="manila-lane-ware">
                 <img class="manila-ware-thumb" src="${meta.art}" alt="" />
                 <div>
                   <strong>${ctx.escapeHtml(wareLabel(boat.ware, ctx))}</strong>
                   <span class="manila-payout-tag">💰 ${meta.payout}</span>
-                  <span class="manila-prob-tag" title="${L(ctx, 'โอกาสเข้าท่าเรือมะนิลา', '进港概率')}">${pct}%</span>
+                  ${showFinishOutcome ? finishBadgeHtml : `<span class="manila-prob-tag" title="${L(ctx, 'โอกาสเข้าท่าเรือมะนิลา', '进港概率')}">${pct}%</span>`}
                   ${rollVal ? `<span class="manila-roll-tag">🎲 +${rollVal}</span>` : ''}
                 </div>
               </div>
-              <button type="button" class="btn btn-sm manila-board-boat-btn ${canBoardBoat ? 'btn-primary pulse-cta' : 'btn-outline'}" data-manila-boat="${boat.ware}" ${canBoardBoat ? '' : 'disabled'}>
-                ${
-                  nextEmptySeat === -1
-                    ? L(ctx, 'เต็มแล้ว', '已满员')
-                    : L(ctx, `🧍 โดดขึ้นเรือ (-${nextSeatCost} เปโซ)`, `🧍 登船 (-${nextSeatCost} 比索)`)
-                }
-              </button>
+              ${
+                showFinishOutcome
+                  ? ''
+                  : `<button type="button" class="btn btn-sm manila-board-boat-btn ${canBoardBoat ? 'btn-primary pulse-cta' : 'btn-outline'}" data-manila-boat="${boat.ware}" ${canBoardBoat ? '' : 'disabled'}>${boardBtnLabel}</button>`
+              }
             </div>
 
             <div class="manila-track-strip">${trackCells}</div>
 
             <div class="manila-water-channel">
-              <div class="manila-boat-float ${visualPos >= 14 ? 'arrived' : visualPos === 13 ? 'at-pirate' : ''}" data-boat-ware="${boat.ware}" style="left:calc(${leftPct}% * 0.64)">
+              <div class="manila-boat-float ${visualPos >= 14 ? 'arrived' : visualPos === 13 ? 'at-pirate' : ''} ${showFinishOutcome && !isArrivedOutcome ? 'wrecked' : ''}" data-boat-ware="${boat.ware}" style="left:calc(${leftPct}% * 0.64)">
                 ${boatHullSvg(meta.hex, boat.crew.length)}
                 <div class="manila-boat-seats">${seatsHtml}</div>
               </div>
@@ -1018,29 +1103,92 @@ export function renderManilaGame(root, snapshot, ctx) {
     ? `<div class="manila-live-ticker ${hasNewEvent ? 'flash-new' : ''}"><span>📢</span> <span>${ctx.escapeHtml(ctx.localizeText?.(lastLogText) || lastLogText)}</span></div>`
     : '';
 
-  // Rich Voyage Payout Summary Card right after a voyage ends
+  // Detailed Itemized Voyage Settlement Panel (shown right below boats during voyage_end after Roll #3 sailing completes!)
   const sum = game.lastVoyageSummary;
-  const showSummaryCard = Boolean(sum && sum.voyage > manilaDismissedSummaryVoyage);
-  const summaryHtml = showSummaryCard
-    ? `
-      <div class="manila-voyage-summary-card">
+  const isVoyageEnd = game.phase === 'voyage_end';
+  const showItemizedSummary = Boolean(sum && !isWaitingRollReveal && (isVoyageEnd || sum.voyage > manilaDismissedSummaryVoyage));
+  let voyageSettlementHtml = '';
+  if (showItemizedSummary) {
+    const boatOutcomeCards = (sum.finalBoats || [])
+      .map((fb) => {
+        const meta = M.WARE_META[fb.ware];
+        const arrived = fb.outcome === 'harbor' || fb.outcome === 'plunder_harbor';
+        const plundered = fb.outcome === 'plunder_harbor' || fb.outcome === 'plunder_shipyard';
+        const mc = (sum.marketChanges || []).find((m) => m.ware === fb.ware);
+        const crewList = (fb.crew || []).filter(Boolean);
+        const crewHtml =
+          crewList.length > 0
+            ? crewList.map((pid) => meepleBadgeHtml(pid, game, ctx)).join('')
+            : `<span class="muted-label">${L(ctx, 'ไม่มีลูกเรือ', '无船员')}</span>`;
+        return `
+          <div class="manila-vs-boat-card ${arrived ? 'is-arrived' : 'is-wrecked'}" style="--ware-hex:${meta.hex}">
+            <div class="manila-vs-boat-top">
+              <img src="${meta.art}" alt="" />
+              <div>
+                <strong>${ctx.escapeHtml(wareLabel(fb.ware, ctx))}</strong>
+                <div class="manila-vs-boat-status">
+                  ${
+                    plundered
+                      ? `🏴‍☠️ ${arrived ? L(ctx, 'โจรสลัดปล้น → ท่าเรือ', '海盗劫走 → 进港') : L(ctx, 'โจรสลัดปล้น → อู่ซ่อม', '海盗劫走 → 船厂')}`
+                      : arrived
+                        ? `⚓ ${L(ctx, `เข้าท่า! (ช่อง ${fb.position})`, `进港！(第${fb.position}格)`)}`
+                        : `🔧 ${L(ctx, `ล่มเข้าอู่ (ช่อง ${fb.position})`, `失事 (第${fb.position}格)`)}`
+                  }
+                </div>
+              </div>
+              ${mc ? `<span class="manila-vs-mkt-bump">📈 ${mc.beforePrice}→${mc.afterPrice}</span>` : ''}
+            </div>
+            <div class="manila-vs-boat-crew">${crewHtml}</div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const playerBreakdownRows = game.players
+      .map((p) => {
+        const c = ctx.colorInfo(p.color);
+        const nm = ctx.localizeText?.(p.name) || p.name;
+        const net = sum.deltaByPlayer?.[p.id] || 0;
+        const notes = (sum.payoutNotes || []).filter((n) => n.playerId === p.id);
+        const itemsHtml =
+          notes.length > 0
+            ? notes
+                .map((n) => {
+                  const rTxt = ctx.localizeText?.(n.reason) || n.reason;
+                  return `<span class="manila-vs-item ${n.delta > 0 ? 'pos' : 'neg'}">${ctx.escapeHtml(rTxt)}: <strong>${n.delta > 0 ? `+${n.delta}` : n.delta}</strong></span>`;
+                })
+                .join('')
+            : `<span class="manila-vs-item none">${L(ctx, 'ไม่มีรายรับ/รายจ่ายในเที่ยวเรือนี้', '本航次无收支变化')}</span>`;
+        return `
+          <div class="manila-vs-player-row">
+            <div class="manila-vs-player-id">
+              ${crewPawnSvg(c.hex, 18)}
+              <strong>${ctx.escapeHtml(nm)}</strong>
+              <span class="manila-vs-net ${net > 0 ? 'pos' : net < 0 ? 'neg' : ''}">${net > 0 ? `+${net}` : net} ${L(ctx, 'เปโซ', '比索')}</span>
+              <span class="manila-vs-bal">(${L(ctx, 'คงเหลือ', '余额')} 💰${p.pesos})</span>
+            </div>
+            <div class="manila-vs-items">${itemsHtml}</div>
+          </div>
+        `;
+      })
+      .join('');
+
+    voyageSettlementHtml = `
+      <div class="manila-voyage-summary-card ${isVoyageEnd ? 'is-featured-end' : ''}">
         <div class="manila-vs-head">
-          <strong>💰 ${L(ctx, `สรุปผลเที่ยวเรือที่ ${sum.voyage}`, `第 ${sum.voyage} 航次结算`)}</strong>
-          <span>⚓ ${L(ctx, 'เข้าท่า', '进港')}: ${sum.arrivedWares.map((w) => wareLabel(w, ctx)).join(', ') || L(ctx, 'ไม่มี', '无')} • 🔧 ${L(ctx, 'ล่มเข้าอู่', '失事')}: ${sum.wreckedWares.map((w) => wareLabel(w, ctx)).join(', ') || L(ctx, 'ไม่มี', '无')}</span>
-          <button type="button" id="manila-dismiss-summary" class="btn btn-sm btn-ghost">✕</button>
+          <strong>💰 ${L(ctx, `สรุปผลเที่ยวเรือที่ ${sum.voyage} — แยกที่มาเงินของทุกคน`, `第 ${sum.voyage} 航次详细结算 — 各项收益明细`)}</strong>
+          ${
+            isVoyageEnd
+              ? `<button type="button" id="manila-next-voyage-btn" class="btn btn-sm btn-primary pulse-cta">⛵ ${L(ctx, `เริ่มเที่ยวเรือที่ ${game.voyage + 1} (เปิดประมูลเจ้าท่า) →`, `开启第 ${game.voyage + 1} 航次（港务长竞拍）→`)}</button>`
+              : `<button type="button" id="manila-dismiss-summary" class="btn btn-sm btn-ghost">✕</button>`
+          }
         </div>
-        <div class="manila-vs-deltas">
-          ${game.players
-            .map((p) => {
-              const d = sum.deltaByPlayer?.[p.id] || 0;
-              const nm = ctx.localizeText?.(p.name) || p.name;
-              return `<span class="manila-vs-pill ${d > 0 ? 'pos' : d < 0 ? 'neg' : ''}">${ctx.escapeHtml(nm)}: ${d > 0 ? `+${d}` : d} ${L(ctx, 'เปโซ', '比索')}</span>`;
-            })
-            .join('')}
-        </div>
+        ${boatOutcomeCards ? `<div class="manila-vs-boats-grid">${boatOutcomeCards}</div>` : ''}
+        <div class="manila-vs-players-list">${playerBreakdownRows}</div>
       </div>
-    `
-    : '';
+    `;
+  }
+  const summaryHtml = isVoyageEnd ? '' : voyageSettlementHtml;
 
   root.innerHTML = `
     <header class="manila-hud-bar" data-no-i18n="1">
@@ -1093,6 +1241,7 @@ export function renderManilaGame(root, snapshot, ctx) {
           </div>
 
           <div class="manila-lanes-wrap">${centerBayHtml}</div>
+          ${isVoyageEnd ? voyageSettlementHtml : ''}
 
           <div class="manila-bottom-specials">
             <div class="manila-special-box">
@@ -1243,12 +1392,20 @@ export function renderManilaGame(root, snapshot, ctx) {
     }
   }
 
-  // Dismiss voyage summary banner
+  // Dismiss voyage summary banner OR advance from voyage_end -> next voyage auction!
   const disSum = root.querySelector('#manila-dismiss-summary');
   if (disSum && sum) {
     disSum.onclick = () => {
       manilaDismissedSummaryVoyage = sum.voyage;
       renderManilaGame(root, snapshot, ctx);
+    };
+  }
+  const nextVoyBtn = root.querySelector('#manila-next-voyage-btn');
+  if (nextVoyBtn) {
+    nextVoyBtn.onclick = () => {
+      ctx.SFX.shipBell?.();
+      manilaVoyageRevealPending = 0;
+      ctx.sendAction({ type: 'next_voyage' });
     };
   }
 
@@ -1373,11 +1530,18 @@ export function renderManilaGame(root, snapshot, ctx) {
 
     // 3. 3D Rolling Dice Overlay + Step-by-Step Boat Sailing Animation!
     if (shouldPlayRollAnim && latestRollObj) {
-      triggerManilaDiceAndSailAnimation(latestRollObj, root, snapshot, ctx);
+      triggerManilaDiceAndSailAnimation(latestRollObj, root, snapshot, ctx, () => {
+        if (manilaVoyageRevealPending === game.voyage) {
+          manilaVoyageRevealPending = 0;
+          if (game.phase === 'gameover') ctx.SFX?.fanfare?.();
+          else ctx.SFX?.coin?.();
+          renderManilaGame(root, snapshot, ctx);
+        }
+      });
     }
   });
 
-  if (game.phase === 'gameover' && !manilaDismissedGameOver && !ctx.isModalOpen?.()) {
+  if (game.phase === 'gameover' && !isWaitingRollReveal && !manilaDismissedGameOver && !ctx.isModalOpen?.()) {
     openManilaGameOverModal(game, snapshot, isHost, isSpec, ctx);
   }
 }
@@ -1396,6 +1560,34 @@ function renderManilaActionPanel(el, game, self, isMyAction, isBotThinking, acti
       manilaDismissedGameOver = false;
       ctx.onRefreshRender?.();
     };
+    return;
+  }
+
+  if (game.phase === 'voyage_end') {
+    const isSpecViewer = !self;
+    el.innerHTML = `
+      <div class="manila-card-hdr">💰 ${L(ctx, `จบเที่ยวเรือที่ ${game.voyage}!`, `第 ${game.voyage} 航次结束！`)}</div>
+      <div style="font-size:0.84rem;margin-bottom:10px;line-height:1.45">
+        ${L(
+          ctx,
+          'เรือเข้าเส้นชัยและคำนวณเงินรางวัลเสร็จแล้ว ดูตำแหน่งเรือกับรายละเอียดเงินของแต่ละคนทางซ้ายได้เลยครับ',
+          '货船已抵达终点并完成结算！可在左侧查看各船最终位置与每人详细收支。'
+        )}
+      </div>
+      ${
+        isSpecViewer
+          ? `<div class="muted-label">${L(ctx, 'รอผู้เล่นกดเริ่มเที่ยวเรือถัดไป...', '等待玩家开启下一航次...')}</div>`
+          : `<button type="button" id="manila-side-next-voyage" class="btn btn-primary btn-lg pulse-cta" style="width:100%">⛵ ${L(ctx, `เริ่มเที่ยวเรือที่ ${game.voyage + 1} →`, `开始第 ${game.voyage + 1} 航次 →`)}</button>`
+      }
+    `;
+    const btn = el.querySelector('#manila-side-next-voyage');
+    if (btn) {
+      btn.onclick = () => {
+        ctx.SFX.shipBell?.();
+        manilaVoyageRevealPending = 0;
+        ctx.sendAction({ type: 'next_voyage' });
+      };
+    }
     return;
   }
 
@@ -1451,18 +1643,81 @@ function renderManilaActionPanel(el, game, self, isMyAction, isBotThinking, acti
     return;
   }
 
-  // PLACE ACCOMPLICE
+  // PLACE ACCOMPLICE (with exact placement rule guide + cash shortage / quick-mortgage helper!)
   if (game.phase === 'place') {
+    const M = ctx.CONFIG.MANILA;
+    const myPesos = self?.pesos || 0;
+    let legalCount = 0;
+    let minOpenCost = Infinity;
+    for (const b of game.boats || []) {
+      const idx = b.crew.findIndex((c) => c === null);
+      if (idx !== -1) {
+        const cost = M.WARE_META[b.ware].seats[idx];
+        if (cost < minOpenCost) minOpenCost = cost;
+        if (myPesos >= cost) legalCount += 1;
+      }
+    }
+    for (const [sid, def] of Object.entries(M.BOARD_SPACES || {})) {
+      if (game.boardSpaces[sid] !== null) continue;
+      if (sid === 'pirate_mate' && !game.boardSpaces.pirate_captain) continue;
+      if (def.cost < minOpenCost) minOpenCost = def.cost;
+      if (myPesos >= def.cost) legalCount += 1;
+    }
+
+    const unmortgagedWares = M.WARES.filter((w) => (self?.shares?.[w] || 0) > 0);
+    const is3pR1 = game.players.length === 3 && game.placementSubRound === 1;
+    let alertHtml = '';
+    if ((self?.accomplicesLeft || 0) <= 0) {
+      alertHtml = `
+        <div class="manila-place-alert">
+          ℹ️ ${L(ctx, 'คุณวางลูกน้องครบทุกตัวในเที่ยวเรือนี้แล้ว — กดข้ามเพื่อผ่านรอบนี้', '本航次船员已全部派出 — 请点击跳过本轮')}
+        </div>
+      `;
+    } else if (legalCount === 0) {
+      const quickMortHtml =
+        unmortgagedWares.length > 0
+          ? `
+            <div class="manila-quick-mort-row">
+              ${unmortgagedWares
+                .map(
+                  (w) =>
+                    `<button type="button" class="btn btn-sm btn-secondary" data-quick-mort="${w}">🏦 ${L(ctx, 'จำนอง', '抵押')}${ctx.escapeHtml(wareLabel(w, ctx))} (+12)</button>`
+                )
+                .join('')}
+            </div>
+          `
+          : '';
+      alertHtml = `
+        <div class="manila-place-alert is-warn">
+          <strong>💸 ${L(ctx, `วางไม่ได้เพราะเงินไม่พอ!`, `资金不足，无法放置！`)}</strong>
+          <div>${L(
+            ctx,
+            `คุณมี ${myPesos} เปโซ (ช่องว่างที่ถูกที่สุดต้องใช้ ${Number.isFinite(minOpenCost) ? minOpenCost : '?'} เปโซ) ${unmortgagedWares.length > 0 ? '— กดจำนองหุ้นรับ +12 เปโซด้านล่างเพื่อวางต่อ หรือกดข้ามรอบนี้' : '— และไม่มีหุ้นให้จำนองแล้ว กรุณากดข้ามรอบนี้'}`,
+            `你当前仅有 ${myPesos} 比索（最便宜空位需 ${Number.isFinite(minOpenCost) ? minOpenCost : '?'} 比索）${unmortgagedWares.length > 0 ? '— 可点击下方抵押股票获 +12 比索，或跳过本轮' : '— 且无股票可抵押，请跳过本轮'}`
+          )}</div>
+          ${quickMortHtml}
+        </div>
+      `;
+    }
+
     el.innerHTML = `
-      <div class="manila-card-hdr">👥 ${L(ctx, `วางลูกน้องทีละ 1 ตัว (เหลือ ${self.accomplicesLeft} ตัว)`, `每次派 1 名船员（剩余 ${self.accomplicesLeft} 名）`)}</div>
-      <div style="font-size:0.82rem;margin-bottom:8px;line-height:1.45">
+      <div class="manila-card-hdr">👥 ${L(ctx, `รอบวาง ${game.placementSubRound}/3 • เหลือ ${self.accomplicesLeft} ตัว`, `第 ${game.placementSubRound}/3 轮布人 • 剩余 ${self.accomplicesLeft} 名`)}</div>
+      ${alertHtml}
+      <div style="font-size:0.8rem;margin-bottom:8px;line-height:1.45">
         ${L(
-          `กติกา Manila: ทุกคน<strong>ผลัดกันวางทีละ 1 ตัว</strong> ก่อนทอยเต๋าแต่ละรอบ! คลิกปุ่ม <strong>🧍 โดดขึ้นเรือ</strong> หรือช่องที่ส่องแสงทองทางซ้ายได้เลย`,
-          `马尼拉规则：每次掷骰前大家<strong>轮流放置 1 名船员</strong>！点击左侧发光的 <strong>🧍 登船</strong> 或海域格即可。`
+          ctx,
+          `กติกา Manila: ทุกคน<strong>ผลัดกันวางทีละ 1 ตัว</strong>${is3pR1 ? ' (ห้อง 3 คน: รอบ #1 จะวนวางคนละ 2 ตัว ก่อนทอยเต๋า #1)' : ' ก่อนทอยลูกเต๋าแต่ละรอบ'} • คลิก <strong>🧍 โดดขึ้นเรือ</strong> หรือช่องที่ส่องแสงทองทางซ้าย`,
+          `马尼拉规则：大家<strong>轮流每次放 1 名船员</strong>${is3pR1 ? '（3人局第1轮每人轮流放2人）' : ''}！点击左侧发光的 <strong>🧍 登船</strong> 或海域格即可。`
         )}
       </div>
-      <button type="button" id="manila-pass-place" class="btn btn-sm btn-outline">${L(ctx, '⏭️ ข้ามการวางรอบนี้', '⏭️ 本轮跳过派遣')}</button>
+      <button type="button" id="manila-pass-place" class="btn btn-sm ${legalCount === 0 ? 'btn-primary' : 'btn-outline'}">${L(ctx, '⏭️ ข้ามการวางรอบนี้', '⏭️ 本轮跳过派遣')}</button>
     `;
+    el.querySelectorAll('[data-quick-mort]').forEach((b) => {
+      b.onclick = () => {
+        ctx.SFX.coin();
+        ctx.sendAction({ type: 'mortgage_share', ware: b.dataset.quickMort });
+      };
+    });
     el.querySelector('#manila-pass-place').onclick = () => {
       ctx.SFX.click();
       ctx.sendAction({ type: 'pass_place' });

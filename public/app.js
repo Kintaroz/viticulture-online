@@ -561,6 +561,7 @@ function phaseLabel(phase) {
       navigator: '🧭 ต้นหนเรือ',
       pirate_board: '🏴‍☠️ โจรสลัดขึ้นเรือ',
       pirate_plunder: '🏴‍☠️ โจรสลัดปล้น',
+      voyage_end: '💰 สรุปเที่ยวเรือ',
       trade_before: '💹 ซื้อขายหุ้น',
       place_building: '🏗️ วางตึก',
       trade_after: '💹 ปิดตลาด',

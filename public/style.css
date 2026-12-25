@@ -3303,7 +3303,7 @@ body.is-touch-layout .viti-mat-expand-btn,
   text-align: center;
   white-space: nowrap;
 }
-.azul-opt-pill:hover:not(:disabled) {
+.azul-opt-pill:hover:not(:disabled):not(.active) {
   border-color: #0e7490;
   background: #e0f4fa;
 }
@@ -3314,9 +3314,12 @@ body.is-touch-layout .viti-mat-expand-btn,
   box-shadow: 0 2px 8px rgba(14, 116, 144, 0.28);
 }
 .azul-opt-pill.active[data-azul-diff="master"],
-.azul-opt-pill.active[data-wait-azul-diff="master"] {
+.azul-opt-pill.active[data-wait-azul-diff="master"],
+.azul-opt-pill.active[data-manila-diff="master"],
+.azul-opt-pill.active[data-shark-diff="master"] {
   background: linear-gradient(135deg, #b45309 0%, #7c2d12 100%);
   border-color: #7c2d12;
+  color: #fff;
   box-shadow: 0 2px 8px rgba(180, 83, 9, 0.32);
 }
 .azul-opt-pill:disabled {

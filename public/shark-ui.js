@@ -1,4 +1,4 @@
-// Shark (ชาร์ค) — 2.5D Isometric Skyscrapers, 10x10 Financial Metropolis, 3D Dice Roll & Interactive Trade Cart
+// Shark (ชาร์ค) — 2.5D Isometric Skyscrapers, 10x10 Financial Metropolis, 3D Dice Roll, Hover Ghost & Interactive Trade Cart
 
 let sharkFeedMode = 'all';
 let sharkDismissedGameOver = false;
@@ -7,7 +7,9 @@ let sharkPrevVersion = -1;
 let sharkPrevRoomCode = null;
 let sharkPrevRollSeq = -1;
 let sharkPrevEventSeq = -1;
+let sharkPrevPlacementKey = null;
 let sharkPrevCashMap = {};
+let sharkPrevPrices = null;
 let sharkHoveredMove = null;
 let sharkTradeCart = { red: 0, blue: 0, green: 0, yellow: 0 };
 let sharkCartPhaseKey = null;
@@ -28,7 +30,9 @@ export function resetSharkUiState() {
   sharkPrevRoomCode = null;
   sharkPrevRollSeq = -1;
   sharkPrevEventSeq = -1;
+  sharkPrevPlacementKey = null;
   sharkPrevCashMap = {};
+  sharkPrevPrices = null;
   sharkHoveredMove = null;
   sharkTradeCart = { red: 0, blue: 0, green: 0, yellow: 0 };
   sharkCartPhaseKey = null;
@@ -69,17 +73,18 @@ function formatZoneFace(face, ctx) {
   const zoneBg = { '1': '#1d4ed8', '2': '#b91c1c', '3': '#15803d', '4': '#a16207' }[face] || '#1e3a5f';
   return {
     label: `${L(ctx, 'เขต', '区域')} ${face}`,
-    icon: face,
+    icon: '🏙️',
+    stageIcon: face,
     bg: zoneBg,
   };
 }
 
-function getSharkPhaseLabel(phase, ctx) {
+function getSharkPhaseShort(phase, ctx) {
   const map = {
-    trade_before: L(ctx, '💹 ซื้อ/ขายหุ้น → ทอยลูกเต๋า', '💹 买卖股票 → 掷骰子'),
-    place_building: L(ctx, '🏗️ วางตึกลงผังเมือง', '🏗️ 在城市网格建楼'),
-    trade_after: L(ctx, '💹 ซื้อ/ขายหุ้น → จบตา', '💹 买卖股票 → 结束回合'),
-    gameover: L(ctx, '🏆 จบเกม', '🏆 游戏结束'),
+    trade_before: L(ctx, 'ซื้อขายก่อนทอย', '掷骰前交易'),
+    place_building: L(ctx, 'วางตึก 2.5D', '建造大楼'),
+    trade_after: L(ctx, 'ซื้อขายหลังวาง', '建楼后交易'),
+    gameover: L(ctx, 'จบเกม', '游戏结束'),
   };
   return map[phase] || phase;
 }
@@ -111,7 +116,6 @@ function simulateTradeCart(game, self, cart, companies, maxBuys) {
   let totalBuy = 0;
   let totalSell = 0;
 
-  // 1. Sells first (adds cash + refunds same-phase buys!)
   for (const col of companies) {
     const delta = Number(cart[col] || 0);
     if (!Number.isInteger(delta) || delta >= 0) continue;
@@ -126,7 +130,6 @@ function simulateTradeCart(game, self, cart, companies, maxBuys) {
     totalSell += qty;
   }
 
-  // 2. Buys next
   for (const col of companies) {
     const delta = Number(cart[col] || 0);
     if (!Number.isInteger(delta) || delta <= 0) continue;
@@ -163,7 +166,6 @@ function getCartCapabilities(game, self, cart, companies, maxBuys) {
     const canPlus = simulateTradeCart(game, self, { ...cart, [col]: cur + 1 }, companies, maxBuys).valid;
     const canMinus = simulateTradeCart(game, self, { ...cart, [col]: cur - 1 }, companies, maxBuys).valid;
 
-    // Max valid positive steps (for +Max button)
     let maxTargetBuy = cur;
     for (let step = cur + 1; step <= cur + maxBuys + myOwned; step++) {
       if (simulateTradeCart(game, self, { ...cart, [col]: step }, companies, maxBuys).valid) {
@@ -172,7 +174,8 @@ function getCartCapabilities(game, self, cart, companies, maxBuys) {
         break;
       }
     }
-    const canSellAll = myOwned > 0 && cur !== -myOwned && simulateTradeCart(game, self, { ...cart, [col]: -myOwned }, companies, maxBuys).valid;
+    const canSellAll =
+      myOwned > 0 && cur !== -myOwned && simulateTradeCart(game, self, { ...cart, [col]: -myOwned }, companies, maxBuys).valid;
 
     perCompany[col] = {
       pending: cur,
@@ -187,7 +190,7 @@ function getCartCapabilities(game, self, cart, companies, maxBuys) {
   return { base, perCompany };
 }
 
-// Lightweight client mirror of grid analysis for instant legal-cell glow & hover takeover preview!
+// Lightweight client mirror of grid analysis for instant legal-cell glow & hover takeover/dividend preview!
 function analyzeClientGrid(grid, companies) {
   const N = grid.length;
   const vis = Array.from({ length: N }, () => Array(N).fill(false));
@@ -233,8 +236,11 @@ function analyzeClientGrid(grid, companies) {
 }
 
 function computeClientLegalMap(game, pieceType, companies) {
-  const map = new Map(); // "r,c" -> preview
-  if (!game || game.phase !== 'place_building' || !game.lastRoll || !pieceType) return map;
+  const map = new Map();
+  let fellBackToAnyZone = false;
+  if (!game || game.phase !== 'place_building' || !game.lastRoll || !pieceType) {
+    return { map, fellBackToAnyZone };
+  }
   const N = game.grid.length;
   const before = analyzeClientGrid(game.grid, companies);
   const zoneFace = game.lastRoll.zoneFace;
@@ -242,7 +248,7 @@ function computeClientLegalMap(game, pieceType, companies) {
   const tryCell = (r, c) => {
     if (game.grid[r][c] !== null) return null;
     if (pieceType === 'gray') {
-      return { r, c, pieceType: 'gray', bonus: 0, deltas: {}, swallowed: [] };
+      return { r, c, pieceType: 'gray', bonus: 0, deltas: {}, swallowed: [], swallowedCells: [], convertedBlacks: [] };
     }
     if (pieceType === 'black') {
       const adj = ORTHO.some(([dr, dc]) => {
@@ -252,7 +258,7 @@ function computeClientLegalMap(game, pieceType, companies) {
       });
       if (adj) return null;
       const bonus = Math.max(1, ...companies.map((col) => before.prices[col] || 0));
-      return { r, c, pieceType: 'black', bonus, deltas: {}, swallowed: [] };
+      return { r, c, pieceType: 'black', bonus, deltas: {}, swallowed: [], swallowedCells: [], convertedBlacks: [] };
     }
     const sameIds = new Set();
     const rivalIds = new Set();
@@ -275,10 +281,12 @@ function computeClientLegalMap(game, pieceType, companies) {
     let newSize = 1 + adjBlacks.length;
     for (const id of sameIds) newSize += before.components[id].size;
     const swallowed = [];
+    const swallowedCells = [];
     for (const id of rivalIds) {
       const rc = before.components[id];
       if (rc.size >= newSize) return null;
       swallowed.push(rc);
+      for (const cell of rc.cells) swallowedCells.push(cell);
     }
     const nextGrid = game.grid.map((row) => [...row]);
     nextGrid[r][c] = pieceType;
@@ -297,6 +305,8 @@ function computeClientLegalMap(game, pieceType, companies) {
       bonus: after.prices[pieceType],
       deltas,
       swallowed: swallowed.map((s) => ({ color: s.color, size: s.size })),
+      swallowedCells,
+      convertedBlacks: adjBlacks,
       newSize,
     };
   };
@@ -311,8 +321,11 @@ function computeClientLegalMap(game, pieceType, companies) {
     }
   };
   scan(true);
-  if (map.size === 0) scan(false);
-  return map;
+  if (map.size === 0) {
+    fellBackToAnyZone = true;
+    scan(false);
+  }
+  return { map, fellBackToAnyZone };
 }
 
 // 3D Tumbling Dual-Dice Stage Overlay (Company Die + Zone Die)
@@ -330,7 +343,6 @@ function triggerSharkDiceRollAnimation(root, game, ctx) {
       ? ['red', 'blue', 'green', 'yellow', 'black', 'gray']
       : ['red', 'blue', 'green', 'yellow', 'any'];
   const zonePool = ['1', '2', '3', '4', 'shark', 'any'];
-
   const rollerName = ctx.localizeText?.(roll.playerName || '') || roll.playerName || '';
 
   const overlay = document.createElement('div');
@@ -374,7 +386,7 @@ function triggerSharkDiceRollAnimation(root, game, ctx) {
           <div class="shark-dice-stage-plus">+</div>
           <div class="shark-stage-die-wrap ${landed ? 'landed' : 'tumbling'}">
             <div class="shark-stage-cube zone-style" style="--cube-bg:${zf.bg}">
-              <span class="shark-stage-cube-icon">${zf.icon}</span>
+              <span class="shark-stage-cube-icon">${zf.stageIcon || zf.icon}</span>
               <span class="shark-stage-cube-val">${ctx.escapeHtml(zf.label)}</span>
             </div>
             <div class="shark-stage-die-cap">${L(ctx, 'เต๋าเขตเมือง', '区域骰')}</div>
@@ -394,7 +406,6 @@ function triggerSharkDiceRollAnimation(root, game, ctx) {
   paintOverlay(false);
   ctx.SFX?.diceRoll?.();
 
-  // Rapid 3D tumble ticks (8 ticks over 840ms)
   for (let tick = 1; tick <= 8; tick++) {
     sharkDiceAnim.timers.push(
       setTimeout(() => {
@@ -407,7 +418,6 @@ function triggerSharkDiceRollAnimation(root, game, ctx) {
     );
   }
 
-  // Slam & land onto exact rolled faces at 890ms!
   sharkDiceAnim.timers.push(
     setTimeout(() => {
       if (!sharkDiceAnim || sharkDiceAnim.seq !== roll.rollSeq) return;
@@ -421,7 +431,6 @@ function triggerSharkDiceRollAnimation(root, game, ctx) {
     }, 890)
   );
 
-  // Fade out smoothly at 1650ms so player immediately sees golden legal squares
   sharkDiceAnim.timers.push(
     setTimeout(() => {
       if (overlay.isConnected) {
@@ -433,18 +442,54 @@ function triggerSharkDiceRollAnimation(root, game, ctx) {
   );
 }
 
-function triggerSharkTakeoverBanner(root, placement, ctx) {
+function triggerSharkMarketToast(root, placement, selfId, ctx) {
   const boardPanel = root.querySelector('.shark-board-panel');
-  if (!boardPanel || !placement?.swallowed?.length) return;
-  const swText = placement.swallowed
-    .map((s) => `${compShort(s.color, ctx)} (-${s.size})`)
-    .join(', ');
+  if (!boardPanel || !placement) return;
+  const entries = Object.entries(placement.deltas || {}).filter(([, d]) => d !== 0);
+  if (entries.length === 0 && (!placement.swallowed || placement.swallowed.length === 0)) return;
+
+  if (placement.swallowed?.length > 0) {
+    const swText = placement.swallowed.map((s) => `${compShort(s.color, ctx)} (-${s.size})`).join(', ');
+    const el = document.createElement('div');
+    el.className = 'shark-takeover-banner';
+    el.setAttribute('data-no-i18n', '1');
+    el.innerHTML = `
+      <div class="shark-takeover-title">🦈 SHARK TAKEOVER!</div>
+      <div class="shark-takeover-sub">${L(ctx, `กลืนกิจการ ${swText}!`, `强势吞并 ${swText}！`)}</div>
+    `;
+    boardPanel.appendChild(el);
+    setTimeout(() => el.remove(), 1850);
+    return;
+  }
+
+  // Price surge / dividend celebration ribbon
+  const deltaChips = entries
+    .map(([col, d]) => {
+      const hex = ctx.CONFIG.SHARK.COMPANY_META[col].hex;
+      const sign = d > 0 ? `+${d}K` : `${d}K`;
+      return `<span class="shark-surge-chip" style="--chip-hex:${hex}">${ctx.escapeHtml(compShort(col, ctx))} ${sign}</span>`;
+    })
+    .join('');
+
+  const myDiv = (placement.cashEvents || [])
+    .filter((ev) => ev.playerId === selfId)
+    .reduce((s, ev) => s + (ev.delta || 0), 0);
+  const myBonus = placement.playerId === selfId ? placement.placementBonus || 0 : 0;
+  const myNet = myDiv + myBonus;
+  const myLine =
+    myNet > 0
+      ? `<div class="shark-surge-you">💵 ${L(ctx, `คุณรับเงินสดรวม +$${myNet}K!`, `您本轮净收 +$${myNet}K！`)}</div>`
+      : myNet < 0
+        ? `<div class="shark-surge-you is-neg">📉 ${L(ctx, `คุณโดนชดเชยหุ้นร่วง -$${Math.abs(myNet)}K`, `您因股价下跌赔付 -$${Math.abs(myNet)}K`)}</div>`
+        : '';
+
   const el = document.createElement('div');
-  el.className = 'shark-takeover-banner';
+  el.className = 'shark-surge-banner';
   el.setAttribute('data-no-i18n', '1');
   el.innerHTML = `
-    <div class="shark-takeover-title">🦈 SHARK TAKEOVER!</div>
-    <div class="shark-takeover-sub">${L(ctx, `กลืนกิจการ ${swText}!`, `强势吞并 ${swText}！`)}</div>
+    <div class="shark-surge-title">📈 ${L(ctx, 'ราคาหุ้นขยับ!', '股价飙升！')}</div>
+    <div class="shark-surge-chips">${deltaChips}</div>
+    ${myLine}
   `;
   boardPanel.appendChild(el);
   setTimeout(() => el.remove(), 1750);
@@ -459,15 +504,16 @@ function triggerSharkCashDeltas(root, deltasByPlayer) {
     pop.className = `shark-cash-delta ${delta > 0 ? 'pos' : 'neg'}`;
     pop.textContent = delta > 0 ? `+$${delta}K` : `-$${Math.abs(delta)}K`;
     card.appendChild(pop);
-    setTimeout(() => pop.remove(), 1450);
+    setTimeout(() => pop.remove(), 1550);
   }
 }
 
 // 2.5D Isometric Skyscraper SVG inside a grid cell (scales height with cluster size!)
-function skyscraperSvg(pieceType, clusterSize, ctx) {
+function skyscraperSvg(pieceType, clusterSize, ctx, isGhost = false) {
+  const cls = isGhost ? 'shark-tower-svg shark-ghost-tower' : 'shark-tower-svg';
   if (pieceType === 'black') {
     return `
-      <svg class="shark-tower-svg" viewBox="0 0 44 48" aria-hidden="true">
+      <svg class="${cls}" viewBox="0 0 44 48" aria-hidden="true">
         <polygon points="8,38 8,16 22,9 22,44" fill="#1e293b"/>
         <polygon points="22,9 36,16 36,38 22,44" fill="#020617"/>
         <polygon points="22,3 36,16 22,22 8,16" fill="#475569" stroke="#facc15" stroke-width="1.4"/>
@@ -477,7 +523,7 @@ function skyscraperSvg(pieceType, clusterSize, ctx) {
   }
   if (pieceType === 'gray') {
     return `
-      <svg class="shark-tower-svg" viewBox="0 0 44 48" aria-hidden="true">
+      <svg class="${cls}" viewBox="0 0 44 48" aria-hidden="true">
         <polygon points="9,39 9,20 22,14 22,44" fill="#94a3b8"/>
         <polygon points="22,14 35,20 35,39 22,44" fill="#475569"/>
         <polygon points="22,10 35,20 22,25 9,20" fill="#cbd5e1" stroke="#334155" stroke-width="1.2"/>
@@ -489,7 +535,7 @@ function skyscraperSvg(pieceType, clusterSize, ctx) {
   const meta = ctx.CONFIG.SHARK.COMPANY_META[pieceType];
   const topY = Math.max(4, 18 - Math.min(clusterSize, 7) * 1.9);
   return `
-    <svg class="shark-tower-svg" viewBox="0 0 44 48" aria-hidden="true">
+    <svg class="${cls}" viewBox="0 0 44 48" aria-hidden="true">
       <polygon points="7,39 7,${topY + 8} 22,${topY + 2} 22,45" fill="${meta.hex}"/>
       <polygon points="22,${topY + 2} 37,${topY + 8} 37,39 22,45" fill="${meta.deep}"/>
       <polygon points="22,${topY - 3} 37,${topY + 8} 22,${topY + 14} 7,${topY + 8}" fill="${meta.bright}" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1"/>
@@ -501,31 +547,77 @@ function skyscraperSvg(pieceType, clusterSize, ctx) {
   `;
 }
 
-function renderSparklineSvg(history, companies, ctx) {
-  if (!Array.isArray(history) || history.length < 2) return '';
-  const w = 260;
-  const h = 64;
-  const maxTurn = Math.max(1, history.length - 1);
+// Upgraded Wall Street Stock Price Chart with Axis Labels, Legend & Tied-Price Separation
+function renderStockChartHtml(history, prices, companies, ctx) {
+  const ptsList = Array.isArray(history) && history.length >= 2 ? history : [{ turn: 0, ...prices }, { turn: 1, ...prices }];
+  const w = 280;
+  const h = 66;
+  const leftPad = 26;
+  const rightPad = 8;
+  const topPad = 8;
+  const botPad = 9;
+  const maxTurn = Math.max(1, ptsList.length - 1);
+  // Subtle micro-offset per company so tied prices (e.g. all at $1K) show all 4 colored lines cleanly!
+  const yOffsets = { red: -2.1, blue: -0.7, green: 0.7, yellow: 2.1 };
+
   const paths = companies
     .map((col) => {
-      const pts = history
+      const off = yOffsets[col] || 0;
+      const pts = ptsList
         .map((pt, idx) => {
-          const x = (idx / maxTurn) * (w - 16) + 8;
-          const y = h - 8 - ((pt[col] || 0) / 15) * (h - 16);
+          const x = leftPad + (idx / maxTurn) * (w - leftPad - rightPad);
+          const rawY = h - botPad - ((pt[col] || 0) / 15) * (h - topPad - botPad);
+          const y = Math.max(topPad, Math.min(h - 4, rawY + off));
           return `${x.toFixed(1)},${y.toFixed(1)}`;
         })
         .join(' ');
       const hex = ctx.CONFIG.SHARK.COMPANY_META[col].hex;
-      return `<polyline points="${pts}" fill="none" stroke="${hex}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+      return `<polyline points="${pts}" fill="none" stroke="${hex}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
     })
     .join('');
+
+  const legend = companies
+    .map((col) => {
+      const hex = ctx.CONFIG.SHARK.COMPANY_META[col].hex;
+      return `<span class="shark-chart-leg-item"><i style="background:${hex}"></i>$${prices[col] || 0}K</span>`;
+    })
+    .join('');
+
   return `
-    <svg class="shark-sparkline" viewBox="0 0 ${w} ${h}" width="100%" height="64" aria-hidden="true">
-      <line x1="8" y1="${h - 8}" x2="${w - 8}" y2="${h - 8}" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
-      <line x1="8" y1="${h / 2}" x2="${w - 8}" y2="${h / 2}" stroke="rgba(255,255,255,0.1)" stroke-dasharray="3 3" stroke-width="1"/>
-      <line x1="8" y1="8" x2="${w - 8}" y2="8" stroke="rgba(250,204,21,0.3)" stroke-dasharray="3 3" stroke-width="1"/>
-      ${paths}
-    </svg>
+    <div class="shark-chart-wrap">
+      <div class="shark-chart-hdr">
+        <span>📈 ${L(ctx, 'กราฟราคาหุ้น', '股价走势')}</span>
+        <span class="shark-chart-legend">${legend}</span>
+      </div>
+      <svg class="shark-sparkline" viewBox="0 0 ${w} ${h}" width="100%" height="62" aria-hidden="true">
+        <line x1="${leftPad}" y1="${h - botPad}" x2="${w - rightPad}" y2="${h - botPad}" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+        <line x1="${leftPad}" y1="${(h - botPad + topPad) / 2}" x2="${w - rightPad}" y2="${(h - botPad + topPad) / 2}" stroke="rgba(255,255,255,0.1)" stroke-dasharray="3 3" stroke-width="1"/>
+        <line x1="${leftPad}" y1="${topPad}" x2="${w - rightPad}" y2="${topPad}" stroke="rgba(250,204,21,0.32)" stroke-dasharray="3 3" stroke-width="1"/>
+        <text x="2" y="${topPad + 3}" font-size="7.5" fill="#fde047" font-weight="700">$15K</text>
+        <text x="5" y="${(h - botPad + topPad) / 2 + 3}" font-size="7.5" fill="#94a3b8">$8K</text>
+        <text x="5" y="${h - botPad + 2}" font-size="7.5" fill="#94a3b8">$1K</text>
+        ${paths}
+      </svg>
+    </div>
+  `;
+}
+
+function renderTurnStepperHtml(game, ctx) {
+  const steps = [
+    { id: 'trade_before', num: '1', label: L(ctx, 'ซื้อ/ขายก่อนทอย', '掷骰前买卖') },
+    { id: 'place_building', num: '2', label: L(ctx, 'ทอยเต๋า & วางตึก', '掷骰并建楼') },
+    { id: 'trade_after', num: '3', label: L(ctx, 'ซื้อ/ขายหลังวาง', '建楼后买卖') },
+  ];
+  const curIdx = steps.findIndex((s) => s.id === game.phase);
+  return `
+    <div class="shark-stepper">
+      ${steps
+        .map((s, idx) => {
+          const cls = idx === curIdx ? 'active' : curIdx > idx ? 'done' : '';
+          return `<span class="shark-step-pill ${cls}"><strong>${s.num}</strong> ${s.label}</span>`;
+        })
+        .join('<span class="shark-step-arrow">›</span>')}
+    </div>
   `;
 }
 
@@ -613,18 +705,20 @@ export function renderSharkGame(root, snapshot, ctx) {
     sharkTradeCart = { red: 0, blue: 0, green: 0, yellow: 0 };
   }
 
-  // Detect new server version for VFX, SFX, and cash delta popups
+  // Detect new server version for VFX, SFX, and cash/price deltas
   const isNewVersion = sharkPrevRoomCode === snapshot.code && snapshot.version > sharkPrevVersion;
   const shouldPlayDiceRoll = Boolean(
     isNewVersion && game.lastRoll && game.lastRoll.rollSeq && game.lastRoll.rollSeq !== sharkPrevRollSeq
   );
   const isNewEvent = Boolean(isNewVersion && game.lastEvent?.seq && game.lastEvent.seq !== sharkPrevEventSeq);
-  const shouldShowTakeover = Boolean(
-    isNewEvent && game.lastEvent?.kind === 'takeover' && game.lastPlacement?.swallowed?.length > 0
-  );
 
-  // Compute cash changes for floating +$K / -$K score popups
+  const curPlacementKey = game.lastPlacement
+    ? `${game.lastPlacement.turn}:${game.lastPlacement.r}:${game.lastPlacement.c}:${game.lastPlacement.pieceType}`
+    : null;
+  const isJustPlaced = Boolean(isNewVersion && curPlacementKey && curPlacementKey !== sharkPrevPlacementKey);
+
   const cashDeltas = {};
+  const priceChanged = {};
   if (isNewVersion) {
     for (const p of game.players) {
       const prev = sharkPrevCashMap[p.id];
@@ -632,7 +726,13 @@ export function renderSharkGame(root, snapshot, ctx) {
         cashDeltas[p.id] = p.cash - prev;
       }
     }
-    if (shouldShowTakeover) {
+    if (sharkPrevPrices) {
+      for (const col of companies) {
+        const d = (game.prices[col] || 0) - (sharkPrevPrices[col] || 0);
+        if (d !== 0) priceChanged[col] = d;
+      }
+    }
+    if (isJustPlaced && game.lastPlacement?.swallowed?.length > 0) {
       ctx.SFX?.sharkBite?.();
     } else if (game.phase === 'gameover') {
       ctx.SFX?.fanfare?.();
@@ -642,15 +742,18 @@ export function renderSharkGame(root, snapshot, ctx) {
   sharkPrevVersion = snapshot.version || 0;
   if (game.lastRoll?.rollSeq) sharkPrevRollSeq = game.lastRoll.rollSeq;
   if (game.lastEvent?.seq) sharkPrevEventSeq = game.lastEvent.seq;
+  if (curPlacementKey) sharkPrevPlacementKey = curPlacementKey;
   sharkPrevCashMap = Object.fromEntries(game.players.map((p) => [p.id, p.cash]));
+  sharkPrevPrices = { ...game.prices };
 
-  // Guard cart validity against latest server state (in case a fresh snapshot arrived)
+  // Validate cart against latest server state
   const canTrade = Boolean(isMyAction && (game.phase === 'trade_before' || game.phase === 'trade_after'));
   if (!canTrade || !simulateTradeCart(game, self, sharkTradeCart, companies, S.MAX_BUYS_PER_TURN).valid) {
     sharkTradeCart = { red: 0, blue: 0, green: 0, yellow: 0 };
   }
   const cartInfo = getCartCapabilities(game, self, sharkTradeCart, companies, S.MAX_BUYS_PER_TURN);
   const cartBase = cartInfo.base;
+  const hasCart = Boolean(canTrade && cartBase.valid && cartBase.hasChanges);
 
   document.title = isMyAction
     ? L(ctx, '🔔 ตาคุณแล้ว! — Shark', '🔔 轮到你了！ — 鲨鱼大亨')
@@ -673,35 +776,41 @@ export function renderSharkGame(root, snapshot, ctx) {
   }
 
   const analysis = analyzeClientGrid(game.grid, companies);
-  const legalMap =
-    isMyAction && game.phase === 'place_building' ? computeClientLegalMap(game, activePieceType, companies) : new Map();
+  const legalResult =
+    isMyAction && game.phase === 'place_building'
+      ? computeClientLegalMap(game, activePieceType, companies)
+      : { map: new Map(), fellBackToAnyZone: false };
+  const legalMap = legalResult.map;
 
   const activeDispName = ctx.localizeText?.(active?.name || '') || active?.name || '';
   const winnerDispName = ctx.localizeText?.(game.standings?.[0]?.name || '') || game.standings?.[0]?.name || '';
   const bannerTitle =
     game.phase === 'gameover'
-      ? L(ctx, `🏆 จบเกม: ${winnerDispName}`, `🏆 游戏结束: ${winnerDispName}`)
+      ? L(ctx, `🏆 ${winnerDispName}`, `🏆 ${winnerDispName}`)
       : isMyAction
-        ? L(ctx, `✨ ตาของคุณ: ${getSharkPhaseLabel(game.phase, ctx)}`, `✨ 轮到你: ${getSharkPhaseLabel(game.phase, ctx)}`)
+        ? L(ctx, `✨ ตาคุณ!`, `✨ 轮到你!`)
         : isBotThinking
-          ? L(ctx, `🤖 ${activeDispName} กำลังคิด...`, `🤖 ${activeDispName} 思考中...`)
-          : L(ctx, `⏳ ตาของ ${activeDispName}`, `⏳ 等待 ${activeDispName}`);
+          ? L(ctx, `🤖 ${activeDispName} คิดอยู่...`, `🤖 ${activeDispName} 思考中...`)
+          : L(ctx, `⏳ ตา ${activeDispName}`, `⏳ 等待 ${activeDispName}`);
 
   const previewBuysUsed = canTrade && cartBase.valid ? cartBase.simBuysUsed : game.turnBuysUsed || 0;
   const bannerSub =
     game.phase === 'place_building' && game.lastRoll
-      ? L(ctx, 'คลิกช่องสีทองที่ส่องแสงเพื่อวางตึก 2.5D', '点击金色高亮格子建造摩天大楼')
-      : L(
-          ctx,
-          `สิทธิ์ซื้อหุ้นตานี้: ${previewBuysUsed}/${S.MAX_BUYS_PER_TURN} ใบ`,
-          `本回合购股额度: ${previewBuysUsed}/${S.MAX_BUYS_PER_TURN} 股`
-        );
+      ? L(ctx, 'คลิกช่องทองวางตึก', '点击金格建楼')
+      : L(ctx, `โควตา ${previewBuysUsed}/${S.MAX_BUYS_PER_TURN}`, `额度 ${previewBuysUsed}/${S.MAX_BUYS_PER_TURN}`);
 
-  // Scoreboard Strip
+  // End-Game Market Race stats
+  const maxPriceNow = Math.max(...companies.map((c) => game.prices[c] || 0));
+  const minBuildLeft = Math.min(...companies.map((c) => game.buildingsLeft[c] || 0));
+  const totalSharesLeft = companies.reduce((s, c) => s + (game.sharesLeft[c] || 0), 0);
+  const raceHot = maxPriceNow >= 11 || minBuildLeft <= 3 || totalSharesLeft <= 12;
+
+  // Scoreboard Strip (with live cash preview on own card when cart has items!)
   const scoreCardsHtml = game.players
     .map((p) => {
       const c = ctx.colorInfo(p.color);
       const isTurn = p.id === game.currentTurnPlayerId && game.phase !== 'gameover';
+      const isMe = p.id === self?.id;
       const stockVal = companies.reduce((sum, col) => sum + (p.shares[col] || 0) * (game.prices[col] || 0), 0);
       const netWorth = p.cash + stockVal;
       const botMeta =
@@ -713,7 +822,7 @@ export function renderSharkGame(root, snapshot, ctx) {
         : '';
       const thinkPill =
         isTurn && p.isBot
-          ? `<span class="bot-thinking-pill" data-no-i18n="1">${L(ctx, '💭 คิด...', '💭 思考...')}</span>`
+          ? `<span class="bot-thinking-pill" data-no-i18n="1">${L(ctx, '💭 กำลังคิด', '💭 思考中')}</span>`
           : '';
       const sharePips = companies
         .filter((col) => (p.shares[col] || 0) > 0)
@@ -723,8 +832,12 @@ export function renderSharkGame(root, snapshot, ctx) {
         )
         .join('');
       const dispName = ctx.localizeText?.(p.name) || p.name;
+      const cashDisplay =
+        isMe && hasCart && cartBase.simCash !== p.cash
+          ? `💵 $${p.cash}K → <strong>$${cartBase.simCash}K</strong>`
+          : `💵 $${p.cash}K`;
       return `
-        <div class="shark-score-card ${isTurn ? 'active-turn' : ''} ${p.id === self?.id ? 'is-self' : ''}" data-shark-player="${ctx.escapeHtml(p.id)}">
+        <div class="shark-score-card ${isTurn ? 'active-turn' : ''} ${isMe ? 'is-self' : ''}" data-shark-player="${ctx.escapeHtml(p.id)}">
           <div class="shark-score-top">
             <span class="azul-score-peg" style="background:${c.hex}"></span>
             <strong>${ctx.escapeHtml(dispName)}${p.isBot ? ' 🤖' : ''}</strong>
@@ -732,7 +845,7 @@ export function renderSharkGame(root, snapshot, ctx) {
             ${thinkPill}
           </div>
           <div class="shark-score-stats">
-            <span class="shark-cash-chip">💵 $${p.cash}K</span>
+            <span class="shark-cash-chip ${isMe && hasCart ? 'is-preview' : ''}">${cashDisplay}</span>
             <span class="shark-shares-inline">${sharePips || '<small style="opacity:.55">—</small>'}</span>
             ${ctx.thinkTimerChipHtml?.(snapshot, p.id, { compact: true }) || ''}
             <span class="shark-worth-val">💎 $${netWorth}K</span>
@@ -742,8 +855,9 @@ export function renderSharkGame(root, snapshot, ctx) {
     })
     .join('');
 
-  // Build 10x10 Grid HTML
+  // Build 10x10 Grid HTML (with Active Rolled-Zone Spotlight & single-building rise animation!)
   const lastPl = game.lastPlacement;
+  const rolledZone = game.phase === 'place_building' && game.lastRoll && !legalResult.fellBackToAnyZone ? game.lastRoll.zoneFace : null;
   const cellsHtml = [];
   for (let r = 0; r < S.GRID_SIZE; r++) {
     for (let c = 0; c < S.GRID_SIZE; c++) {
@@ -767,9 +881,11 @@ export function renderSharkGame(root, snapshot, ctx) {
                   : '';
 
       const isTakeoverCell = Boolean(legal && legal.swallowed.length > 0);
+      const isRolledZone = Boolean(rolledZone && rolledZone !== 'any' && zone === rolledZone);
+      const isDimmedZone = Boolean(rolledZone && rolledZone !== 'any' && zone !== rolledZone);
       cellsHtml.push(`
         <button type="button"
-          class="shark-cell zone-${zone} ${val ? `has-tower tower-${val}` : ''} ${legal ? 'is-legal' : ''} ${isTakeoverCell ? 'is-takeover' : ''} ${isLast ? 'is-last-placed' : ''}"
+          class="shark-cell zone-${zone} ${val ? `has-tower tower-${val}` : ''} ${legal ? 'is-legal' : ''} ${isTakeoverCell ? 'is-takeover' : ''} ${isLast ? 'is-last-placed' : ''} ${isLast && isJustPlaced ? 'is-just-placed' : ''} ${isRolledZone ? 'is-rolled-zone' : ''} ${isDimmedZone ? 'is-dimmed-zone' : ''}"
           data-shark-cell="${r},${c}"
           ${legal ? '' : 'disabled'}>
           ${zoneTag ? `<span class="shark-zone-wm">${zoneTag}</span>` : ''}
@@ -784,7 +900,7 @@ export function renderSharkGame(root, snapshot, ctx) {
   const compFaceObj = formatCompFace(roll?.companyFace, ctx);
   const zoneFaceObj = formatZoneFace(roll?.zoneFace, ctx);
 
-  // Stock Market Rows (Interactive Trade Cart: + and − adjust local pending order freely, NEVER burning 5/5 quota!)
+  // Stock Market Rows (Interactive Trade Cart + Price Movement Pulse)
   const buysLeftNow = canTrade && cartBase.valid ? cartBase.buysLeft : S.MAX_BUYS_PER_TURN - (game.turnBuysUsed || 0);
   const stockCardsHtml = companies
     .map((col) => {
@@ -797,6 +913,7 @@ export function renderSharkGame(root, snapshot, ctx) {
       const cap = cartInfo.perCompany[col];
       const pending = cap.pending;
       const pendingCost = Math.abs(pending) * price;
+      const pDelta = priceChanged[col] || 0;
 
       const pendingBadgeHtml =
         pending > 0
@@ -810,13 +927,27 @@ export function renderSharkGame(root, snapshot, ctx) {
           ? `${L(ctx, 'ถือ', '持')} ${myQty} → <strong>${cap.afterQty}</strong>`
           : `${L(ctx, 'ถือ', '持')} ${myQty}`;
 
+      const maxBtnLabel =
+        (game.sharesLeft[col] || 0) <= 0
+          ? L(ctx, 'หมด', '售罄')
+          : cap.maxAddQty >= 1
+            ? `+${cap.maxAddQty}`
+            : L(ctx, 'เต็ม', '满额');
+
+      const priceDeltaChip =
+        pDelta > 0
+          ? `<span class="shark-pdelta up">▲+${pDelta}</span>`
+          : pDelta < 0
+            ? `<span class="shark-pdelta down">▼${pDelta}</span>`
+            : '';
+
       return `
-        <div class="shark-stock-row ${pending > 0 ? 'has-cart-buy' : pending < 0 ? 'has-cart-sell' : ''}" style="--corp-hex:${meta.hex}">
+        <div class="shark-stock-row ${pending > 0 ? 'has-cart-buy' : pending < 0 ? 'has-cart-sell' : ''} ${pDelta > 0 ? 'is-price-up' : pDelta < 0 ? 'is-price-down' : ''}" style="--corp-hex:${meta.hex}">
           <img class="shark-stock-art" src="${meta.art}" alt="" />
           <div class="shark-stock-mid">
             <div class="shark-stock-head">
               <strong>${ctx.escapeHtml(compName(col, ctx))}</strong>
-              <span class="shark-price-pill">$${price}K</span>
+              <span class="shark-price-pill">$${price}K ${priceDeltaChip}</span>
             </div>
             <div class="shark-price-bar"><span style="width:${pct}%;background:${meta.hex}"></span></div>
             <div class="shark-stock-meta">
@@ -829,7 +960,7 @@ export function renderSharkGame(root, snapshot, ctx) {
           <div class="shark-stock-btns">
             <button type="button" class="btn btn-sm btn-outline shark-qty-btn" data-shark-step="${col}:-1" ${canTrade && cap.canMinus ? '' : 'disabled'} title="${L(ctx, 'ลดจำนวนซื้อ / ขาย 1 ใบ', '减少买入 / 卖出 1 股')}">−</button>
             <button type="button" class="btn btn-sm btn-primary shark-qty-btn" data-shark-step="${col}:1" ${canTrade && cap.canPlus ? '' : 'disabled'} title="${L(ctx, 'เพิ่มจำนวนซื้อ / ลดจำนวนขาย 1 ใบ', '增加买入 / 减少卖出 1 股')}">+</button>
-            <button type="button" class="btn btn-sm btn-secondary" data-shark-set="${col}:${cap.maxTargetBuy}" ${canTrade && cap.maxAddQty >= 1 ? '' : 'disabled'}>${cap.maxAddQty >= 2 ? `+${cap.maxAddQty}` : 'Max'}</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-shark-set="${col}:${cap.maxTargetBuy}" ${canTrade && cap.maxAddQty >= 1 ? '' : 'disabled'}>${maxBtnLabel}</button>
             <button type="button" class="btn btn-sm btn-ghost" data-shark-set="${col}:${-myQty}" ${canTrade && cap.canSellAll ? '' : 'disabled'}>${L(ctx, 'ขายหมด', '全卖')}</button>
           </div>
         </div>
@@ -838,7 +969,6 @@ export function renderSharkGame(root, snapshot, ctx) {
     .join('');
 
   // Trade Cart Summary & Confirm Bar
-  const hasCart = Boolean(canTrade && cartBase.valid && cartBase.hasChanges);
   let tradeCartBarHtml = '';
   if (hasCart) {
     const parts = [];
@@ -870,7 +1000,7 @@ export function renderSharkGame(root, snapshot, ctx) {
       <div class="shark-cart-tip">
         💡 ${L(
           ctx,
-          'กด + / − เลือกจำนวนได้อิสระ (กดลดคืนสิทธิ์ได้ไม่เสียโควตา!) แล้วกดยืนยันหรือทอยเต๋าได้เลย',
+          'กด + / − ปรับจำนวนได้อิสระ (กดลดไม่เสียโควตา!) แล้วกดยืนยันหรือทอยเต๋าได้เลย',
           '自由点击 + / − 调整数量（减少不消耗额度！），可直接确认或直接掷骰'
         )}
       </div>
@@ -912,11 +1042,6 @@ export function renderSharkGame(root, snapshot, ctx) {
     `;
   } else if (game.phase === 'trade_before') {
     turnCtaHtml = `
-      <div class="shark-cta-hint">${
-        hasCart
-          ? L(ctx, 'กดทอยลูกเต๋าจะยืนยันรายการหุ้นในตะกร้าให้อัตโนมัติ!', '点击掷骰将自动提交待确认交易！')
-          : L(ctx, 'เลือกซื้อ/ขายหุ้นก่อนทอยได้ หรือกดทอยลูกเต๋าเลย', '可先买卖股票，或直接掷骰子')
-      }</div>
       <button type="button" id="shark-roll-btn" class="btn btn-primary btn-lg" style="width:100%">${
         hasCart
           ? `✅ ${L(ctx, 'ยืนยันหุ้น & 🎲 ทอยลูกเต๋า 2 ลูก!', '确认交易并 🎲 掷双骰！')}`
@@ -925,37 +1050,40 @@ export function renderSharkGame(root, snapshot, ctx) {
     `;
   } else if (game.phase === 'place_building') {
     turnCtaHtml = `
-      <div class="shark-cta-hint">🏗️ ${L(ctx, 'คลิกช่องที่ส่องแสงทองบนตารางเมืองทางซ้ายเพื่อวางตึก!', '点击左侧金色高亮格建造大楼！')}</div>
+      <div class="shark-cta-hint is-place">🏗️ ${L(ctx, 'ชี้ดูผลลัพธ์และคลิกช่องสีทองทางซ้ายเพื่อวางตึก!', '悬停预览收益，点击左侧金色格建造大楼！')}</div>
     `;
   } else if (game.phase === 'trade_after') {
     turnCtaHtml = `
-      <div class="shark-cta-hint">${
-        hasCart
-          ? L(ctx, 'กดจบตาจะยืนยันรายการหุ้นในตะกร้าให้อัตโนมัติ!', '点击结束回合将自动提交待确认交易！')
-          : L(ctx, `ซื้อ/ขายหุ้นหลังวางตึกได้อีก (เหลือสิทธิ์ซื้อ ${buysLeftNow} ใบ)`, `建楼后可继续买卖（还可购 ${buysLeftNow} 股）`)
-      }</div>
       <button type="button" id="shark-end-turn-btn" class="btn btn-secondary btn-lg" style="width:100%">${
         hasCart
           ? `✅ ${L(ctx, 'ยืนยันหุ้น & จบตาของฉัน', '确认交易并结束回合')}`
-          : `✅ ${L(ctx, 'จบตาของฉัน', '结束本回合')}`
+          : `✅ ${L(ctx, `จบตาของฉัน (เหลือซื้อ ${buysLeftNow})`, `结束回合 (可买 ${buysLeftNow})`)}`
       }</button>
     `;
   }
 
-  // Live Event Ticker Ribbon
   const latestEventText = game.lastEvent?.text
     ? ctx.localizeText?.(game.lastEvent.text) || game.lastEvent.text
     : game.log?.[0]?.text
       ? ctx.localizeText?.(game.log[0].text) || game.log[0].text
       : L(ctx, '🦈 ตลาดหุ้น Wall Street เปิดทำการแล้ว!', '🦈 华尔街交易所正式开盘！');
 
+  const defaultPreviewText =
+    isMyAction && game.phase === 'place_building'
+      ? L(
+          ctx,
+          '✨ ชี้เมาส์บนช่องสีทองเพื่อดูตึกตัวอย่าง, เงินโบนัส + ปันผล และเป้ากลืนกิจการ!',
+          '✨ 悬停金色格可预览大楼、奖金+分红与吞并目标！'
+        )
+      : L(ctx, '🏙️ ผังเมือง 10×10 • เขต 1–4 + 🦈 Shark Plaza', '🏙️ 10×10 金融都市 • 1–4区 + 🦈 鲨鱼广场');
+
   root.innerHTML = `
     <header class="shark-hud-bar" data-no-i18n="1">
       <div class="shark-hud-left">
-        <span class="brand-mini">🦈 ${L(ctx, 'Shark: ชาร์ค', '鲨鱼大亨')}</span>
-        <span class="pill pill-year">${L(ctx, `รอบ ${game.round}`, `第 ${game.round} 轮`)}</span>
-        <span class="pill pill-mode">${game.sharkMode === 'classic' ? L(ctx, 'คลาสสิก', '经典版') : L(ctx, 'รุ่นใหม่ 2022', '2022 新版')}</span>
-        <span class="pill pill-phase">${ctx.escapeHtml(getSharkPhaseLabel(game.phase, ctx))}</span>
+        <span class="brand-mini">🦈 ${L(ctx, 'Shark', '鲨鱼大亨')}</span>
+        <span class="pill pill-year">${L(ctx, `R${game.round}`, `第${game.round}轮`)}</span>
+        <span class="pill pill-mode">${game.sharkMode === 'classic' ? L(ctx, 'คลาสสิก', '经典') : L(ctx, '2022', '2022')}</span>
+        <span class="pill pill-phase">${ctx.escapeHtml(getSharkPhaseShort(game.phase, ctx))}</span>
         <div class="turn-pill-banner ${isMyAction ? 'my-turn' : ''} ${isBotThinking ? 'bot-thinking' : ''}">
           <span class="turn-hero-crest" style="background:${ctx.colorInfo(active?.color).hex}"></span>
           <span class="turn-hero-title">${ctx.escapeHtml(bannerTitle)}</span>
@@ -977,20 +1105,22 @@ export function renderSharkGame(root, snapshot, ctx) {
 
     <main class="shark-arena" data-no-i18n="1">
       <section class="shark-board-panel">
+        <div class="shark-board-meta-row">
+          ${renderTurnStepperHtml(game, ctx)}
+          <div class="shark-race-pill ${raceHot ? 'is-hot' : ''}" title="${L(ctx, 'จบเกมเมื่อราคาถึง $15K, ตึกครบ 15 หลัง หรือหุ้นหมด 64 ใบ', '股价达$15K、15座塔建完或64股售罄时终局')}">
+            🏁 ${L(ctx, `สูงสุด $${maxPriceNow}/15K • หุ้น ${totalSharesLeft}/64`, `最高 $${maxPriceNow}/15K • 余股 ${totalSharesLeft}/64`)}
+          </div>
+        </div>
         <div class="shark-live-ticker ${isNewEvent ? 'is-fresh' : ''}">
           <span class="shark-ticker-tag">${L(ctx, '📢 ล่าสุด', '📢 动态')}</span>
           <span class="shark-ticker-msg">${ctx.escapeHtml(latestEventText)}</span>
-        </div>
-        <div class="shark-board-topbar">
-          <div id="shark-preview-bar" class="shark-preview-bar">
-            ${L(ctx, '🏙️ ผังเมือง 10×10: เขต 1–4 + 🦈 Shark Plaza • โหมดตึก 2.5D', '🏙️ 10×10 金融都市：1–4区 + 🦈 鲨鱼广场')}
-          </div>
           ${
             game.sharkMode === 'modern'
-              ? `<div class="shark-special-counts">⬛ ${game.specialLeft?.black || 0} • ⬜ ${game.specialLeft?.gray || 0}</div>`
+              ? `<span class="shark-special-counts">⬛${game.specialLeft?.black || 0} ⬜${game.specialLeft?.gray || 0}</span>`
               : ''
           }
         </div>
+        <div id="shark-preview-bar" class="shark-preview-bar">${defaultPreviewText}</div>
         ${wildPickerHtml}
         <div class="shark-grid-wrap">
           <div class="shark-grid">${cellsHtml.join('')}</div>
@@ -1021,7 +1151,7 @@ export function renderSharkGame(root, snapshot, ctx) {
           </div>
           <div class="shark-stocks-list">${stockCardsHtml}</div>
           ${tradeCartBarHtml}
-          ${renderSparklineSvg(game.priceHistory, companies, ctx)}
+          ${renderStockChartHtml(game.priceHistory, game.prices, companies, ctx)}
         </div>
 
         <div class="shark-card shark-feed-card">
@@ -1075,16 +1205,42 @@ export function renderSharkGame(root, snapshot, ctx) {
     };
   });
 
-  // Wire Grid Cells + Live Hover Takeover/Dividend Preview!
+  // Wire Grid Cells + Ghost 2.5D Tower Preview + Target Takeover/Convert Highlights + Personal Dividend Forecast!
   const previewBar = root.querySelector('#shark-preview-bar');
-  const defaultPreview = previewBar?.innerHTML || '';
+  const clearHoverHighlights = () => {
+    root.querySelectorAll('.shark-cell.is-swallow-target').forEach((el) => el.classList.remove('is-swallow-target'));
+    root.querySelectorAll('.shark-cell.is-convert-target').forEach((el) => el.classList.remove('is-convert-target'));
+    root.querySelectorAll('.shark-ghost-holder').forEach((el) => el.remove());
+  };
+
   root.querySelectorAll('[data-shark-cell]').forEach((btn) => {
     const key = btn.dataset.sharkCell;
     const sim = legalMap.get(key);
     if (!sim) return;
     btn.onmouseenter = () => {
       sharkHoveredMove = sim;
+      clearHoverHighlights();
+      // 1) Show translucent 2.5D ghost tower right inside hovered cell!
+      const ghost = document.createElement('span');
+      ghost.className = 'shark-ghost-holder';
+      ghost.innerHTML = skyscraperSvg(sim.pieceType, sim.newSize || 1, ctx, true);
+      btn.appendChild(ghost);
+
+      // 2) Pulse rival buildings that will be swallowed & black towers that will convert!
+      for (const [sr, sc] of sim.swallowedCells || []) {
+        root.querySelector(`[data-shark-cell="${sr},${sc}"]`)?.classList.add('is-swallow-target');
+      }
+      for (const [br, bc] of sim.convertedBlacks || []) {
+        root.querySelector(`[data-shark-cell="${br},${bc}"]`)?.classList.add('is-convert-target');
+      }
+
       if (!previewBar) return;
+      // 3) Compute EXACT personal cash gain (placement bonus + own dividend/crash delta!)
+      let ownDiv = 0;
+      for (const [col, d] of Object.entries(sim.deltas || {})) {
+        ownDiv += d * (self?.shares?.[col] || 0);
+      }
+      const totalGain = (sim.bonus || 0) + ownDiv;
       const dParts = Object.entries(sim.deltas || {}).map(
         ([col, d]) => `${compShort(col, ctx)} ${d > 0 ? `+${d}K` : `${d}K`}`
       );
@@ -1092,13 +1248,28 @@ export function renderSharkGame(root, snapshot, ctx) {
         sim.swallowed.length > 0
           ? ` • 🦈 ${L(ctx, 'กลืน', '吞并')} ${sim.swallowed.map((s) => `${compShort(s.color, ctx)}(-${s.size})`).join(', ')}!`
           : '';
-      previewBar.innerHTML = `✨ (${sim.r + 1},${sim.c + 1}) • ${L(ctx, 'โบนัส', '奖金')} <strong>+$${sim.bonus}K</strong>${dParts.length ? ` • ${dParts.join(', ')}` : ''}${swTxt}`;
+      const divTxt =
+        ownDiv > 0
+          ? ` • ${L(ctx, 'ปันผลคุณ', '您分红')} <strong>+$${ownDiv}K</strong>`
+          : ownDiv < 0
+            ? ` • ⚠️ ${L(ctx, 'คุณจ่ายหุ้นร่วง', '您赔付')} <strong style="color:#fca5a5">-$${Math.abs(ownDiv)}K</strong>`
+            : '';
+      const totalTxt =
+        ownDiv !== 0
+          ? ` • ${L(ctx, 'รวมสุทธิ', '净收益')} <strong style="color:${totalGain >= 0 ? '#86efac' : '#fca5a5'}">${totalGain >= 0 ? `+$${totalGain}K` : `-$${Math.abs(totalGain)}K`}</strong>`
+          : '';
+
+      previewBar.innerHTML = `✨ (${sim.r + 1},${sim.c + 1}) • ${L(ctx, 'โบนัสตึก', '建楼奖')} <strong>+$${sim.bonus}K</strong>${divTxt}${totalTxt}${dParts.length ? ` • ${dParts.join(', ')}` : ''}${swTxt}`;
     };
     btn.onmouseleave = () => {
-      if (sharkHoveredMove === sim && previewBar) previewBar.innerHTML = defaultPreview;
+      if (sharkHoveredMove === sim) {
+        clearHoverHighlights();
+        if (previewBar) previewBar.innerHTML = defaultPreviewText;
+      }
     };
     btn.onclick = () => {
       clearSharkDiceAnim();
+      clearHoverHighlights();
       if (sim.swallowed.length > 0) ctx.SFX.sharkBite?.();
       else ctx.SFX.tilePlace?.();
       ctx.sendAction({ type: 'place_building', r: sim.r, c: sim.c, pieceType: sim.pieceType });
@@ -1230,12 +1401,12 @@ export function renderSharkGame(root, snapshot, ctx) {
     };
   }
 
-  // Post-render VFX: 3D Dual Dice Tumble, Hostile Takeover Flash, & Floating Cash Deltas
+  // Post-render VFX: 3D Dual Dice Tumble, Price Surge / Takeover Banner, & Floating Cash Deltas
   if (shouldPlayDiceRoll) {
     triggerSharkDiceRollAnimation(root, game, ctx);
   }
-  if (shouldShowTakeover) {
-    triggerSharkTakeoverBanner(root, game.lastPlacement, ctx);
+  if (isJustPlaced && game.lastPlacement) {
+    triggerSharkMarketToast(root, game.lastPlacement, self?.id, ctx);
   }
   if (Object.keys(cashDeltas).length > 0) {
     triggerSharkCashDeltas(root, cashDeltas);

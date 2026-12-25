@@ -151,6 +151,10 @@ export function getManilaPlayer(state, playerId) {
 
 export function getManilaCurrentPlayer(state) {
   if (!state || state.phase === 'gameover') return null;
+  if (state.phase === 'voyage_end') {
+    const human = state.players.find((p) => !p.isBot);
+    return human || state.players[0] || null;
+  }
   if (state.phase === 'auction') {
     return state.players.find((p) => p.id === state.auction?.activeBidderId) || null;
   }
@@ -425,12 +429,12 @@ function resolveManilaVoyage(state, plunderDecisions = {}) {
   const deltaByPlayer = {};
   for (const p of state.players) deltaByPlayer[p.id] = 0;
 
-  const credit = (pid, amt, reason) => {
+  const credit = (pid, amt, reason, category = 'other', extra = {}) => {
     if (!amt) return;
     const pl = getManilaPlayer(state, pid);
     pl.pesos += amt;
     deltaByPlayer[pid] = (deltaByPlayer[pid] || 0) + amt;
-    payoutNotes.push({ playerId: pid, name: pl.name, delta: amt, reason });
+    payoutNotes.push({ playerId: pid, name: pl.name, delta: amt, reason, category, ...extra });
   };
 
   // 1. Resolve each boat: Arrived (>=14), Plundered (==13 with pirates), or Wrecked (<=13 without pirates)
@@ -445,7 +449,9 @@ function resolveManilaVoyage(state, plunderDecisions = {}) {
       if (crew.length > 0) {
         const shareEach = Math.floor(meta.payout / crew.length);
         for (const pid of crew) {
-          credit(pid, shareEach, `เรือ${meta.short}เข้าท่า (${meta.payout}÷${crew.length})`);
+          credit(pid, shareEach, `⛵ เรือ${meta.short}เข้าท่า (${meta.payout}÷${crew.length})`, 'boat', {
+            ware: boat.ware,
+          });
         }
       }
     } else if (boat.position === 13 && pirateIds.length > 0) {
@@ -456,7 +462,9 @@ function resolveManilaVoyage(state, plunderDecisions = {}) {
       else wreckedWares.push(boat.ware);
       const lootEach = Math.floor(meta.payout / pirateIds.length);
       for (const pid of pirateIds) {
-        credit(pid, lootEach, `🏴‍☠️ ปล้นเรือ${meta.short} (${meta.payout}÷${pirateIds.length})`);
+        credit(pid, lootEach, `🏴‍☠️ ปล้นเรือ${meta.short} (${meta.payout}÷${pirateIds.length})`, 'pirate', {
+          ware: boat.ware,
+        });
       }
     } else {
       wreckedWares.push(boat.ware);
@@ -464,9 +472,19 @@ function resolveManilaVoyage(state, plunderDecisions = {}) {
     }
   }
 
-  // 2. Advance Black Market Price Track for every arrived ware
+  // 2. Advance Black Market Price Track for every arrived ware (capture before->after prices!)
+  const marketChanges = [];
   for (const w of arrivedWares) {
-    state.marketSteps[w] = Math.min(MANILA_PRICE_STEPS.length - 1, (state.marketSteps[w] || 0) + 1);
+    const beforeStep = state.marketSteps[w] || 0;
+    const afterStep = Math.min(MANILA_PRICE_STEPS.length - 1, beforeStep + 1);
+    state.marketSteps[w] = afterStep;
+    marketChanges.push({
+      ware: w,
+      beforeStep,
+      afterStep,
+      beforePrice: MANILA_PRICE_STEPS[beforeStep],
+      afterPrice: MANILA_PRICE_STEPS[afterStep],
+    });
   }
 
   // 3. Harbor A/B/C payouts
@@ -475,7 +493,7 @@ function resolveManilaVoyage(state, plunderDecisions = {}) {
     const pid = state.boardSpaces[slotId];
     const def = MANILA_BOARD_SPACES[slotId];
     if (pid && arrivedWares.length >= def.minBoats) {
-      credit(pid, def.payout, def.label);
+      credit(pid, def.payout, `⚓ ${def.label}`, 'harbor', { spaceId: slotId });
     }
   }
 
@@ -487,7 +505,7 @@ function resolveManilaVoyage(state, plunderDecisions = {}) {
     const def = MANILA_BOARD_SPACES[slotId];
     if (wreckedWares.length >= def.minBoats) {
       totalShipyardOwed += def.payout;
-      if (pid) credit(pid, def.payout, def.label);
+      if (pid) credit(pid, def.payout, `🔧 ${def.label}`, 'shipyard', { spaceId: slotId });
     }
   }
 
@@ -503,6 +521,7 @@ function resolveManilaVoyage(state, plunderDecisions = {}) {
       name: insPlayer.name,
       delta: -paid,
       reason: `🛡️ จ่ายค่าซ่อมเรืออู่ (${wreckedWares.length} ลำ)`,
+      category: 'insurance_pay',
     });
   }
 
@@ -510,9 +529,18 @@ function resolveManilaVoyage(state, plunderDecisions = {}) {
     voyage: state.voyage,
     arrivedWares,
     wreckedWares,
+    marketChanges,
     payoutNotes,
     deltaByPlayer,
-    finalBoats: state.boats.map((b) => ({ ware: b.ware, position: b.position, outcome: b.outcome })),
+    insuranceOwnerId: insPid || null,
+    finalBoats: state.boats.map((b) => ({
+      ware: b.ware,
+      position: b.position,
+      startPos: b.startPos,
+      outcome: b.outcome,
+      crew: [...b.crew],
+      payout: MANILA_WARE_META[b.ware].payout,
+    })),
     finalRoll: state.lastDiceRoll ? { ...state.lastDiceRoll } : null,
   };
 
@@ -531,12 +559,8 @@ function resolveManilaVoyage(state, plunderDecisions = {}) {
     return;
   }
 
-  // Next voyage!
-  state.voyage += 1;
-  state.round = state.voyage;
-  const prevStarterIdx = state.players.findIndex((p) => p.id === state.auctionStarterId);
-  const nextStarter = state.players[(prevStarterIdx + 1) % state.players.length];
-  startNewVoyageAuction(state, nextStarter.id);
+  // Hold on voyage_end so players can watch boats cross the finish line & inspect itemized payouts before starting next auction!
+  state.phase = 'voyage_end';
 }
 
 export function getManilaLegalPlacements(state, player) {
@@ -599,6 +623,19 @@ export function applyManilaAction(state, playerId, action) {
     player.shares[ware] += 1;
     player.pesos -= 15;
     addManilaLog(state, `🏦 ${player.name} ไถ่ถอนหุ้นคืน 1 ใบ (-15 เปโซ)`);
+    return state;
+  }
+
+  // Advance from Voyage End Summary -> Next Voyage Auction (any player in room can click Continue)
+  if (state.phase === 'voyage_end') {
+    if (action.type !== 'next_voyage') {
+      throw new Error('กรุณากดเริ่มเที่ยวเรือถัดไปเพื่อเปิดประมูลเจ้าท่า');
+    }
+    state.voyage += 1;
+    state.round = state.voyage;
+    const prevStarterIdx = state.players.findIndex((p) => p.id === state.auctionStarterId);
+    const nextStarter = state.players[(prevStarterIdx + 1) % state.players.length];
+    startNewVoyageAuction(state, nextStarter.id);
     return state;
   }
 
@@ -1187,6 +1224,12 @@ export function computeManilaBotAction(state, playerId, difficultyOverride = nul
   const isNormal = diff === 'normal';
   const isHard = diff === 'hard';
   const isMaster = diff === 'master';
+
+  // 0. VOYAGE END (Pause for humans; auto-advance only in bot-only simulations)
+  if (state.phase === 'voyage_end') {
+    if (state.players.some((p) => !p.isBot)) return null;
+    return { type: 'next_voyage' };
+  }
 
   // 1. DICE ROLL
   if (state.phase === 'roll') {

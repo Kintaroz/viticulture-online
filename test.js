@@ -3115,6 +3115,55 @@ function testManilaEngineFullRulesAndBotBenchmark() {
   applyManilaAction(g, 'p1', { type: 'place_accomplice', target: 'space', spaceId: 'insurance' });
   assert.equal(g.players[0].pesos, insCash + 10);
 
+  // Verify voyage_end hold + itemized payoutNotes + marketChanges + next_voyage transition!
+  const vg = createManilaGame(lobby, { randomizeOrder: false, botDifficulty: 'normal' });
+  applyManilaAction(vg, 'p1', { type: 'bid', amount: 5 });
+  applyManilaAction(vg, 'p2', { type: 'pass_bid' });
+  applyManilaAction(vg, 'p3', { type: 'pass_bid' });
+  applyManilaAction(vg, 'p1', {
+    type: 'setup_voyage',
+    buyWare: null,
+    boats: [
+      { ware: 'jade', startPos: 5 },
+      { ware: 'silk', startPos: 4 },
+      { ware: 'nutmeg', startPos: 0 },
+    ],
+  });
+  // Place p1 on Jade boat and Harbor A, others pass, then play through 3 rolls!
+  applyManilaAction(vg, 'p1', { type: 'place_accomplice', target: 'boat', ware: 'jade' });
+  while (vg.phase === 'place') {
+    const cur = getManilaCurrentPlayer(vg);
+    if (cur.id === 'p1' && vg.boardSpaces.harbor_a === null) {
+      applyManilaAction(vg, 'p1', { type: 'place_accomplice', target: 'space', spaceId: 'harbor_a' });
+    } else {
+      applyManilaAction(vg, cur.id, { type: 'pass_place' });
+    }
+  }
+  // Force Jade to arrive (pos 14) on Roll 3 while finishing the voyage
+  while (vg.phase !== 'voyage_end' && vg.phase !== 'gameover') {
+    const cur = getManilaCurrentPlayer(vg);
+    if (vg.phase === 'place') applyManilaAction(vg, cur.id, { type: 'pass_place' });
+    else if (vg.phase === 'roll') {
+      if (vg.rollsDone === 2) vg.boats[0].position = 13; // Guarantees jade >= 14 on Roll 3!
+      applyManilaAction(vg, cur.id, { type: 'roll_dice' });
+    } else if (vg.phase === 'pirate_board') applyManilaAction(vg, cur.id, { type: 'pirate_board', ware: null });
+    else if (vg.phase === 'navigator') applyManilaAction(vg, cur.id, { type: 'navigate', moves: [] });
+    else if (vg.phase === 'pirate_plunder') applyManilaAction(vg, cur.id, { type: 'pirate_plunder', decisions: {} });
+  }
+  assert.equal(vg.phase, 'voyage_end', 'Manila must hold at voyage_end before starting next auction');
+  assert.equal(vg.boats.length, 3, 'Boats must remain on board during voyage_end so players can see finish line');
+  assert.ok(vg.lastVoyageSummary.arrivedWares.includes('jade'), 'Jade should have arrived');
+  assert.ok(vg.lastVoyageSummary.payoutNotes.some((n) => n.playerId === 'p1' && n.category === 'boat'), 'Itemized boat payout note must be recorded');
+  assert.ok(vg.lastVoyageSummary.payoutNotes.some((n) => n.playerId === 'p1' && n.category === 'harbor'), 'Itemized harbor payout note must be recorded');
+  assert.ok(vg.lastVoyageSummary.marketChanges.some((m) => m.ware === 'jade' && m.afterPrice === 5), 'Market price change must be recorded');
+  // In a room with humans, bots must NOT auto-skip voyage_end
+  vg.players[1].isBot = true;
+  assert.equal(computeManilaBotAction(vg, 'p2'), null, 'Bots must not auto-skip voyage_end when a human is present');
+  // Clicking next_voyage advances cleanly to Voyage 2 Auction
+  applyManilaAction(vg, 'p1', { type: 'next_voyage' });
+  assert.equal(vg.phase, 'auction');
+  assert.equal(vg.voyage, 2);
+
   // 4-tier bot benchmark (20 full 4p games)
   const totals = { easy: 0, normal: 0, hard: 0, master: 0 };
   const N = 20;

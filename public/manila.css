@@ -1114,3 +1114,249 @@
   .manila-top-docks,
   .manila-bottom-specials { grid-template-columns: 1fr; }
 }
+
+/* Voyage End Finish-Line Badges, Itemized Settlement Breakdown & Cash-Shortage Helper */
+.manila-lane-row.lane-arrived {
+  border-color: #4ade80 !important;
+  box-shadow: 0 0 16px rgba(74, 222, 128, 0.35);
+}
+
+.manila-lane-row.lane-wrecked {
+  border-color: #f97316 !important;
+  background: rgba(67, 20, 7, 0.45);
+}
+
+.manila-boat-float.wrecked {
+  filter: grayscale(0.45) brightness(0.86);
+  transform: rotate(-7deg);
+}
+
+.manila-finish-pill {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+
+.manila-finish-pill.is-arrived {
+  background: #16a34a;
+  color: #f0fdf4;
+  border: 1px solid #86efac;
+}
+
+.manila-finish-pill.is-wrecked {
+  background: #9a3412;
+  color: #ffedd5;
+  border: 1px solid #fdba74;
+}
+
+.manila-finish-pill.is-plunder {
+  background: #991b1b;
+  color: #fef08a;
+  border: 1px solid #facc15;
+}
+
+.manila-voyage-summary-card.is-featured-end {
+  margin-top: 8px;
+  background: linear-gradient(150deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2.5px solid #d97706;
+  border-radius: 14px;
+  padding: 12px 14px;
+  color: #1e293b;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+  animation: manilaSummarySlideIn 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes manilaSummarySlideIn {
+  0% { opacity: 0; transform: translateY(10px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.manila-vs-boats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.manila-vs-boat-card {
+  border-radius: 10px;
+  padding: 7px 9px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1.5px solid var(--ware-hex, #94a3b8);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.manila-vs-boat-card.is-arrived {
+  border-color: #16a34a;
+  background: #f0fdf4;
+}
+
+.manila-vs-boat-card.is-wrecked {
+  border-color: #ea580c;
+  background: #fff7ed;
+}
+
+.manila-vs-boat-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+}
+
+.manila-vs-boat-top img {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.manila-vs-boat-status {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #334155;
+}
+
+.manila-vs-mkt-bump {
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #16a34a;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.manila-vs-boat-crew {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.manila-vs-players-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.manila-vs-player-row {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid #e2c799;
+  border-radius: 9px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.manila-vs-player-id {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+}
+
+.manila-vs-net {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-weight: 900;
+  font-size: 0.76rem;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.manila-vs-net.pos {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+
+.manila-vs-net.neg {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+}
+
+.manila-vs-bal {
+  font-size: 0.74rem;
+  color: #64748b;
+  margin-left: auto;
+  font-weight: 700;
+}
+
+.manila-vs-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.manila-vs-item {
+  font-size: 0.74rem;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.manila-vs-item.pos {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.manila-vs-item.neg {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.manila-vs-item.none {
+  color: #64748b;
+  font-style: italic;
+  padding-left: 0;
+}
+
+.manila-slot-reason {
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #fca5a5;
+  margin-top: 2px;
+}
+
+.manila-space-slot.is-unaffordable {
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.manila-place-alert {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: #eff6ff;
+  border: 1.5px solid #93c5fd;
+  color: #1e3a8a;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  margin-bottom: 8px;
+}
+
+.manila-place-alert.is-warn {
+  background: #fff7ed;
+  border-color: #f97316;
+  color: #7c2d12;
+}
+
+.manila-quick-mort-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+@media (max-width: 720px) {
+  .manila-vs-boats-grid { grid-template-columns: 1fr; }
+}

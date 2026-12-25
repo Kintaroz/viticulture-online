@@ -562,6 +562,7 @@ function getActiveThinkingPlayerIds(game, gameType) {
   }
 
   if (gt === 'manila') {
+    if (game.phase === 'voyage_end') return [];
     const cur = getManilaCurrentPlayer(game);
     return cur ? [cur.id] : [];
   }
