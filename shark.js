@@ -601,6 +601,9 @@ export function applySharkAction(state, playerId, action) {
       const delta = Number(changes[col] || 0);
       if (!Number.isInteger(delta) || delta >= 0) continue;
       const qty = -delta;
+      if ((state.prices[col] || 0) < 1) {
+        throw new Error(`บริษัท${SHARK_COMPANY_META[col].short}พักการซื้อขาย ($0K — ไม่มีตึกบนกระดาน)`);
+      }
       if ((player.shares[col] || 0) < qty) {
         throw new Error(`หุ้น${SHARK_COMPANY_META[col].short}ของคุณไม่พอขาย`);
       }
@@ -626,7 +629,7 @@ export function applySharkAction(state, playerId, action) {
       const delta = Number(changes[col] || 0);
       if (!Number.isInteger(delta) || delta <= 0) continue;
       const price = state.prices[col] || 0;
-      if (price < 1) throw new Error(`บริษัท${SHARK_COMPANY_META[col].short}ยังไม่มีราคาตลาด`);
+      if (price < 1) throw new Error(`บริษัท${SHARK_COMPANY_META[col].short}พักการซื้อขาย ($0K — ไม่มีตึกบนกระดาน)`);
       if (simSharesLeft[col] < delta) throw new Error(`หุ้น${SHARK_COMPANY_META[col].short}ในตลาดเหลือไม่พอ`);
       simBuysUsed += delta;
       simCash -= price * delta;
@@ -686,7 +689,7 @@ export function applySharkAction(state, playerId, action) {
     if (!SHARK_COMPANIES.includes(company)) throw new Error('บริษัทไม่ถูกต้อง');
     if (!Number.isInteger(qty) || qty < 1) throw new Error('จำนวนหุ้นไม่ถูกต้อง');
     const price = state.prices[company] || 0;
-    if (price < 1) throw new Error(`บริษัท${SHARK_COMPANY_META[company].short}ยังไม่มีราคาตลาด`);
+    if (price < 1) throw new Error(`บริษัท${SHARK_COMPANY_META[company].short}พักการซื้อขาย ($0K — ไม่มีตึกบนกระดาน)`);
     if (state.turnBuysUsed + qty > SHARK_MAX_BUYS_PER_TURN) {
       throw new Error(`ซื้อหุ้นได้สูงสุด ${SHARK_MAX_BUYS_PER_TURN} ใบต่อตา (เหลือสิทธิ์อีก ${SHARK_MAX_BUYS_PER_TURN - state.turnBuysUsed} ใบ)`);
     }
@@ -721,6 +724,7 @@ export function applySharkAction(state, playerId, action) {
       throw new Error('จำนวนหุ้นที่จะขายไม่ถูกต้อง');
     }
     const price = state.prices[company] || 0;
+    if (price < 1) throw new Error(`บริษัท${SHARK_COMPANY_META[company].short}พักการซื้อขาย ($0K — ไม่มีตึกบนกระดาน)`);
     const revenue = price * qty;
     player.shares[company] -= qty;
     state.sharesLeft[company] += qty;
@@ -782,7 +786,12 @@ export function applySharkAction(state, playerId, action) {
 
     // Edge case: if literally zero legal placements exist anywhere on board, skip straight to trade_after
     if (getSharkLegalPlacements(state).length === 0) {
-      addSharkLog(state, `⚠️ ไม่มีช่องว่างที่วางได้ตามกฎ — ข้ามไปช่วงซื้อขายหุ้น`);
+      const skipMsg =
+        SHARK_COMPANIES.includes(companyFace) && (state.prices[companyFace] || 0) === 0
+          ? `⚠️ ไม่มีช่องว่างโดดเดี่ยวที่ไม่ติดตึกสีอื่นให้วาง${compLabel}ใหม่ได้ — ข้ามไปช่วงซื้อขายหุ้น`
+          : `⚠️ ไม่มีช่องว่างที่วาง${compLabel}ได้ตามกฎ — ข้ามไปช่วงซื้อขายหุ้น`;
+      state.lastEvent = { seq: state.eventSeq, kind: 'roll_skip', playerId: player.id, text: `${rollMsg} → ${skipMsg}` };
+      addSharkLog(state, skipMsg, { pieceColor: companyFace });
       state.phase = 'trade_after';
     }
     return state;

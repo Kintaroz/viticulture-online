@@ -3300,6 +3300,81 @@ function testSharkEngineFullRulesAndBotBenchmark() {
   // Placing red at (2,3) makes red size 2 touching green size 2 -> ILLEGAL!
   assert.equal(simulateSharkPlacement(eqGrid, 2, 3, 'red'), null, 'Equal-size rival collision must be illegal');
 
+  // Halted ($0K) wiped company trading & revival test:
+  const gHalted = createSharkGame(lobby, { randomizeOrder: false, sharkMode: 'modern', botDifficulty: 'hard' });
+  for (const pl of gHalted.players) {
+    applySharkAction(gHalted, pl.id, { type: 'pick_initial_share', company: 'green' });
+  }
+  gHalted.players[0].cash = 10;
+  // Wipe green completely off the board -> green price becomes $0K
+  for (let r = 0; r < 10; r++) {
+    for (let c = 0; c < 10; c++) {
+      if (gHalted.grid[r][c] === 'green') gHalted.grid[r][c] = null;
+    }
+  }
+  gHalted.prices.green = 0;
+  assert.throws(
+    () => applySharkAction(gHalted, 'p1', { type: 'buy_shares', company: 'green', qty: 1 }),
+    /พักการซื้อขาย/,
+    'Cannot buy halted $0K company shares'
+  );
+  assert.throws(
+    () => applySharkAction(gHalted, 'p1', { type: 'sell_shares', company: 'green', qty: 1 }),
+    /พักการซื้อขาย/,
+    'Cannot sell halted $0K company shares'
+  );
+  assert.throws(
+    () => applySharkAction(gHalted, 'p1', { type: 'execute_trade', changes: { green: -1 } }),
+    /พักการซื้อขาย/,
+    'Batch execute_trade must block selling halted $0K company shares'
+  );
+  assert.throws(
+    () => applySharkAction(gHalted, 'p1', { type: 'execute_trade', changes: { green: 1 } }),
+    /พักการซื้อขาย/,
+    'Batch execute_trade must block buying halted $0K company shares'
+  );
+
+  // Place green back on an isolated cell (5,5) -> revives green price 0 -> $1K and pays placer + shareholders!
+  gHalted.phase = 'place_building';
+  gHalted.lastRoll = { companyFace: 'green', zoneFace: 'any', rollSeq: 1, playerId: 'p1', playerName: 'p1' };
+  const p2CashBeforeRevive = gHalted.players[1].cash;
+  applySharkAction(gHalted, 'p1', { type: 'place_building', r: 5, c: 5, pieceType: 'green' });
+  assert.equal(gHalted.prices.green, 1, 'Reviving a wiped company sets price back to $1K');
+  assert.equal(gHalted.players[0].cash, 12, 'Placer gets +$1K placement bonus + $1K dividend');
+  assert.equal(gHalted.players[1].cash, p2CashBeforeRevive + 1, 'Existing shareholder receives +$1K dividend');
+  applySharkAction(gHalted, 'p1', { type: 'buy_shares', company: 'green', qty: 1 });
+  applySharkAction(gHalted, 'p1', { type: 'sell_shares', company: 'green', qty: 1 });
+
+  // Crowded board skip reason test: wiped green with zero isolated squares anywhere triggers roll_skip log/lastEvent
+  const origRandom = Math.random;
+  try {
+    const gCrowded = createSharkGame(lobby, { randomizeOrder: false, sharkMode: 'classic', botDifficulty: 'hard' });
+    for (const pl of gCrowded.players) {
+      applySharkAction(gCrowded, pl.id, { type: 'pick_initial_share', company: 'green' });
+    }
+    // Fill checkerboard with 2-tall red/blue pairs so every remaining empty square touches a size-2 rival!
+    gCrowded.grid = Array.from({ length: 10 }, () => Array(10).fill(null));
+    for (let r = 0; r < 10; r += 2) {
+      for (let c = 0; c < 10; c++) {
+        if ((r + c) % 2 === 0) {
+          gCrowded.grid[r][c] = 'red';
+          gCrowded.grid[r + 1][c] = 'red';
+        }
+      }
+    }
+    gCrowded.prices = { red: 15, blue: 0, green: 0, yellow: 0 };
+    // Force roll_dice to pick companyFace='green' (index 2 in classic compFaces) and zoneFace='1' (index 0)
+    let call = 0;
+    Math.random = () => (call++ === 0 ? 0.4 : 0.0);
+    applySharkAction(gCrowded, 'p1', { type: 'roll_dice' });
+    assert.equal(gCrowded.phase, 'trade_after', 'Should skip straight to trade_after when no isolated cells exist');
+    assert.equal(gCrowded.lastEvent.kind, 'roll_skip');
+    assert.match(gCrowded.lastEvent.text, /ไม่มีช่องว่างโดดเดี่ยว/);
+    assert.match(gCrowded.log[0].text, /ไม่มีช่องว่างโดดเดี่ยว/);
+  } finally {
+    Math.random = origRandom;
+  }
+
   // 4-tier bot benchmark (20 full 4p games across Modern & Classic modes)
   const totals = { easy: 0, normal: 0, hard: 0, master: 0 };
   const N = 20;

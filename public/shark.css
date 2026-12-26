@@ -901,6 +901,13 @@
   box-shadow: 0 0 0 1px rgba(251, 146, 60, 0.35);
 }
 
+.shark-stock-row.is-halted {
+  opacity: 0.78;
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.45);
+}
+
 .shark-stock-row.is-price-up {
   animation: sharkStockUp 0.9s ease;
 }
@@ -1058,6 +1065,12 @@
   background: rgba(234, 88, 12, 0.28);
   color: #fed7aa;
   border: 1px solid rgba(251, 146, 60, 0.55);
+}
+
+.shark-cart-badge.is-halted {
+  background: rgba(100, 116, 139, 0.3);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.55);
 }
 
 .shark-qty-btn {

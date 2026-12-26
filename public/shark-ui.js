@@ -130,6 +130,7 @@ function simulateTradeCart(game, self, cart, companies, maxBuys) {
     const qty = -delta;
     if ((self.shares?.[col] || 0) < qty) return { valid: false };
     const price = game.prices?.[col] || 0;
+    if (price < 1) return { valid: false };
     simCash += price * qty;
     simSharesLeft[col] = (simSharesLeft[col] || 0) + qty;
     const refund = Math.min(qty, simPhaseBought[col] || 0);
@@ -940,12 +941,19 @@ export function renderSharkGame(root, snapshot, ctx) {
   // Determine which piece type is active when placing
   let activePieceType = null;
   let needsWildCompanyPicker = false;
+  const wildLegalCounts = {};
   if (game.phase === 'place_building' && game.lastRoll) {
     const cf = game.lastRoll.companyFace;
     if (cf === 'any') {
       needsWildCompanyPicker = true;
-      if (game.buildingsLeft[sharkChosenWildCompany] <= 0) {
-        sharkChosenWildCompany = companies.find((c) => game.buildingsLeft[c] > 0) || 'red';
+      for (const col of companies) {
+        wildLegalCounts[col] = game.buildingsLeft[col] > 0 ? computeClientLegalMap(game, col, companies).map.size : 0;
+      }
+      if ((wildLegalCounts[sharkChosenWildCompany] || 0) <= 0) {
+        sharkChosenWildCompany =
+          companies.find((c) => (wildLegalCounts[c] || 0) > 0) ||
+          companies.find((c) => game.buildingsLeft[c] > 0) ||
+          'red';
       }
       activePieceType = sharkChosenWildCompany;
     } else {
@@ -1087,6 +1095,7 @@ export function renderSharkGame(root, snapshot, ctx) {
     .map((col) => {
       const meta = S.COMPANY_META[col];
       const price = game.prices[col] || 0;
+      const isHalted = price < 1;
       const bLeft = game.buildingsLeft[col] || 0;
       const sLeft = canTrade && cartBase.valid ? cartBase.simSharesLeft[col] : game.sharesLeft[col] || 0;
       const myQty = self?.shares?.[col] || 0;
@@ -1096,8 +1105,9 @@ export function renderSharkGame(root, snapshot, ctx) {
       const pendingCost = Math.abs(pending) * price;
       const pDelta = priceChanged[col] || 0;
 
-      const pendingBadgeHtml =
-        pending > 0
+      const pendingBadgeHtml = isHalted
+        ? `<span class="shark-cart-badge is-halted">⏸ ${L(ctx, 'พักตลาด ($0K) — รอวางตึกใหม่', '停牌 ($0K) — 需新建大楼复牌')}</span>`
+        : pending > 0
           ? `<span class="shark-cart-badge is-buy">${L(ctx, `จะซื้อ +${pending} (-$${pendingCost}K)`, `拟买 +${pending} (-$${pendingCost}K)`)}</span>`
           : pending < 0
             ? `<span class="shark-cart-badge is-sell">${L(ctx, `จะขาย ${pending} (+$${pendingCost}K)`, `拟卖 ${pending} (+$${pendingCost}K)`)}</span>`
@@ -1108,8 +1118,9 @@ export function renderSharkGame(root, snapshot, ctx) {
           ? `${L(ctx, 'ถือ', '持')} ${myQty} → <strong>${cap.afterQty}</strong>`
           : `${L(ctx, 'ถือ', '持')} ${myQty}`;
 
-      const maxBtnLabel =
-        (game.sharesLeft[col] || 0) <= 0
+      const maxBtnLabel = isHalted
+        ? L(ctx, 'พักตลาด', '停牌')
+        : (game.sharesLeft[col] || 0) <= 0
           ? L(ctx, 'หมด', '售罄')
           : cap.maxAddQty >= 1
             ? `+${cap.maxAddQty}`
@@ -1123,7 +1134,7 @@ export function renderSharkGame(root, snapshot, ctx) {
             : '';
 
       return `
-        <div class="shark-stock-row ${pending > 0 ? 'has-cart-buy' : pending < 0 ? 'has-cart-sell' : ''} ${pDelta > 0 ? 'is-price-up' : pDelta < 0 ? 'is-price-down' : ''}" style="--corp-hex:${meta.hex}">
+        <div class="shark-stock-row ${isHalted ? 'is-halted' : ''} ${pending > 0 ? 'has-cart-buy' : pending < 0 ? 'has-cart-sell' : ''} ${pDelta > 0 ? 'is-price-up' : pDelta < 0 ? 'is-price-down' : ''}" style="--corp-hex:${meta.hex}">
           <img class="shark-stock-art" src="${meta.art}" alt="" />
           <div class="shark-stock-mid">
             <div class="shark-stock-head">
@@ -1205,13 +1216,16 @@ export function renderSharkGame(root, snapshot, ctx) {
         <div class="shark-wild-picker">
           <span>★ ${L(ctx, 'เลือกบริษัทที่จะวาง:', '选择要建造的公司:')}</span>
           ${companies
-            .map(
-              (col) => `
-            <button type="button" class="shark-wild-btn ${sharkChosenWildCompany === col ? 'active' : ''}" style="--corp-hex:${S.COMPANY_META[col].hex}" data-shark-wild="${col}" ${game.buildingsLeft[col] <= 0 ? 'disabled' : ''}>
-              ${ctx.escapeHtml(compShort(col, ctx))} (${game.buildingsLeft[col]})
+            .map((col) => {
+              const legalCnt = wildLegalCounts[col] || 0;
+              const infoTxt =
+                game.buildingsLeft[col] > 0 && legalCnt <= 0 ? L(ctx, 'วางไม่ได้', '无位') : game.buildingsLeft[col];
+              return `
+            <button type="button" class="shark-wild-btn ${sharkChosenWildCompany === col ? 'active' : ''}" style="--corp-hex:${S.COMPANY_META[col].hex}" data-shark-wild="${col}" ${legalCnt <= 0 ? 'disabled' : ''}>
+              ${ctx.escapeHtml(compShort(col, ctx))} (${infoTxt})
             </button>
-          `
-            )
+          `;
+            })
             .join('')}
         </div>
       `
