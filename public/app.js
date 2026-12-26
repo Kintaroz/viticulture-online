@@ -2,6 +2,7 @@ import { renderAzulGame, resetAzulUiState, showAzulRulesModal } from './azul-ui.
 import { renderLoveLetterGame, resetLoveLetterUiState, showLoveLetterRulesModal } from './loveletter-ui.js';
 import { renderManilaGame, resetManilaUiState } from './manila-ui.js';
 import { renderSharkGame, resetSharkUiState } from './shark-ui.js';
+import { renderArchitectsGame, resetArchitectsUiState } from './architects-ui.js';
 import {
   bindLangSwitchers,
   getLang,
@@ -49,7 +50,7 @@ const savedGameType = (() => {
     return null;
   }
 })();
-let selectedGameType = ['azul', 'loveletter', 'manila', 'shark'].includes(savedGameType) ? savedGameType : 'viticulture';
+let selectedGameType = ['azul', 'loveletter', 'manila', 'shark', 'architects'].includes(savedGameType) ? savedGameType : 'viticulture';
 const savedLLMode = (() => {
   try {
     return localStorage.getItem('boardgame_ll_mode');
@@ -90,6 +91,30 @@ const savedSharkMode = (() => {
   }
 })();
 let selectedSharkMode = savedSharkMode === 'classic' ? 'classic' : 'modern';
+const savedArchSide = (() => {
+  try {
+    return localStorage.getItem('boardgame_arch_side');
+  } catch {
+    return null;
+  }
+})();
+let selectedArchBoardSide = savedArchSide === 'B' ? 'B' : 'A';
+const savedArchBga = (() => {
+  try {
+    return localStorage.getItem('boardgame_arch_bga') === '1';
+  } catch {
+    return false;
+  }
+})();
+let selectedArchBgaTweaks = savedArchBga;
+const savedArchBotDiff = (() => {
+  try {
+    return localStorage.getItem('boardgame_arch_bot_difficulty');
+  } catch {
+    return null;
+  }
+})();
+let selectedArchBotDifficulty = ['easy', 'normal', 'hard', 'master'].includes(savedArchBotDiff) ? savedArchBotDiff : 'hard';
 let roomFilterGame = 'all';
 let openGameMenuFn = null;
 
@@ -345,6 +370,28 @@ const SFX = {
     this.tone(116.5, 0.22, 'sawtooth', 0.085, 0.16);
     this.tone(73.4, 0.35, 'triangle', 0.12, 0.3);
   },
+  meeplePlace() {
+    this.tone(240, 0.055, 'triangle', 0.09, 0);
+    this.tone(360, 0.07, 'sine', 0.06, 0.03);
+  },
+  hammerBuild() {
+    this.tone(180, 0.07, 'square', 0.065, 0);
+    this.tone(220, 0.08, 'triangle', 0.08, 0.09);
+    this.tone(523.25, 0.16, 'sine', 0.07, 0.16);
+  },
+  prisonClang() {
+    this.tone(320, 0.12, 'sawtooth', 0.055, 0);
+    this.tone(155, 0.22, 'triangle', 0.1, 0.06);
+  },
+  cathedralBell() {
+    this.tone(587.33, 0.35, 'sine', 0.09, 0);
+    this.tone(880, 0.42, 'triangle', 0.07, 0.1);
+    this.tone(1174.66, 0.5, 'sine', 0.06, 0.18);
+  },
+  taxSteal() {
+    this.coin();
+    this.tone(220, 0.18, 'triangle', 0.07, 0.09);
+  },
 };
 
 window.addEventListener('pointerdown', () => SFX.ensure(), { once: true });
@@ -566,6 +613,10 @@ function phaseLabel(phase) {
       initial_pick: '🎁 เลือกหุ้นฟรี',
       place_building: '🏗️ วางตึก',
       trade_after: '💹 ปิดตลาด',
+      draft_buildings: '🃏 ดราฟต์การ์ด',
+      draft_apprentices: '🔨 ดราฟต์ลูกมือ',
+      playing: '⚒️ กำลังก่อสร้าง',
+      final_round: '🔔 รอบสุดท้าย',
       gameover: '🏆 จบเกม',
     }[phase] || phase
   );
@@ -782,6 +833,7 @@ function applyRoomSnapshot(snapshot, version = null, { force = false } = {}) {
   SNAPSHOT = localizeSnapshot(snapshot, getLang());
   SNAPSHOT_TIMER_RECEIVED_AT = Date.now();
   render();
+  processIncomingChatBubbles(SNAPSHOT);
   return true;
 }
 
@@ -1063,6 +1115,25 @@ const VITI_ACTION_THAI_NAMES = {
 function describeActionForConfirm(action, snapshot) {
   const game = snapshot?.game;
   const self = game?.players?.find((p) => p.id === snapshot?.viewerId) || null;
+
+  if (snapshot?.gameType === 'architects' && CONFIG?.ARCHITECTS) {
+    const AR = CONFIG.ARCHITECTS;
+    if (action.type === 'place_worker') {
+      const lm = AR.LOCATIONS?.[action.locationId];
+      return {
+        title: `วางคนงานที่ ${lm ? lm.name : action.locationId}`,
+        detail: `ส่งคนงาน 1 ตัวไปยัง <strong>${escapeHtml(lm?.name || action.locationId)}</strong>${action.slotIndex !== undefined ? ` (ช่อง ${Number(action.slotIndex) + 1})` : ''}`,
+        warn: action.locationId === 'guildhall' ? 'คนงานที่หอสมาคมช่างจะประจำอยู่ถาวรจนจบเกม!' : '',
+      };
+    }
+    if (action.type === 'draft_pick') {
+      return { title: 'ยืนยันเลือกการ์ดสิ่งก่อสร้าง', detail: 'เก็บการ์ดสิ่งก่อสร้างนี้ไว้ในมือและส่งใบที่เหลือต่อ', warn: '' };
+    }
+    if (action.type === 'draft_apprentice_pick') {
+      return { title: 'ยืนยันเลือกลูกมือเริ่มต้น', detail: 'รับลูกมือคนนี้เข้าทีมของคุณ', warn: '' };
+    }
+    return { title: 'ยืนยันการกระทำ Architects', detail: 'ต้องการดำเนินการนี้ใช่หรือไม่?', warn: '' };
+  }
 
   if (snapshot?.gameType === 'loveletter' && CONFIG?.LOVELETTER) {
     const findDef = (val) => CONFIG.LOVELETTER.CARDS?.find((c) => c.value === Number(val));
@@ -1657,6 +1728,138 @@ function formatChatMessagesHtml(chatList) {
     .join('');
 }
 
+let chatBubbleRoomCode = null;
+let seenChatIds = new Set();
+const activeChatBubbleBySender = new Map();
+
+function clearPlayerChatBubbles() {
+  for (const entry of activeChatBubbleBySender.values()) {
+    clearTimeout(entry.fadeTimer);
+    clearTimeout(entry.removeTimer);
+    entry.el?.remove();
+  }
+  activeChatBubbleBySender.clear();
+  const layer = $('player-chat-bubbles-layer');
+  if (layer) layer.innerHTML = '';
+  chatBubbleRoomCode = null;
+  seenChatIds.clear();
+}
+
+function findChatAnchorElement(msg) {
+  const isVisible = (el) => {
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  if (msg?.senderId) {
+    const safeId = msg.senderId.replace(/"/g, '\\"');
+    const selectors = [
+      `[data-player-id="${safeId}"]`,
+      `[data-shark-player="${safeId}"]`,
+      `[data-arch-peek="${safeId}"]`,
+      `[data-seat-player-id="${safeId}"]`,
+    ];
+    for (const sel of selectors) {
+      const candidates = document.querySelectorAll(sel);
+      for (const el of candidates) {
+        if (isVisible(el)) return el;
+      }
+    }
+  }
+  if (msg?.name) {
+    const needle = String(msg.name).trim();
+    const cards = document.querySelectorAll(
+      '.score-card, .azul-score-card, .manila-score-card, .shark-score-card, .arch-score-card, .ll-table-seat'
+    );
+    for (const el of cards) {
+      if (isVisible(el) && el.textContent?.includes(needle)) return el;
+    }
+  }
+  return null;
+}
+
+function showPlayerChatBubble(msg) {
+  const layer = $('player-chat-bubbles-layer');
+  if (!layer || !msg?.text) return;
+  const senderKey = msg.senderId || `name:${msg.name || 'anon'}`;
+  const prev = activeChatBubbleBySender.get(senderKey);
+  if (prev) {
+    clearTimeout(prev.fadeTimer);
+    clearTimeout(prev.removeTimer);
+    prev.el?.remove();
+    activeChatBubbleBySender.delete(senderKey);
+  }
+
+  const isSpec = Boolean(msg.isSpectator || msg.color === 'spectator');
+  const accentHex = isSpec ? '#64748b' : colorInfo(msg.color).hex;
+  const bubble = document.createElement('div');
+  bubble.className = 'player-chat-bubble no-arrow';
+  bubble.style.setProperty('--bubble-accent', accentHex);
+  bubble.style.visibility = 'hidden';
+  bubble.innerHTML = `
+    <div class="player-chat-bubble-hdr">
+      <span class="color-dot" style="background:${accentHex}"></span>
+      <span style="color:${accentHex}">${escapeHtml(msg.name || '')}</span>
+      ${isSpec ? '<span class="chat-spectator-tag">ผู้ชม</span>' : ''}
+    </div>
+    <div class="player-chat-bubble-text">${escapeHtml(msg.text)}</div>
+  `;
+  layer.appendChild(bubble);
+
+  const bw = bubble.offsetWidth || 220;
+  const bh = bubble.offsetHeight || 52;
+  const anchor = findChatAnchorElement(msg);
+  if (anchor) {
+    const rect = anchor.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const left = Math.max(10, Math.min(window.innerWidth - bw - 10, cx - bw / 2));
+    bubble.classList.remove('no-arrow');
+    bubble.style.setProperty('--arrow-left', `${Math.max(16, Math.min(bw - 16, cx - left))}px`);
+    if (rect.bottom + bh + 18 <= window.innerHeight) {
+      bubble.classList.add('arrow-top');
+      bubble.style.top = `${Math.round(rect.bottom + 8)}px`;
+    } else {
+      bubble.classList.add('arrow-bottom');
+      bubble.style.top = `${Math.max(8, Math.round(rect.top - bh - 10))}px`;
+    }
+    bubble.style.left = `${Math.round(left)}px`;
+  } else {
+    const left = Math.max(10, Math.min(window.innerWidth - bw - 10, (window.innerWidth - bw) / 2));
+    bubble.style.left = `${Math.round(left)}px`;
+    bubble.style.top = '58px';
+  }
+  bubble.style.visibility = 'visible';
+
+  const fadeTimer = setTimeout(() => {
+    bubble.classList.add('is-fading');
+  }, 4550);
+  const removeTimer = setTimeout(() => {
+    bubble.remove();
+    if (activeChatBubbleBySender.get(senderKey)?.el === bubble) {
+      activeChatBubbleBySender.delete(senderKey);
+    }
+  }, 5000);
+  activeChatBubbleBySender.set(senderKey, { el: bubble, fadeTimer, removeTimer });
+}
+
+function processIncomingChatBubbles(snapshot) {
+  if (!snapshot || !snapshot.code) {
+    clearPlayerChatBubbles();
+    return;
+  }
+  const chatList = Array.isArray(snapshot.chat) ? snapshot.chat : [];
+  if (chatBubbleRoomCode !== snapshot.code) {
+    chatBubbleRoomCode = snapshot.code;
+    seenChatIds = new Set(chatList.map((m) => m.id).filter(Boolean));
+    return;
+  }
+  for (const m of chatList) {
+    if (!m?.id || seenChatIds.has(m.id)) continue;
+    seenChatIds.add(m.id);
+    showPlayerChatBubble(m);
+  }
+}
+
 function openSpectatorRosterModal() {
   if (!SNAPSHOT) return;
   const spectators = SNAPSHOT.spectators || [];
@@ -1807,6 +2010,7 @@ function gameTypeBadgeHtml(gameType) {
   if (gameType === 'loveletter') return `<span class="game-type-badge loveletter">${t('gameBadge_loveletter')}</span>`;
   if (gameType === 'manila') return `<span class="game-type-badge manila">${t('gameBadge_manila')}</span>`;
   if (gameType === 'shark') return `<span class="game-type-badge shark">${t('gameBadge_shark')}</span>`;
+  if (gameType === 'architects') return `<span class="game-type-badge architects">${t('gameBadge_architects')}</span>`;
   return `<span class="game-type-badge">${t('gameBadge_viticulture')}</span>`;
 }
 
@@ -1815,6 +2019,7 @@ function getGameDisplayName(gameType) {
   if (gameType === 'loveletter') return t('gameName_loveletter');
   if (gameType === 'manila') return t('gameName_manila');
   if (gameType === 'shark') return t('gameName_shark');
+  if (gameType === 'architects') return t('gameName_architects');
   return t('gameName_viticulture');
 }
 
@@ -1830,8 +2035,8 @@ function renderLobbyLanguageControls() {
       ? '🎲 桌游大厅 • 支持 简体中文 / ภาษาไทย 随时切换'
       : '🎲 Board Game Lounge • รองรับ ภาษาไทย / 简体中文 เปลี่ยนภาษาได้ทันที';
   }
-  // Update all 5 game hub cards in lobby
-  for (const gt of ['viticulture', 'azul', 'loveletter', 'manila', 'shark']) {
+  // Update all 6 game hub cards in lobby
+  for (const gt of ['viticulture', 'azul', 'loveletter', 'manila', 'shark', 'architects']) {
     const card = document.querySelector(`.game-hub-card[data-game="${gt}"]`);
     if (!card) continue;
     const titleEl = card.querySelector('.game-hub-title');
@@ -1926,6 +2131,12 @@ function getAzulBotDifficultyMeta(diff, gameType = 'azul') {
       normal: zh ? '扩张持股公司并买入上涨股票，风格均衡' : 'ขยายกลุ่มบริษัทที่ถือหุ้นและซื้อหุ้นขาขึ้นแบบสมดุล',
       hard: zh ? '全盘推演落点收益，主动连片拉升股价并寻找吞并机会' : 'จำลองทุกช่องวางตึก หาจังหวะเชื่อมกลุ่มใหญ่และกลืนหุ้นคู่แข่ง',
       master: zh ? '洞悉全员仓位、提前埋伏吃分红、精准策划鲨鱼吞并令对手崩盘' : 'อ่านพอร์ตคู่แข่ง ซื้อดักรับปันผล และวางกับดักฉลามกลืนหุ้นแม่นยำ',
+    },
+    architects: {
+      easy: zh ? '轻松建造体验规则，适合新手熟悉地点效果' : 'เล่นสบายๆ ไม่เร่งปิดเกม เหมาะสำหรับฝึกฝนกติกา',
+      normal: zh ? '均衡采集资源、雇佣学徒与建造大教堂' : 'สมดุลระหว่างเก็บทรัพยากร จ้างลูกมือ และสร้างมหาวิหาร',
+      hard: zh ? '高效堆叠工人、配齐技能建造并适时抓捕对手' : 'วางแผนซ้อนคนงาน เก็บลูกมือตรงการ์ด และจับกุมคู่แข่งคุ้มทุน',
+      master: zh ? '精密计算黑市重置时机塞债务，强势冲刺大教堂高分与行会终局' : 'อ่านจังหวะรีเซ็ตตลาดมืดยัดหนี้คู่แข่ง และคำนวณปิดเกมหอสมาคมระดับเซียน',
     },
   };
   const bank = descs[gameType] || descs.azul;
@@ -2046,16 +2257,97 @@ function renderLobbySharkControls() {
   if ($('shark-bot-desc')) $('shark-bot-desc').textContent = getAzulBotDifficultyMeta(selectedSharkBotDifficulty, 'shark').desc;
 }
 
+function getArchSideMeta(side) {
+  const zh = isZh();
+  if (side === 'B') {
+    return {
+      shortLabel: zh ? '👑 B 面：5 位建筑师' : '👑 Side B (ตัวละคร 5 คน)',
+      desc: zh
+        ? '每位玩家扮演不同能力的西国建筑师（阿达、卡洛琳、弗雷德里克、鲁道夫、特蕾丝）'
+        : 'ผู้เล่นได้กระดานตัวละครเฉพาะตัว 5 แบบ (Ada, Caroline, Frederick, Rudolf, Therese)',
+    };
+  }
+  return {
+    shortLabel: zh ? '🏛️ A 面：标准平衡' : '🏛️ Side A (มาตรฐาน)',
+    desc: zh
+      ? '全员初始美德 7，按顺位获得 3–7 银币，公平竞技'
+      : 'ทุกคนเริ่มคุณธรรม 7 เท่ากัน ได้เงินตามลำดับ (3–7 เหรียญ) เล่นง่ายสมดุล',
+  };
+}
+
+function renderLobbyArchitectsControls() {
+  const grp = $('architects-options-group');
+  if (!grp) return;
+  const isArch = selectedGameType === 'architects';
+  grp.classList.toggle('hidden', !isArch);
+  if (!isArch) return;
+
+  if ($('arch-side-label')) $('arch-side-label').textContent = isZh() ? '玩家图板 (A 面 / B 面)' : 'กระดานผู้เล่น (Side A / Side B)';
+  document.querySelectorAll('#arch-side-pills [data-arch-side]').forEach((btn) => {
+    const s = btn.getAttribute('data-arch-side');
+    btn.textContent = getArchSideMeta(s).shortLabel;
+    btn.classList.toggle('active', s === selectedArchBoardSide);
+    btn.onclick = () => {
+      SFX.click();
+      selectedArchBoardSide = s;
+      try {
+        localStorage.setItem('boardgame_arch_side', s);
+      } catch {}
+      renderLobbyArchitectsControls();
+    };
+  });
+  if ($('arch-side-desc')) $('arch-side-desc').textContent = getArchSideMeta(selectedArchBoardSide).desc;
+
+  const bgaBtn = $('arch-bga-toggle');
+  if (bgaBtn) {
+    bgaBtn.textContent = isZh()
+      ? `✨ BGA 扩展微调（轮抽初始学徒 + 自动刷新）：${selectedArchBgaTweaks ? '开启' : '关闭'}`
+      : `✨ กติกาเสริม BGA (ดราฟต์ลูกมือเริ่มต้น + รีเฟรชคอลัมน์): ${selectedArchBgaTweaks ? 'เปิด' : 'ปิด'}`;
+    bgaBtn.classList.toggle('active', selectedArchBgaTweaks);
+    bgaBtn.onclick = () => {
+      SFX.click();
+      selectedArchBgaTweaks = !selectedArchBgaTweaks;
+      try {
+        localStorage.setItem('boardgame_arch_bga', selectedArchBgaTweaks ? '1' : '0');
+      } catch {}
+      renderLobbyArchitectsControls();
+    };
+  }
+
+  if ($('arch-bot-label')) $('arch-bot-label').textContent = isZh() ? '西国建筑师 AI 机器人难度' : 'ระดับความเก่งของบอท Architects';
+  document.querySelectorAll('#arch-bot-pills [data-arch-diff]').forEach((btn) => {
+    const d = btn.getAttribute('data-arch-diff');
+    btn.textContent = getAzulBotDifficultyMeta(d).shortLabel;
+    btn.classList.toggle('active', d === selectedArchBotDifficulty);
+    btn.onclick = () => {
+      SFX.click();
+      selectedArchBotDifficulty = d;
+      try {
+        localStorage.setItem('boardgame_arch_bot_difficulty', d);
+      } catch {}
+      renderLobbyArchitectsControls();
+    };
+  });
+  if ($('arch-bot-desc')) $('arch-bot-desc').textContent = getAzulBotDifficultyMeta(selectedArchBotDifficulty, 'architects').desc;
+}
+
 function buildLobbyGameOptions(gt) {
   if (gt === 'loveletter') return { gameMode: selectedLoveLetterMode };
   if (gt === 'azul') return { botDifficulty: selectedAzulBotDifficulty };
   if (gt === 'manila') return { botDifficulty: selectedManilaBotDifficulty };
   if (gt === 'shark') return { botDifficulty: selectedSharkBotDifficulty, sharkMode: selectedSharkMode };
+  if (gt === 'architects') {
+    return {
+      botDifficulty: selectedArchBotDifficulty,
+      boardSide: selectedArchBoardSide,
+      bgaTweaks: selectedArchBgaTweaks,
+    };
+  }
   return {};
 }
 
 async function startPracticeVsBot(gameType = selectedGameType) {
-  const gt = ['azul', 'loveletter', 'manila', 'shark'].includes(gameType) ? gameType : 'viticulture';
+  const gt = ['azul', 'loveletter', 'manila', 'shark', 'architects'].includes(gameType) ? gameType : 'viticulture';
   try {
     SFX.click();
     showToast(t('practiceStarting'));
@@ -2064,7 +2356,7 @@ async function startPracticeVsBot(gameType = selectedGameType) {
     const gameOptions = buildLobbyGameOptions(gt);
     const created = await api('/api/rooms', { name: playerName, color: selectedColor, gameType: gt, gameOptions });
     saveSession({ code: created.code, playerId: created.playerId, token: created.token, role: 'player' });
-    const botCount = gt === 'loveletter' || gt === 'manila' || gt === 'shark' ? 2 : 1;
+    const botCount = gt === 'loveletter' || gt === 'manila' || gt === 'shark' || gt === 'architects' ? 2 : 1;
     for (let i = 0; i < botCount; i++) {
       await api(`/api/rooms/${created.code}/bot`, {});
     }
@@ -2079,7 +2371,7 @@ async function startPracticeVsBot(gameType = selectedGameType) {
 }
 
 function selectLobbyGame(gameType) {
-  selectedGameType = ['azul', 'loveletter', 'manila', 'shark'].includes(gameType) ? gameType : 'viticulture';
+  selectedGameType = ['azul', 'loveletter', 'manila', 'shark', 'architects'].includes(gameType) ? gameType : 'viticulture';
   try {
     localStorage.setItem('boardgame_selected_game', selectedGameType);
   } catch {
@@ -2094,12 +2386,14 @@ function selectLobbyGame(gameType) {
   const isLL = selectedGameType === 'loveletter';
   const isManila = selectedGameType === 'manila';
   const isShark = selectedGameType === 'shark';
+  const isArch = selectedGameType === 'architects';
   const hero = $('hero-banner');
   if (hero) {
     hero.classList.toggle('azul-theme', isAzul);
     hero.classList.toggle('ll-theme', isLL);
     hero.classList.toggle('manila-theme', isManila);
     hero.classList.toggle('shark-theme', isShark);
+    hero.classList.toggle('arch-theme', isArch);
   }
 
   if ($('hero-badge')) $('hero-badge').textContent = t(`heroBadge_${selectedGameType}`);
@@ -2113,6 +2407,7 @@ function selectLobbyGame(gameType) {
   renderLobbyAzulBotControls();
   renderLobbyManilaBotControls();
   renderLobbySharkControls();
+  renderLobbyArchitectsControls();
   renderLobbyLanguageControls();
 }
 
@@ -2179,7 +2474,7 @@ function updatePageTitle(game, isMyAction) {
     document.title = isZh() ? `等待房间 ${SNAPSHOT.code} — ${gameTitle}` : `ห้องรอ ${SNAPSHOT.code} — ${gameTitle}`;
     return;
   }
-  if (['azul', 'loveletter', 'manila', 'shark'].includes(SNAPSHOT.gameType)) return;
+  if (['azul', 'loveletter', 'manila', 'shark', 'architects'].includes(SNAPSHOT.gameType)) return;
   if (isMyAction) {
     document.title = isZh() ? `🔔 轮到你了！ — ${gameTitle}` : `🔔 ตาคุณแล้ว! — ${gameTitle}`;
     return;
@@ -2476,6 +2771,7 @@ function renderLobby() {
   $('loveletter-game-view').classList.add('hidden');
   $('manila-game-view')?.classList.add('hidden');
   $('shark-game-view')?.classList.add('hidden');
+  $('architects-game-view')?.classList.add('hidden');
   lastPhaseKey = null;
   wasMyTurn = false;
   resetHandTracker();
@@ -2483,11 +2779,13 @@ function renderLobby() {
   resetLoveLetterUiState();
   resetManilaUiState();
   resetSharkUiState();
+  resetArchitectsUiState();
   resetViticultureZoomState();
   cancelPendingTouchConfirm();
   updatePageTitle(null, false);
 
   if (!SNAPSHOT) {
+    clearPlayerChatBubbles();
     $('game-selector-hub')?.classList.remove('hidden');
     $('hero-banner')?.classList.remove('hidden');
     selectLobbyGame(selectedGameType);
@@ -2539,7 +2837,7 @@ function renderLobby() {
     if (p.id === SNAPSHOT.hostId) left.innerHTML += ' <span class="badge-passed">หัวหน้าห้อง</span>';
     if (p.isBot) {
       left.innerHTML += ' <span class="badge-passed">🤖 BOT</span>';
-      if (['azul', 'manila', 'shark'].includes(SNAPSHOT.gameType)) {
+      if (['azul', 'manila', 'shark', 'architects'].includes(SNAPSHOT.gameType)) {
         const diffKey = SNAPSHOT.gameOptions?.botDifficulty || 'hard';
         const diffMeta = getAzulBotDifficultyMeta(diffKey);
         left.innerHTML += ` <span class="azul-bot-diff-chip diff-${escapeHtml(diffMeta.id)}" data-no-i18n="1">${escapeHtml(diffMeta.shortLabel)}</span>`;
@@ -2790,6 +3088,108 @@ function renderLobby() {
             try {
               const res = await api(`/api/rooms/${SNAPSHOT.code}/options`, {
                 gameOptions: { sharkMode: curMode, botDifficulty: nextDiff },
+              });
+              applyApiSnapshot(res);
+            } catch (err) {
+              showToast(err.message, true);
+            }
+          };
+        });
+      }
+    }
+  }
+
+  const waitArchOpts = $('waiting-arch-options');
+  if (waitArchOpts) {
+    const isArchRoom = SNAPSHOT.gameType === 'architects';
+    waitArchOpts.classList.toggle('hidden', !isArchRoom);
+    if (isArchRoom) {
+      const curDiff = SNAPSHOT.gameOptions?.botDifficulty || 'hard';
+      const curSide = SNAPSHOT.gameOptions?.boardSide || 'A';
+      const curBga = Boolean(SNAPSHOT.gameOptions?.bgaTweaks);
+      const canEdit = isHost && !isSpec;
+      waitArchOpts.innerHTML = `
+        <div class="waiting-azul-options-title">🏰 ${isZh() ? '西国建筑师模式与 AI 难度' : 'ตั้งค่า Architects & ระดับบอท'}</div>
+        <div class="shark-mode-pills" style="margin-bottom:6px">
+          ${['A', 'B']
+            .map(
+              (s) => `
+            <button type="button" class="azul-opt-pill ${s === curSide ? 'active' : ''}" data-wait-arch-side="${s}" ${canEdit ? '' : 'disabled'}>
+              ${getArchSideMeta(s).shortLabel}
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+        <div style="margin-bottom:6px">
+          <button type="button" class="azul-opt-pill ${curBga ? 'active' : ''}" data-wait-arch-bga="1" ${canEdit ? '' : 'disabled'}>
+            ✨ ${isZh() ? 'BGA 扩展微调' : 'กติกาเสริม BGA'}: ${curBga ? (isZh() ? '开启' : 'เปิด') : (isZh() ? '关闭' : 'ปิด')}
+          </button>
+        </div>
+        <div class="azul-opt-pills">
+          ${['easy', 'normal', 'hard', 'master']
+            .map(
+              (d) => `
+            <button type="button" class="azul-opt-pill ${d === curDiff ? 'active' : ''}" data-wait-arch-diff="${d}" ${canEdit ? '' : 'disabled'}>
+              ${getAzulBotDifficultyMeta(d).shortLabel}
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+        <div class="azul-opt-desc">${getArchSideMeta(curSide).desc}</div>
+      `;
+      if (canEdit) {
+        waitArchOpts.querySelectorAll('[data-wait-arch-side]').forEach((btn) => {
+          btn.onclick = async () => {
+            const nextSide = btn.getAttribute('data-wait-arch-side');
+            if (!nextSide || nextSide === curSide) return;
+            SFX.click();
+            selectedArchBoardSide = nextSide;
+            try {
+              localStorage.setItem('boardgame_arch_side', nextSide);
+            } catch {}
+            try {
+              const res = await api(`/api/rooms/${SNAPSHOT.code}/options`, {
+                gameOptions: { boardSide: nextSide, bgaTweaks: curBga, botDifficulty: curDiff },
+              });
+              applyApiSnapshot(res);
+            } catch (err) {
+              showToast(err.message, true);
+            }
+          };
+        });
+        const waitBgaBtn = waitArchOpts.querySelector('[data-wait-arch-bga]');
+        if (waitBgaBtn) {
+          waitBgaBtn.onclick = async () => {
+            SFX.click();
+            const nextBga = !curBga;
+            selectedArchBgaTweaks = nextBga;
+            try {
+              localStorage.setItem('boardgame_arch_bga', nextBga ? '1' : '0');
+            } catch {}
+            try {
+              const res = await api(`/api/rooms/${SNAPSHOT.code}/options`, {
+                gameOptions: { boardSide: curSide, bgaTweaks: nextBga, botDifficulty: curDiff },
+              });
+              applyApiSnapshot(res);
+            } catch (err) {
+              showToast(err.message, true);
+            }
+          };
+        }
+        waitArchOpts.querySelectorAll('[data-wait-arch-diff]').forEach((btn) => {
+          btn.onclick = async () => {
+            const nextDiff = btn.getAttribute('data-wait-arch-diff');
+            if (!nextDiff || nextDiff === curDiff) return;
+            SFX.click();
+            selectedArchBotDifficulty = nextDiff;
+            try {
+              localStorage.setItem('boardgame_arch_bot_difficulty', nextDiff);
+            } catch {}
+            try {
+              const res = await api(`/api/rooms/${SNAPSHOT.code}/options`, {
+                gameOptions: { boardSide: curSide, bgaTweaks: curBga, botDifficulty: nextDiff },
               });
               applyApiSnapshot(res);
             } catch (err) {
@@ -3352,6 +3752,7 @@ function render() {
     $('loveletter-game-view').classList.add('hidden');
     $('manila-game-view')?.classList.add('hidden');
     $('shark-game-view')?.classList.add('hidden');
+    $('architects-game-view')?.classList.add('hidden');
     closeIntroOverlay(false);
     const azulRoot = $('azul-game-view');
     azulRoot.classList.remove('hidden');
@@ -3365,6 +3766,7 @@ function render() {
     $('azul-game-view').classList.add('hidden');
     $('manila-game-view')?.classList.add('hidden');
     $('shark-game-view')?.classList.add('hidden');
+    $('architects-game-view')?.classList.add('hidden');
     closeIntroOverlay(false);
     const llRoot = $('loveletter-game-view');
     llRoot.classList.remove('hidden');
@@ -3378,6 +3780,7 @@ function render() {
     $('azul-game-view').classList.add('hidden');
     $('loveletter-game-view').classList.add('hidden');
     $('shark-game-view')?.classList.add('hidden');
+    $('architects-game-view')?.classList.add('hidden');
     closeIntroOverlay(false);
     const mRoot = $('manila-game-view');
     mRoot.classList.remove('hidden');
@@ -3390,6 +3793,7 @@ function render() {
     $('azul-game-view').classList.add('hidden');
     $('loveletter-game-view').classList.add('hidden');
     $('manila-game-view')?.classList.add('hidden');
+    $('architects-game-view')?.classList.add('hidden');
     closeIntroOverlay(false);
     const sRoot = $('shark-game-view');
     sRoot.classList.remove('hidden');
@@ -3397,10 +3801,24 @@ function render() {
     return;
   }
 
+  if (activeGt === 'architects') {
+    $('game-view').classList.add('hidden');
+    $('azul-game-view').classList.add('hidden');
+    $('loveletter-game-view').classList.add('hidden');
+    $('manila-game-view')?.classList.add('hidden');
+    $('shark-game-view')?.classList.add('hidden');
+    closeIntroOverlay(false);
+    const archRoot = $('architects-game-view');
+    archRoot.classList.remove('hidden');
+    renderArchitectsGame(archRoot, SNAPSHOT, getAzulCtx());
+    return;
+  }
+
   $('azul-game-view').classList.add('hidden');
   $('loveletter-game-view').classList.add('hidden');
   $('manila-game-view')?.classList.add('hidden');
   $('shark-game-view')?.classList.add('hidden');
+  $('architects-game-view')?.classList.add('hidden');
   $('game-view').classList.remove('hidden');
 
   const game = SNAPSHOT.game;
@@ -3523,6 +3941,7 @@ function renderScoreboard(game, self) {
 
     const card = document.createElement('div');
     card.className = 'score-card';
+    card.dataset.playerId = p.id;
     if (p.id === game.currentTurnPlayerId && ['spring', 'summer', 'winter'].includes(game.phase)) {
       card.classList.add('active-turn');
     }
@@ -6732,8 +7151,10 @@ async function init() {
     resetLoveLetterUiState();
     resetManilaUiState();
     resetSharkUiState();
+    resetArchitectsUiState();
   resetViticultureZoomState();
   cancelPendingTouchConfirm();
+  clearPlayerChatBubbles();
     closeModal();
     closeIntroOverlay(false);
     render();
@@ -6774,6 +7195,7 @@ async function init() {
     const isLL = SNAPSHOT?.gameType === 'loveletter';
     const isManila = SNAPSHOT?.gameType === 'manila';
     const isShark = SNAPSHOT?.gameType === 'shark';
+    const isArch = SNAPSHOT?.gameType === 'architects';
     openModal(`☰ เมนูเกม (ห้อง ${SNAPSHOT?.code || ''})${isSpec ? ' • ผู้เข้าชม' : ''}`, (body, footer) => {
       const sec = document.createElement('div');
       sec.className = 'menu-section';
@@ -6793,7 +7215,9 @@ async function init() {
                   ? `Manila เที่ยวที่ ${SNAPSHOT.game.voyage} — ห้อง ${SNAPSHOT.code}`
                   : isShark
                     ? `Shark รอบที่ ${SNAPSHOT.game.round} — ห้อง ${SNAPSHOT.code}`
-                    : `ปีที่ ${SNAPSHOT.game.year} — ${phaseLabel(SNAPSHOT.game.phase)} (${SNAPSHOT.code})`;
+                    : isArch
+                      ? `Architects ตาที่ ${SNAPSHOT.game.turnNumber} — ห้อง ${SNAPSHOT.code}`
+                      : `ปีที่ ${SNAPSHOT.game.year} — ${phaseLabel(SNAPSHOT.game.phase)} (${SNAPSHOT.code})`;
             await api('/api/saves', { roomCode: SNAPSHOT.code, title });
             closeModal();
             showToast('💾 เซฟเกมเก็บไว้เรียบร้อยแล้ว!');

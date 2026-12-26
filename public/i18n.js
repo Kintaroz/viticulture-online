@@ -88,17 +88,19 @@ export const UI_STRINGS = {
     orderBtn: '🎲 ลำดับ',
     cardsRefBtn: '📋 การ์ดทั้งหมด',
     chronicleBtn: '🌳 ตำนาน',
-    pageTitleLobby: 'Board Game Lounge — วิถีแห่งไวน์, Azul, Love Letter, Manila & Shark',
+    pageTitleLobby: 'Board Game Lounge — วิถีแห่งไวน์, Azul, Love Letter, Manila, Shark & สถาปนิก',
     gameName_viticulture: 'วิถีแห่งไวน์',
     gameName_azul: 'Azul: ศาลาฤดูร้อน',
     gameName_loveletter: 'Love Letter (จดหมายรัก)',
     gameName_manila: 'Manila (มะนิลา)',
     gameName_shark: 'Shark (ชาร์ค)',
+    gameName_architects: 'สถาปนิกแห่งนครตะวันตก',
     gameBadge_viticulture: '🍷 วิถีแห่งไวน์',
     gameBadge_azul: '💠 Azul',
     gameBadge_loveletter: '💌 Love Letter',
     gameBadge_manila: '⚓ Manila',
     gameBadge_shark: '🦈 Shark',
+    gameBadge_architects: '🏰 สถาปนิก',
     hubTitle_viticulture: '🍷 วิถีแห่งไวน์',
     hubPlayers_viticulture: '1–6 คน',
     hubSub_viticulture: 'Viticulture EE • วางคนงาน 4 ฤดู บ่มไวน์ ส่งออเดอร์',
@@ -114,6 +116,9 @@ export const UI_STRINGS = {
     hubTitle_shark: '🦈 Shark: ชาร์ค',
     hubPlayers_shark: '2–6 คน',
     hubSub_shark: 'ทอยเต๋าสร้างตึก 2.5D ซื้อขายหุ้น ฉลามกลืนกิจการคู่แข่ง',
+    hubTitle_architects: '🏰 สถาปนิกแห่งนครตะวันตก',
+    hubPlayers_architects: '2–5 คน',
+    hubSub_architects: 'Architects of the West Kingdom • สะสมคนงาน จับกุม ชั่งใจคุณธรรม สร้างมหาวิหาร',
     heroBadge_viticulture: 'Viticulture Essential Edition • 232 การ์ดมาตรฐาน • 1–6 ผู้เล่น',
     heroTitle_viticulture: '🍷 วิถีแห่งไวน์',
     heroDesc_viticulture: 'สืบทอดไร่องุ่นในแคว้นทัสคานี ปลูกองุ่น บ่มไวน์ ส่งออเดอร์ และพิชิต 20 คะแนนไปกับเพื่อน',
@@ -129,11 +134,15 @@ export const UI_STRINGS = {
     heroBadge_shark: 'Shark (2022 Modern Edition) • ผังเมือง 10×10 • 4 บริษัทมหาชน • 2–6 ผู้เล่น',
     heroTitle_shark: '🦈 Shark (ชาร์ค)',
     heroDesc_shark: 'ทอยลูกเต๋า 2 ลูกสร้างตึก 2.5D ขยายอาณาจักร 4 บริษัทมหาชน เก็งกำไรซื้อขายหุ้น และส่งฉลามกลืนกิจการคู่แข่งให้หุ้นร่วง!',
+    heroBadge_architects: 'Architects of the West Kingdom • 40 ลูกมือ • 40 สิ่งก่อสร้าง • Side A/B • 2–5 ผู้เล่น',
+    heroTitle_architects: '🏰 สถาปนิกแห่งนครตะวันตก (Architects)',
+    heroDesc_architects: 'วางคนงานซ้อนทับเพื่อเร่งพลัง จ้างลูกมือฝีมือดี จับกุมคู่แข่งเข้าคุก ชั่งใจระหว่างคุณธรรมหรือตลาดมืด และแข่งขันสร้างมหาวิหาร!',
     createRoom_viticulture: 'สร้างห้อง วิถีแห่งไวน์',
     createRoom_azul: 'สร้างห้อง Azul: ศาลาฤดูร้อน',
     createRoom_loveletter: 'สร้างห้อง Love Letter',
     createRoom_manila: 'สร้างห้อง Manila (มะนิลา)',
     createRoom_shark: 'สร้างห้อง Shark (ชาร์ค)',
+    createRoom_architects: 'สร้างห้อง สถาปนิกแห่งนครตะวันตก',
     colorLabelViti: 'เลือกสีประจำไร่องุ่น',
     colorLabelPlayer: 'เลือกสีประจำตัวผู้เล่น',
     guideTitle_viticulture: 'วิธีเล่นฉบับย่อ',
@@ -141,6 +150,7 @@ export const UI_STRINGS = {
     guideTitle_loveletter: 'วิธีเล่น Love Letter ฉบับย่อ',
     guideTitle_manila: 'วิธีเล่น Manila ฉบับย่อ',
     guideTitle_shark: 'วิธีเล่น Shark ฉบับย่อ',
+    guideTitle_architects: 'วิธีเล่น Architects ฉบับย่อ',
     guideHtml_viticulture: `
       <li><strong>1 ปี มี 4 ฤดู:</strong> ใบไม้ผลิ (ตารางตื่นนอน) → ฤดูร้อน (ช่องวงรีเหลือง) → ใบไม้ร่วง (รับผู้มาเยือน) → ฤดูหนาว (ช่องวงรีน้ำเงิน)</li>
       <li><strong>การวางคนงานจริง:</strong> ลากตัวคนงานจากแถบกลางมือไพ่ขึ้นไปวางบนช่องวงรีที่ส่องแสง หรือคลิกหยิบแล้วคลิกช่องได้เลย</li>
@@ -171,6 +181,12 @@ export const UI_STRINGS = {
       <li><strong>ราคาหุ้น ปันผล & กลืนกิจการ:</strong> กลุ่มสีเดียวกันติดกัน <strong>≥2 หลัง</strong> นับราคาหลังละ $1K — ขึ้นเมื่อไหร่รับปันผลทันที! ถ้ากลุ่มเรา <strong>ใหญ่กว่า</strong> ต่างสีที่ติดกัน จะกลืนตึกคู่แข่งหายยกกลุ่ม!</li>
       <li><strong>เป้าหมาย & จบเกม (3 เงื่อนไข):</strong> จบเกมทันทีเมื่อ <strong>(1) หุ้นแตะ $15K</strong>, <strong>(2) บริษัทใดวางครบ 15 ตึก</strong> หรือ <strong>(3) หุ้นหมดตลาด 88 ใบ</strong> — <strong>เงินสด + มูลค่าหุ้น</strong> สูงสุดชนะ!</li>
     `,
+    guideHtml_architects: `
+      <li><strong>วางคนงานซ้อนทับยิ่งแรง:</strong> ทุกคนมีคนงาน <strong>20 ตัว</strong> วางลงสถานที่ใดก็ได้โดยไม่บล็อกกัน — ยิ่งมีคนงานของเราอยู่ช่องนั้นมาก ยิ่งได้ทรัพยากรหรือพลังมากขึ้น!</li>
+      <li><strong>จับกุม & ป้อมยาม:</strong> ลง <em>จัตุรัสกลางเมือง</em> เพื่อจับกุมกลุ่มคนงานคู่แข่งมาขัง แล้วส่งเข้าคุกที่ <em>ป้อมยาม</em> รับเหรียญเงิน (หรือปล่อยคนงานตัวเองออกจากคุกฟรี!)</li>
+      <li><strong>คุณธรรม (0–14) vs ตลาดมืด:</strong> คุณธรรมสูง (≥10) ห้ามเข้าตลาดมืด/ด่านภาษี แต่ได้แต้มโบนัสจบเกม • คุณธรรมต่ำ (≤4) ห้ามร่วมสร้างมหาวิหาร • เมื่อตลาดมืดเต็ม 3 ช่องจะเกิด <strong>Black Market Reset</strong> คนมีคนงานในคุกมากสุดรับการ์ดหนี้ (-2 VP)!</li>
+      <li><strong>หอสมาคม & จบเกม:</strong> วางคนงานถาวรใน <em>หอสมาคมช่าง</em> เพื่อสร้างสิ่งก่อสร้างหรือร่วมสร้าง <em>มหาวิหาร</em> (2/5/9/14/20 VP + การ์ดรางวัล) เมื่อช่องหอสมาคมเต็ม จะเล่นรอบสุดท้ายแล้วนับคะแนน 7 หมวด!</li>
+    `,
     langMenuTitle: '🌐 เปลี่ยนภาษา (ไทย / 中文)',
     langMenuSub: 'ปัจจุบัน: ภาษาไทย — แตะเพื่อสลับเป็นภาษาจีน (简体中文)',
   },
@@ -197,17 +213,19 @@ export const UI_STRINGS = {
     orderBtn: '🎲 顺位',
     cardsRefBtn: '📋 卡牌图鉴',
     chronicleBtn: '🌳 家族史',
-    pageTitleLobby: '桌游大厅 — 葡萄园、花砖物语、情书、马尼拉 & 鲨鱼大亨',
+    pageTitleLobby: '桌游大厅 — 葡萄园、花砖物语、情书、马尼拉、鲨鱼大亨 & 西国建筑师',
     gameName_viticulture: '葡萄园',
     gameName_azul: '花砖物语：夏日亭',
     gameName_loveletter: '情书 (Love Letter)',
     gameName_manila: '马尼拉 (Manila)',
     gameName_shark: '鲨鱼大亨 (Shark)',
+    gameName_architects: '西国建筑师 (Architects)',
     gameBadge_viticulture: '🍷 葡萄园',
     gameBadge_azul: '💠 花砖夏日亭',
     gameBadge_loveletter: '💌 情书',
     gameBadge_manila: '⚓ 马尼拉',
     gameBadge_shark: '🦈 鲨鱼大亨',
+    gameBadge_architects: '🏰 西国建筑师',
     hubTitle_viticulture: '🍷 葡萄园',
     hubPlayers_viticulture: '1–6 人',
     hubSub_viticulture: 'Viticulture EE • 四季工人放置、酿酒与交付订单',
@@ -223,6 +241,9 @@ export const UI_STRINGS = {
     hubTitle_shark: '🦈 鲨鱼大亨',
     hubPlayers_shark: '2–6 人',
     hubSub_shark: '双骰建楼 2.5D、股市拉升抛售与残酷商业吞并',
+    hubTitle_architects: '🏰 西国建筑师',
+    hubPlayers_architects: '2–5 人',
+    hubSub_architects: '工人堆叠增强、抓捕入狱、权衡美德与黑市、竞建大教堂',
     heroBadge_viticulture: 'Viticulture Essential Edition • 232 张标准卡牌 • 1–6 位玩家',
     heroTitle_viticulture: '🍷 葡萄园 (Viticulture)',
     heroDesc_viticulture: '继承托斯卡纳庄园，种植葡萄、陈酿美酒、交付订单，与好友竞逐 20 胜利分！',
@@ -238,11 +259,15 @@ export const UI_STRINGS = {
     heroBadge_shark: 'Shark (2022 新版) • 10×10 金融都市 • 四大公司 • 2–6 位玩家',
     heroTitle_shark: '🦈 鲨鱼大亨 (Shark)',
     heroDesc_shark: '掷双骰在城市网格建起 2.5D 摩天大楼，炒股分红并吞并对手公司令其股价崩盘！',
+    heroBadge_architects: 'Architects of the West Kingdom • 40 学徒 • 40 建筑 • A/B 双面 • 2–5 位玩家',
+    heroTitle_architects: '🏰 西国建筑师 (Architects of the West Kingdom)',
+    heroDesc_architects: '独特工人堆叠越放越强！雇佣工匠学徒、抓捕对手关入大牢、在美德圣洁与黑市暗流中竞建宏伟大教堂！',
     createRoom_viticulture: '创建 葡萄园 房间',
     createRoom_azul: '创建 花砖物语：夏日亭 房间',
     createRoom_loveletter: '创建 情书 房间',
     createRoom_manila: '创建 马尼拉 房间',
     createRoom_shark: '创建 鲨鱼大亨 房间',
+    createRoom_architects: '创建 西国建筑师 房间',
     colorLabelViti: '选择酒庄代表色',
     colorLabelPlayer: '选择玩家代表色',
     guideTitle_viticulture: '快速玩法指南',
@@ -250,6 +275,7 @@ export const UI_STRINGS = {
     guideTitle_loveletter: '情书 快速指南',
     guideTitle_manila: '马尼拉 快速指南',
     guideTitle_shark: '鲨鱼大亨 快速指南',
+    guideTitle_architects: '西国建筑师 快速指南',
     guideHtml_viticulture: `
       <li><strong>一年四季：</strong>春季（起床顺位表）→ 夏季（黄色行动格）→ 秋季（抽访客卡）→ 冬季（蓝色行动格）</li>
       <li><strong>放置工人：</strong>从下方手牌中央栏拖出工人放到发光的行动格，或点击拿取后再点击格子</li>
@@ -279,6 +305,12 @@ export const UI_STRINGS = {
       <li><strong>双骰建楼与交易：</strong>建楼前后皆可买卖股票（每回合限 <strong>买 5 股</strong>，卖出不限）；区域骰含 <strong>1–4 区与 🦈 (2 面)</strong>，若掷出 <strong>⬛/⬜</strong> 可选放特殊塔或 4 色公司之一！</li>
       <li><strong>股价、分红与吞并：</strong><strong>≥2 栋</strong> 同色相连楼群每栋值 $1K，涨价即刻全员领分红！己方规模 <strong>严格更大</strong> 时直接吞并相邻异色楼群并令对方赔款！</li>
       <li><strong>目标与 3 大结束条件：</strong>满足任一即清算：<strong>(1) 股价触顶 $15K</strong>、<strong>(2) 任一公司建满 15 栋</strong> 或 <strong>(3) 88 股全部售罄</strong>——<strong>现金 + 股票市值</strong> 最高者胜！</li>
+    `,
+    guideHtml_architects: `
+      <li><strong>工人堆叠越放越强：</strong>每位玩家拥有 <strong>20 名工人</strong>，不卡位可自由堆叠——你在同一地点累计的工人越多，行动收益就越丰厚！</li>
+      <li><strong>抓捕与卫兵所：</strong>前往<em>市中心广场</em>抓捕对手工人群组，再押送至<em>卫兵所</em>入狱换取银币（也可免费释放己方狱中工人！）。</li>
+      <li><strong>美德轨 (0–14) 与黑市重置：</strong>美德 ≥10 禁入黑市与征税亭；美德 ≤4 禁建大教堂；黑市满 3 格或行会特定格会触发 <strong>黑市重置</strong>，狱中工人最多者将背负债务 (-2 分)！</li>
+      <li><strong>行会大厅与终局：</strong>在<em>行会大厅</em>永久派驻工人建造手牌建筑或捐建<em>大教堂</em> (2/5/9/14/20 分 + 奖励卡)。填满大厅后其余玩家各剩 1 回合，随后按 7 项计分决胜！</li>
     `,
     langMenuTitle: '🌐 切换语言 (中文 / ไทย)',
     langMenuSub: '当前：简体中文 — 点击切换为泰语 (ภาษาไทย)',

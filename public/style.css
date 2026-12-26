@@ -1287,20 +1287,22 @@ body.is-touch-layout .viti-mat-expand-btn,
 .feed-tab {
   border: 1px solid var(--border);
   background: #f6efe2;
+  color: #3a2315;
   border-radius: 6px;
   padding: 2px 8px;
   font-size: 0.72rem;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 700;
 }
 .feed-tab.active { background: var(--chianti); color: #fff; border-color: var(--chianti); }
-.game-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 0.7rem; }
-.log-entry { padding: 3px 6px; border-radius: 5px; background: #f9f3e7; border-left: 3px solid var(--border); }
-.log-entry.log-vp-gain { background: #eef6ed; border-left-color: #2f7d32; color: #1b4332; font-weight: 600; }
-.log-entry.log-vp-loss { background: #fdeeee; border-left-color: #c1121f; color: #780000; font-weight: 600; }
+.game-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: 0.74rem; color: #1f140e; }
+.log-entry { padding: 4px 7px; border-radius: 6px; background: #fbf4e4; color: #1f140e; border: 1px solid rgba(92, 58, 33, 0.22); border-left: 3.5px solid #9a6b2f; line-height: 1.35; font-weight: 500; }
+.log-yr { display: inline-block; padding: 0 5px; margin-right: 4px; border-radius: 4px; background: rgba(92, 58, 33, 0.14); color: #5c3a21; font-weight: 800; font-size: 0.68rem; }
+.log-entry.log-vp-gain { background: #eaf7ec; border-left-color: #2f7d32; color: #144222; font-weight: 700; }
+.log-entry.log-vp-loss { background: #fdeeee; border-left-color: #c1121f; color: #780000; font-weight: 700; }
 .chat-box-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; gap: 4px; }
-.chat-messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 0.72rem; }
-.chat-msg { padding: 3px 6px; background: #f8f2e7; border-radius: 5px; }
+.chat-messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: 0.74rem; color: #1f140e; }
+.chat-msg { padding: 4px 7px; background: #fbf4e4; color: #1f140e; border: 1px solid rgba(92, 58, 33, 0.2); border-radius: 6px; line-height: 1.35; }
 .chat-form { display: flex; gap: 5px; }
 .chat-form input { padding: 4px 8px; font-size: 0.76rem; }
 
@@ -3392,11 +3394,98 @@ body.is-touch-layout .viti-mat-expand-btn,
   background: linear-gradient(135deg, #0f172a, #ca8a04);
   color: #fef08a;
 }
+.game-type-badge.architects {
+  background: linear-gradient(135deg, #1e3a8a, #92400e);
+  color: #fef3c7;
+}
 .hero-banner.manila-theme {
   background: linear-gradient(135deg, #0b3a4f 0%, #155e75 55%, #8c4a19 100%);
 }
 .hero-banner.shark-theme {
   background: linear-gradient(135deg, #081224 0%, #172d4e 55%, #78500b 100%);
+}
+.hero-banner.arch-theme {
+  background: linear-gradient(135deg, #1c1917 0%, #1e3a8a 52%, #92400e 100%);
+}
+
+/* Global 5-Second Floating Player Chat Bubbles (All 6 Games) */
+.player-chat-bubbles-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 960;
+}
+
+.player-chat-bubble {
+  position: fixed;
+  max-width: min(280px, calc(100vw - 24px));
+  padding: 7px 11px;
+  border-radius: 12px;
+  background: #fffdf7;
+  color: #1c1209;
+  border: 2px solid var(--bubble-accent, #d97706);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  animation: chatBubblePop 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transition: opacity 0.38s ease, transform 0.38s ease;
+}
+
+.player-chat-bubble.is-fading {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.player-chat-bubble::before {
+  content: '';
+  position: absolute;
+  left: var(--arrow-left, 50%);
+  transform: translateX(-50%) rotate(45deg);
+  width: 11px;
+  height: 11px;
+  background: #fffdf7;
+}
+
+.player-chat-bubble.arrow-top::before {
+  top: -7px;
+  border-left: 2px solid var(--bubble-accent, #d97706);
+  border-top: 2px solid var(--bubble-accent, #d97706);
+}
+
+.player-chat-bubble.arrow-bottom::before {
+  bottom: -7px;
+  border-right: 2px solid var(--bubble-accent, #d97706);
+  border-bottom: 2px solid var(--bubble-accent, #d97706);
+}
+
+.player-chat-bubble.no-arrow::before {
+  display: none;
+}
+
+.player-chat-bubble-hdr {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 800;
+  font-size: 0.74rem;
+  margin-bottom: 2px;
+}
+
+.player-chat-bubble-text {
+  color: #1c1209;
+  font-weight: 500;
+  word-break: break-word;
+}
+
+@keyframes chatBubblePop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 @media (max-width: 480px) {
   .azul-opt-pills,

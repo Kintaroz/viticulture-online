@@ -69,6 +69,25 @@ import {
   sanitizeSharkStateForPlayer,
   simulateSharkPlacement,
 } from './shark.js';
+import {
+  ARCH_APPRENTICES,
+  ARCH_BLACK_MARKET_CARDS,
+  ARCH_BOT_DIFFICULTY_ORDER,
+  ARCH_BUILDINGS,
+  ARCH_CATHEDRAL_TIERS,
+  ARCH_CHARACTERS,
+  ARCH_LOCATIONS,
+  ARCH_REWARDS,
+  ARCH_TOTAL_DEBT_CARDS,
+  ARCH_TOTAL_WORKERS,
+  ARCH_VIRTUE_TRACK,
+  applyArchitectsAction,
+  computeArchitectsBotAction,
+  createArchitectsGame,
+  getArchitectsCurrentPlayer,
+  getPlayerWorkerBreakdown,
+  sanitizeArchitectsStateForPlayer,
+} from './architects.js';
 
 function makeLobby(count) {
   const colors = ['red', 'gold', 'green', 'blue', 'purple', 'orange'];
@@ -3051,7 +3070,15 @@ async function run() {
   console.log('✓ testSharkEngineFullRulesAndBotBenchmark');
   await testManilaAndSharkLiveApiAssetsAndTimers();
   console.log('✓ testManilaAndSharkLiveApiAssetsAndTimers');
-  console.log('All Viticulture, Azul, Love Letter, Manila & Shark tests passed!');
+  testArchitectsDeckAndSetupIntegrity();
+  console.log('✓ testArchitectsDeckAndSetupIntegrity');
+  testArchitectsCoreRulesAndEdgeCases();
+  console.log('✓ testArchitectsCoreRulesAndEdgeCases');
+  testArchitectsFullBotSimulations2to5Players();
+  console.log('✓ testArchitectsFullBotSimulations2to5Players');
+  await testArchitectsLiveApiSanitizationAndAssets();
+  console.log('✓ testArchitectsLiveApiSanitizationAndAssets');
+  console.log('All Viticulture, Azul, Love Letter, Manila, Shark & Architects tests passed!');
 }
 
 function testManilaEngineFullRulesAndBotBenchmark() {
@@ -3892,9 +3919,320 @@ async function testBilingualI18nAndTutorialModules() {
   i18n.setLang('zh');
   assert.strictEqual(i18n.getLang(), 'zh');
   const check = tut.getTutorialSelfCheck();
-  assert.deepStrictEqual(check.drillCounts, { viticulture: 4, azul: 4, loveletter: 4, manila: 4, shark: 4 });
+  assert.deepStrictEqual(check.drillCounts, { viticulture: 4, azul: 4, loveletter: 4, manila: 4, shark: 4, architects: 4 });
   i18n.setLang('th');
   assert.strictEqual(i18n.getLang(), 'th');
+}
+
+function assertAll20WorkersConserved(g) {
+  for (const p of g.players) {
+    const b = getPlayerWorkerBreakdown(g, p.id);
+    assert.equal(
+      b.total,
+      ARCH_TOTAL_WORKERS,
+      `Worker conservation failed for ${p.name}: ${JSON.stringify(b)}`
+    );
+  }
+}
+
+function testArchitectsDeckAndSetupIntegrity() {
+  assert.equal(ARCH_APPRENTICES.length, 40, 'Must have 40 Apprentice cards');
+  assert.equal(ARCH_BUILDINGS.length, 40, 'Must have 40 Building cards');
+  assert.equal(ARCH_REWARDS.length, 11, 'Must have 11 Reward cards');
+  assert.equal(ARCH_BLACK_MARKET_CARDS.length, 10, 'Must have 10 double-sided Black Market cards');
+  assert.equal(ARCH_VIRTUE_TRACK.length, 15, 'Virtue track must span 0..14 (15 spaces)');
+  assert.equal(ARCH_CATHEDRAL_TIERS.length, 5, 'Cathedral must have 5 tiers');
+  assert.deepEqual(ARCH_CATHEDRAL_TIERS.map((t) => t.vp), [2, 5, 9, 14, 20]);
+  assert.deepEqual(ARCH_CATHEDRAL_TIERS.map((t) => t.slots), [5, 4, 3, 2, 1]);
+  assert.equal(Object.keys(ARCH_LOCATIONS).length, 11, 'Must have 11 worker-placement locations');
+  assert.equal(ARCH_TOTAL_DEBT_CARDS, 22, 'Must have 22 Debt cards');
+  assert.deepEqual(ARCH_BOT_DIFFICULTY_ORDER, ['easy', 'normal', 'hard', 'master']);
+  for (const cid of ['standard', 'ada', 'caroline', 'frederick', 'rudolf', 'therese']) {
+    assert.ok(ARCH_CHARACTERS[cid], `Character ${cid} must exist`);
+  }
+
+  for (const [n, expectedGuild] of [
+    [2, 12],
+    [3, 16],
+    [4, 20],
+    [5, 24],
+  ]) {
+    const g = createArchitectsGame(makeLobby(n), { boardSide: 'A' });
+    assert.equal(g.guildhall.totalSlots, expectedGuild, `${n}P Guildhall must have ${expectedGuild} slots`);
+    assert.equal(g.rewardDeck.length, 2 * n + 1, `${n}P Reward deck must have 2*N+1 cards`);
+    assert.equal(g.workshopDisplay.length, 8, 'Workshop must show 8 apprentices');
+    assertAll20WorkersConserved(g);
+  }
+
+  // Side B 5P verifies all 5 characters, highest Virtue first, and starting prisons
+  const gB = createArchitectsGame(makeLobby(5), { boardSide: 'B', bgaTweaks: true });
+  assert.equal(gB.players[0].characterId, 'ada', 'Ada (Virtue 11) must start first in 5P Side B');
+  assert.equal(gB.players[0].virtue, 11);
+  assert.equal(gB.players[0].silver, 0);
+  assert.equal(gB.players[0].resources.gold, 1);
+  const caroline = gB.players.find((p) => p.characterId === 'caroline');
+  assert.equal(caroline.virtue, 3);
+  assert.equal(caroline.silver, 10);
+  assert.equal(caroline.unpaidDebts, 1);
+  assert.equal(gB.prison[caroline.id], 8);
+  assert.equal(caroline.availableWorkers, 12);
+  assertAll20WorkersConserved(gB);
+}
+
+function testArchitectsCoreRulesAndEdgeCases() {
+  const lobby = makeLobby(3).map((p) => ({ ...p, isBot: false }));
+  const g = createArchitectsGame(lobby, { boardSide: 'A', bgaTweaks: true });
+  assert.equal(g.phase, 'draft_buildings');
+
+  // Complete 3 rounds of building draft (4 -> 3 cards)
+  for (let step = 0; step < 3; step++) {
+    for (let i = 0; i < 3; i++) {
+      const cur = getArchitectsCurrentPlayer(g);
+      applyArchitectsAction(g, cur.id, { type: 'draft_pick', cardId: cur.draftHand[0].id });
+    }
+  }
+  assert.equal(g.phase, 'draft_apprentices', 'BGA tweaks enables starting apprentice draft');
+  assert.equal(g.draftApprenticePool.length, 5);
+  // Reverse turn order: p3 -> p2 -> p1
+  assert.equal(getArchitectsCurrentPlayer(g).id, g.players[2].id);
+  for (let i = 0; i < 3; i++) {
+    const cur = getArchitectsCurrentPlayer(g);
+    applyArchitectsAction(g, cur.id, { type: 'draft_apprentice_pick', cardId: g.draftApprenticePool[0].id });
+  }
+  assert.equal(g.phase, 'playing');
+  for (const p of g.players) {
+    assert.equal(p.hand.length, 3);
+    assert.equal(p.apprentices.length, 1);
+  }
+
+  // Verify worker stacking at Forest & Silversmith
+  const p0 = g.players[0];
+  const p1 = g.players[1];
+  const p2 = g.players[2];
+  p0.silver = 20;
+  p1.silver = 20;
+  p2.silver = 20;
+  p0.apprentices = [];
+  p1.apprentices = [];
+  p2.apprentices = [];
+
+  applyArchitectsAction(g, p0.id, { type: 'place_worker', locationId: 'forest' }); // +1 wood
+  assert.equal(p0.resources.wood, 1);
+  applyArchitectsAction(g, p1.id, { type: 'place_worker', locationId: 'silversmith' }); // +2 silver
+  assert.equal(p1.silver, 22);
+  applyArchitectsAction(g, p2.id, { type: 'place_worker', locationId: 'quarry' }); // +1 stone
+  assert.equal(p2.resources.stone, 1);
+
+  // p0 stacks 2nd worker at Forest -> +2 wood (total 3)
+  applyArchitectsAction(g, p0.id, { type: 'place_worker', locationId: 'forest' });
+  assert.equal(p0.resources.wood, 3);
+
+  // p1 tests Workshop skip coins: W=1 hiring col 1 (index 1) puts 1 coin on index 0, pays 4+1=5 silver (2 tax)
+  const taxBefore = g.taxStand;
+  const silverBefore = p1.silver;
+  applyArchitectsAction(g, p1.id, { type: 'place_worker', locationId: 'workshop' });
+  applyArchitectsAction(g, p1.id, { type: 'resolve_workshop', mode: 'hire_apprentice', slotIndex: 1 });
+  assert.equal(g.taxStand, taxBefore + 2, '2 silver goes to Tax Stand when hiring apprentice');
+  assert.equal(p1.silver, silverBefore - 5, 'Pays 4 base + 1 skip coin');
+  assert.equal(g.workshopDisplay[0].coins, 1, 'Skipped card index 0 receives 1 silver coin');
+
+  // p2 captures p0's 2 workers from Forest via Town Centre
+  applyArchitectsAction(g, p2.id, { type: 'place_worker', locationId: 'town_centre' });
+  applyArchitectsAction(g, p2.id, { type: 'resolve_town_centre', locationId: 'forest', targetPlayerId: p0.id });
+  assert.equal(g.boardWorkers.forest[p0.id], 0);
+  assert.equal(p2.captured[p0.id], 2);
+  assertAll20WorkersConserved(g);
+
+  // p0 hires index 0 at Workshop and collects the 1 coin sitting on it
+  const p0SilverBefore = p0.silver;
+  applyArchitectsAction(g, p0.id, { type: 'place_worker', locationId: 'workshop' });
+  applyArchitectsAction(g, p0.id, { type: 'resolve_workshop', mode: 'hire_apprentice', slotIndex: 0 });
+  assert.equal(p0.silver, p0SilverBefore - 4 + 1, 'Collects 1 coin placed on skipped card');
+
+  // p1 tests Black Market virtue >= 10 lock
+  p1.virtue = 10;
+  assert.throws(
+    () => applyArchitectsAction(g, p1.id, { type: 'place_worker', locationId: 'black_market', slotIndex: 0 }),
+    /คุณธรรม ≥ 10/
+  );
+  assert.throws(() => applyArchitectsAction(g, p1.id, { type: 'place_worker', locationId: 'tax_stand' }), /คุณธรรม ≥ 10/);
+
+  // p1 lowers virtue to 4 -> Cathedral blocked, and with 0 apprentices no buildings can be built either!
+  p1.virtue = 4;
+  p1.apprentices = [];
+  p1.resources = { clay: 5, wood: 5, stone: 5, gold: 5, marble: 5 };
+  assert.throws(
+    () => applyArchitectsAction(g, p1.id, { type: 'place_worker', locationId: 'guildhall' }),
+    /ยังไม่สามารถสร้าง|คุณธรรม/
+  );
+
+  // Test Black Market 3-slot fill -> automatic Black Market Reset + prison Virtue/Debt penalties!
+  p0.apprentices = [];
+  p1.apprentices = [];
+  p2.apprentices = [];
+  p1.virtue = 8;
+  p0.availableWorkers -= 3;
+  g.prison[p0.id] = 3; // >=3 in prison and most in prison!
+  applyArchitectsAction(g, p1.id, { type: 'place_worker', locationId: 'black_market', slotIndex: 0 }); // slot 1
+  assert.equal(p1.virtue, 7);
+
+  // p2 imprisons p0's 2 captured workers at Guardhouse (p0 prison becomes 5!)
+  applyArchitectsAction(g, p2.id, { type: 'place_worker', locationId: 'guardhouse' });
+  applyArchitectsAction(g, p2.id, { type: 'resolve_guardhouse', mode: 'imprison_captured' });
+  assert.equal(g.prison[p0.id], 5);
+
+  // p0 fills Black Market slot 3, p1 fills slot 2 (triggers reset!)
+  applyArchitectsAction(g, p0.id, { type: 'place_worker', locationId: 'black_market', slotIndex: 2 });
+  assert.equal(g.blackMarket.slots.filter(Boolean).length, 2);
+  const p0VirtBeforeReset = p0.virtue;
+  const p0DebtsBeforeReset = p0.unpaidDebts;
+  applyArchitectsAction(g, p1.id, { type: 'place_worker', locationId: 'black_market', slotIndex: 1 });
+  applyArchitectsAction(g, p1.id, { type: 'resolve_black_market_slot2', mode: 'hire_free', slotIndex: 0 });
+
+  assert.deepEqual(g.blackMarket.slots, [null, null, null], 'Black Market slots cleared after reset');
+  assert.equal(g.prison[p0.id], 6, 'p0 BM worker sent to prison (+1 -> 6)');
+  assert.equal(p0.virtue, p0VirtBeforeReset - 1, 'p0 >= 3 in prison loses 1 Virtue on reset');
+  assert.equal(p0.unpaidDebts, p0DebtsBeforeReset + 1, 'p0 most in prison takes 1 Debt card');
+  assertAll20WorkersConserved(g);
+
+  // p2 tests Guardhouse release + Tax Stand raid
+  g.prison[p2.id] = 2;
+  p2.availableWorkers -= 2;
+  applyArchitectsAction(g, p2.id, { type: 'place_worker', locationId: 'guardhouse' });
+  applyArchitectsAction(g, p2.id, { type: 'resolve_guardhouse', mode: 'release_own_prison' });
+  assert.equal(g.prison[p2.id], 0);
+  assertAll20WorkersConserved(g);
+
+  // Test Therese goldMarbleWild + Frederick freeCathedralDiscard
+  const gB = createArchitectsGame(lobby, { boardSide: 'B' });
+  for (let step = 0; step < 3; step++) {
+    for (let i = 0; i < 3; i++) {
+      const cur = getArchitectsCurrentPlayer(gB);
+      applyArchitectsAction(gB, cur.id, { type: 'draft_pick', cardId: cur.draftHand[0].id });
+    }
+  }
+  const therese = gB.players.find((p) => p.characterId === 'therese');
+  if (therese) {
+    therese.resources = { clay: 5, wood: 5, stone: 5, gold: 4, marble: 0 };
+    therese.apprentices = [ARCH_APPRENTICES.find((a) => a.id === 'app_17'), ARCH_APPRENTICES.find((a) => a.id === 'app_03')];
+    therese.hand = [ARCH_BUILDINGS.find((b) => b.id === 'bld_35')]; // Royal Palace needs 2 marble + 2 gold
+    gB.currentTurnIndex = gB.players.indexOf(therese);
+    applyArchitectsAction(gB, therese.id, { type: 'place_worker', locationId: 'guildhall' });
+    applyArchitectsAction(gB, therese.id, { type: 'resolve_guildhall', mode: 'build', cardId: 'bld_35' });
+    assert.equal(therese.builtBuildings.length, 1, 'Therese uses Gold in place of Marble!');
+    assert.equal(therese.resources.gold, 0);
+  }
+}
+
+function testArchitectsFullBotSimulations2to5Players() {
+  const configs = [
+    { players: 2, boardSide: 'A', bgaTweaks: false, botDifficulty: 'normal' },
+    { players: 3, boardSide: 'B', bgaTweaks: true, botDifficulty: 'hard' },
+    { players: 4, boardSide: 'A', bgaTweaks: false, botDifficulty: 'easy' },
+    { players: 5, boardSide: 'B', bgaTweaks: true, botDifficulty: 'master' },
+  ];
+
+  for (const cfg of configs) {
+    const g = createArchitectsGame(makeLobby(cfg.players), cfg);
+    let steps = 0;
+    while (g.phase !== 'gameover' && steps < 900) {
+      const cur = getArchitectsCurrentPlayer(g);
+      assert.ok(cur, `Step ${steps}: active player must exist`);
+      const act = computeArchitectsBotAction(g, cur.id);
+      assert.ok(act, `Step ${steps}: bot must return action in phase ${g.phase} / pending ${g.pending?.type}`);
+      applyArchitectsAction(g, cur.id, act);
+      assertAll20WorkersConserved(g);
+      steps += 1;
+    }
+    assert.equal(g.phase, 'gameover', `${cfg.players}P Side ${cfg.boardSide} (${cfg.botDifficulty}) must finish cleanly`);
+    assert.equal(g.finalScores.length, cfg.players);
+    assert.ok(g.winnerIds.length >= 1);
+  }
+}
+
+async function testArchitectsLiveApiSanitizationAndAssets() {
+  const server = createAppServer({ botDelayMs: 5000, serverless: false });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    // 1. Config exposes ARCHITECTS metadata
+    const cfg = await reqJson(baseUrl, 'GET', '/api/config');
+    assert.ok(cfg.ARCHITECTS);
+    assert.equal(cfg.ARCHITECTS.CATHEDRAL_TIERS.length, 5);
+    assert.equal(cfg.ARCHITECTS.VIRTUE_TRACK.length, 15);
+
+    // 2. All 16 custom artwork assets load over HTTP 200
+    const archAssets = [
+      'arch-banner.jpg',
+      'arch-board-bg.jpg',
+      'arch-cathedral.jpg',
+      'arch-player-mat.jpg',
+      'arch-char-ada.jpg',
+      'arch-char-caroline.jpg',
+      'arch-char-frederick.jpg',
+      'arch-char-rudolf.jpg',
+      'arch-char-therese.jpg',
+      'arch-card-building.jpg',
+      'arch-card-carpenter.jpg',
+      'arch-card-mason.jpg',
+      'arch-card-tiler.jpg',
+      'arch-card-blackmarket.svg',
+      'arch-card-reward.svg',
+      'arch-card-debt.svg',
+    ];
+    for (const file of archAssets) {
+      const resp = await fetch(`${baseUrl}/assets/${file}`);
+      assert.equal(resp.status, 200, `Asset /assets/${file} must return 200`);
+    }
+
+    // 3. Room creation, options, bot, spectator, state sanitization & turn action
+    const created = await reqJson(baseUrl, 'POST', '/api/rooms', {
+      name: 'HostArch',
+      color: 'blue',
+      gameType: 'architects',
+      gameOptions: { boardSide: 'B', bgaTweaks: true, botDifficulty: 'master' },
+    });
+    assert.equal(created.snapshot.gameType, 'architects');
+    assert.equal(created.snapshot.gameOptions.boardSide, 'B');
+    assert.equal(created.snapshot.gameOptions.bgaTweaks, true);
+    assert.equal(created.snapshot.gameOptions.botDifficulty, 'master');
+
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/bot`, {}, created.token);
+    const spec = await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/spectate`, { name: 'Watcher' });
+    const chatRes = await reqJson(
+      baseUrl,
+      'POST',
+      `/api/rooms/${created.code}/chat`,
+      { text: 'สวัสดีทุกคน' },
+      created.token
+    );
+    assert.equal(chatRes.snapshot.chat.at(-1).senderId, created.playerId, 'Chat message must include senderId');
+    const started = await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/start`, {}, created.token);
+    const hostView = started.snapshot.game;
+    const hostSelf = hostView.players.find((p) => p.id === created.playerId);
+    const botOther = hostView.players.find((p) => p.id !== created.playerId);
+    assert.equal(hostSelf.draftHand.length, 4, 'Host sees own 4 draft cards');
+    assert.equal(botOther.draftHand.length, 0, 'Host must not see rival draft cards');
+
+    const specState = await reqJson(baseUrl, 'GET', `/api/rooms/${created.code}/state?token=${spec.token}`);
+    for (const pl of specState.snapshot.game.players) {
+      assert.equal(pl.hand.length, 0, 'Spectator sees zero hidden hand cards');
+      assert.equal(pl.draftHand.length, 0, 'Spectator sees zero hidden draft cards');
+    }
+
+    const rematch = await reqJson(
+      baseUrl,
+      'POST',
+      `/api/rooms/${created.code}/restart`,
+      { mode: 'rematch' },
+      created.token
+    );
+    assert.equal(rematch.snapshot.game.phase, 'draft_buildings');
+    assert.equal(rematch.snapshot.game.boardSide, 'B');
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
 }
 
 run().catch((err) => {

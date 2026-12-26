@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <defs>
+    <linearGradient id="bmSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#111827"/>
+      <stop offset="55%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#2c1d11"/>
+    </linearGradient>
+    <radialGradient id="bmLanternGlow" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.95"/>
+      <stop offset="30%" stop-color="#f59e0b" stop-opacity="0.45"/>
+      <stop offset="70%" stop-color="#b45309" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#111827" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bmGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#eab308"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </linearGradient>
+    <linearGradient id="bmMarble" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#bmSky)"/>
+  <!-- Moonlit arch alley walls -->
+  <path d="M0 0 H118 V245 L0 265 Z" fill="#1f2437" stroke="#0f172a" stroke-width="2"/>
+  <path d="M282 0 H400 V265 L282 245 Z" fill="#1a1f30" stroke="#0f172a" stroke-width="2"/>
+  <!-- Stone archway framing -->
+  <path d="M90 300 V135 A110 110 0 0 1 310 135 V300" fill="none" stroke="#3b3648" stroke-width="26"/>
+  <path d="M90 300 V135 A110 110 0 0 1 310 135 V300" fill="none" stroke="#0f172a" stroke-width="2"/>
+  <!-- Cobblestone floor -->
+  <path d="M0 245 Q200 225 400 245 V300 H0 Z" fill="#2a221d"/>
+  <g fill="#3c312b" stroke="#18120e" stroke-width="1.5" opacity="0.85">
+    <ellipse cx="62" cy="264" rx="22" ry="8"/><ellipse cx="118" cy="274" rx="26" ry="9"/>
+    <ellipse cx="184" cy="265" rx="28" ry="8"/><ellipse cx="250" cy="272" rx="24" ry="9"/>
+    <ellipse cx="320" cy="262" rx="28" ry="9"/><ellipse cx="366" cy="282" rx="22" ry="8"/>
+  </g>
+  <!-- Lantern glow aura -->
+  <circle cx="200" cy="112" r="135" fill="url(#bmLanternGlow)"/>
+  <!-- Hanging wrought-iron lantern -->
+  <path d="M200 24 V66" stroke="#1f2937" stroke-width="4"/>
+  <path d="M182 66 H218 L210 108 H190 Z" fill="#fde047" stroke="#111827" stroke-width="3"/>
+  <path d="M178 66 L200 50 L222 66 Z" fill="#1f2937" stroke="#090d16" stroke-width="2"/>
+  <line x1="200" y1="66" x2="200" y2="108" stroke="#111827" stroke-width="2.5"/>
+  <!-- Cloaked shadowy merchant -->
+  <path d="M138 228 C142 155, 165 112, 200 108 C235 112, 258 155, 264 228 Z" fill="#0f172a" stroke="#020617" stroke-width="2.5"/>
+  <path d="M174 128 C184 92, 216 92, 226 128 C218 148, 182 148, 174 128 Z" fill="#1e293b" stroke="#020617" stroke-width="2.5"/>
+  <ellipse cx="200" cy="132" rx="14" ry="16" fill="#090d16"/>
+  <circle cx="195" cy="132" r="2" fill="#fbbf24"/><circle cx="205" cy="132" r="2" fill="#fbbf24"/>
+  <!-- Wooden merchant crate -->
+  <rect x="116" y="210" width="168" height="62" rx="4" fill="#5c3a21" stroke="#231409" stroke-width="3"/>
+  <line x1="116" y1="230" x2="284" y2="230" stroke="#362011" stroke-width="2.5"/>
+  <line x1="116" y1="252" x2="284" y2="252" stroke="#362011" stroke-width="2.5"/>
+  <line x1="168" y1="210" x2="168" y2="272" stroke="#362011" stroke-width="2.5"/>
+  <line x1="232" y1="210" x2="232" y2="272" stroke="#362011" stroke-width="2.5"/>
+  <!-- White marble slab, gold ingots, rolled blueprint & coin pouch on crate -->
+  <polygon points="128,210 170,198 188,208 146,218" fill="url(#bmMarble)" stroke="#475569" stroke-width="2"/>
+  <path d="M138 206 Q155 207 170 202" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+  <polygon points="192,210 218,200 232,208 206,218" fill="url(#bmGold)" stroke="#713f12" stroke-width="2"/>
+  <polygon points="204,200 230,190 244,198 218,208" fill="url(#bmGold)" stroke="#713f12" stroke-width="2"/>
+  <!-- Leather coin pouch -->
+  <path d="M244 212 C238 194, 248 186, 255 186 C262 186, 272 194, 266 212 Z" fill="#92400e" stroke="#451a03" stroke-width="2"/>
+  <path d="M249 186 L252 178 L258 178 L261 186" fill="#b45309" stroke="#451a03" stroke-width="1.5"/>
+  <circle cx="238" cy="215" r="6" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/>
+  <circle cx="249" cy="217" r="6" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/>
+  <!-- Decorative medieval frame -->
+  <rect x="8" y="8" width="384" height="284" rx="8" fill="none" stroke="#b45309" stroke-width="2.5" opacity="0.75"/>
+</svg>

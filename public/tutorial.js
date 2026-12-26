@@ -46,7 +46,49 @@ function renderGuideTab(gameType, ctx) {
   if (gameType === 'loveletter') return renderLoveLetterGuide(ctx);
   if (gameType === 'manila') return renderManilaGuide();
   if (gameType === 'shark') return renderSharkGuide();
+  if (gameType === 'architects') return renderArchitectsGuide();
   return renderViticultureGuide();
+}
+
+function renderArchitectsGuide() {
+  return `
+    <div class="tut-section">
+      <div class="tut-goal-card tone-azul">
+        <div class="tut-goal-icon">🏰</div>
+        <div>
+          <h4>${L('เป้าหมาย & วิธีจบเกม Architects of the West Kingdom', '西国建筑师 (Architects) 游戏目标与结束条件')}</h4>
+          <p>${L(
+            'สร้างชื่อเสียงในจักรวรรดิการอแล็งเฌียง! วางคนงานซ้อนทับเพื่อเร่งทรัพยากร จ้างลูกมือ 3 สายอาชีพ (<strong>ช่างไม้ 🪚 / ช่างหิน ⛏️ / ช่างปูกระเบื้อง 🧱</strong>) ก่อสร้างสิ่งก่อสร้าง และร่วมสร้าง <strong>มหาวิหาร (2–20 VP)</strong> ทันทีที่ช่องใน <em>หอสมาคมช่าง</em> เต็ม (12/16/20/24 ช่อง) ผู้เล่นอื่นจะได้เล่นอีกคนละ 1 ตา แล้วนับคะแนนรวม 7 หมวด!',
+            '在卡洛林帝国建立声望！通过工人堆叠获取资源、雇佣三大工种学徒（<strong>木工 🪚 / 石匠 ⛏️ / 瓦匠 🧱</strong>）、建造建筑与捐建 <strong>大教堂 (2–20 分)</strong>。当<em>行会大厅</em>格位填满（12/16/20/24 格）后，其余玩家各进行最终 1 回合，随后 7 项计分决出胜者！'
+          )}</p>
+        </div>
+      </div>
+      <div class="tut-cards-grid">
+        <div class="tut-info-card">
+          <h5>👷 ${L('กลไกวางคนงานซ้อนทับ (Stacking)', '工人堆叠机制')}</h5>
+          <ul>
+            <li>${L('วางได้ทุกช่องโดยไม่บล็อกกัน ยิ่งมีคนงานของเรามากยิ่งแรง (เช่น ป่าไม้ 3 ตัว = 3 ไม้)', '互不阻挡！己方工人越多收益越高（例如森林有 3 名己方工人则一次拿 3 木）')}</li>
+            <li>${L('<strong>เหมืองแร่:</strong> เลือก 1 ดิน/ตัว หรือ 1 ทอง/2 ตัว', '<strong>矿山：</strong>每工人 1 黏土，或每 2 工人 1 黄金')}</li>
+            <li>${L('<strong>โรงกษาปณ์:</strong> ได้ 1 + จำนวนคนงาน เหรียญเงิน', '<strong>银匠铺：</strong>获得 1 + 己方工人数 枚银币')}</li>
+          </ul>
+        </div>
+        <div class="tut-info-card">
+          <h5>⛓️ ${L('การจับกุม คุก & ตลาดมืดรีเซ็ต', '抓捕、监狱与黑市重置')}</h5>
+          <ul>
+            <li>${L('<strong>จัตุรัสกลางเมือง:</strong> จ่าย 1 เงินจับกลุ่มคนงานมาไว้เป็นเชลย แล้วนำไปขังที่ป้อมยาม (+1 เงิน/ตัว)', '<strong>市中心广场：</strong>付 1 银抓捕一组工人为俘虏，再押至卫兵所入狱 (+1 银/人)')}</li>
+            <li>${L('<strong>Black Market Reset:</strong> เมื่อตลาดมืดเต็ม 3 ช่อง (หรือลงช่องแถว 3–4 ในหอสมาคม) คนในคุก ≥3 ตัวเสียคุณธรรม และคนติดคุกมากสุดรับ <strong>การ์ดหนี้ (-2 VP)</strong>!', '<strong>黑市重置：</strong>黑市满 3 格或行会特定格触发，狱中 ≥3 人扣美德，最多人入狱者拿 <strong>债务卡 (-2 分)</strong>！')}</li>
+          </ul>
+        </div>
+        <div class="tut-info-card">
+          <h5>⚖️ ${L('แทร็กคุณธรรม (0–14)', '美德轨 (0–14)')}</h5>
+          <ul>
+            <li>${L('<strong>คุณธรรม ≥ 10:</strong> ห้ามเข้าตลาดมืดและด่านภาษี (+3 ถึง +7 VP ตอนจบ)', '<strong>美德 ≥ 10：</strong>禁入黑市与征税亭（终局 +3 至 +7 分）')}</li>
+            <li>${L('<strong>คุณธรรม ≤ 4:</strong> ห้ามร่วมสร้างมหาวิหาร (≤3 ลดภาษีอัตโนมัติ)', '<strong>美德 ≤ 4：</strong>禁建大教堂（≤3 自动减免税款）')}</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 function renderManilaGuide() {
@@ -425,7 +467,43 @@ function renderExamplesTab(gameType, ctx) {
   if (gameType === 'loveletter') return renderLoveLetterExamples(ctx);
   if (gameType === 'manila') return renderManilaExamples();
   if (gameType === 'shark') return renderSharkExamples();
+  if (gameType === 'architects') return renderArchitectsExamples();
   return renderViticultureExamples();
+}
+
+function renderArchitectsExamples() {
+  return `
+    <div class="tut-section">
+      <div class="tut-example-intro">${L(
+        '3 ตัวอย่างจังหวะสำคัญที่จะช่วยให้เล่น Architects of the West Kingdom ได้อย่างเฉียบคมตั้งแต่ตาแรก:',
+        '通过 3 个实战情景，迅速掌握西国建筑师从堆叠爆发、黑市重置陷阱到造大教堂的核心技巧：'
+      )}</div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge spring">🪵 ${L('ตัวอย่าง 1: สะสมคนงานซ้อนทับ แล้วเรียกกลับคืนคลัง', '示例 1：堆叠爆发后适时召回')}</span></div>
+        <div class="tut-example-flow">
+          <div class="tut-ex-node"><div class="tut-ex-title">1️⃣ ${L('วางต่อเนื่อง 3 ตา', '连续 3 次入驻')}</div><p>${L('ลงป่าไม้ครั้งที่ 1 ได้ 1 ไม้ → ครั้งที่ 2 ได้ 2 ไม้ → ครั้งที่ 3 ได้ <strong>3 ไม้</strong> (รวม 6 ไม้ใน 3 ตา!)', '第 1 次森林拿 1 木 → 第 2 次拿 2 木 → 第 3 次拿 <strong>3 木</strong>（3 回合共收 6 木！）')}</p></div>
+          <div class="tut-ex-arrow">➜</div>
+          <div class="tut-ex-node"><div class="tut-ex-title">2️⃣ ${L('ก่อนโดนคู่แข่งจับ', '防被对手抓捕')}</div><p>${L('เมื่อมีคนงานกองใหญ่ 3–4 ตัว ล่อตาล่อใจคู่แข่ง ให้ชิงดึงกลับเองหรือใช้จนคุ้มก่อน', '场上聚拢 3–4 名工人时极易被对手盯上抓走赚银币，记得主动召回或转线！')}</p></div>
+        </div>
+      </div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge winter">🌑 ${L('ตัวอย่าง 2: ระวัง Black Market Reset ยัดหนี้!', '示例 2：小心黑市重置吃债务！')}</span></div>
+        <div class="tut-example-flow">
+          <div class="tut-ex-node"><div class="tut-ex-title">1️⃣ ${L('เช็กคุกและตลาดมืด', '关注监狱与黑市')}</div><p>${L('ถ้าตลาดมืดมีคนลงแล้ว 2 ช่อง (2/3) และคุณมีคนงานอยู่ในคุก 3 ตัว — <strong>ระวัง!</strong>', '当黑市已占 2 格 (2/3) 且你狱中有 3 名工人时——<strong>危险！</strong>')}</p></div>
+          <div class="tut-ex-arrow">➜</div>
+          <div class="tut-ex-node"><div class="tut-ex-title">2️⃣ ${L('ลงป้อมยามปล่อยตัวฟรี', '卫兵所免费自救')}</div><p>${L('รีบลง <em>ป้อมยาม</em> เพื่อปล่อยคนงานทั้งหมดออกจากคุกฟรี ก่อนคนอื่นจะรีเซ็ตตลาดมืด!', '抢先去<em>卫兵所</em>免费放回全部己方工人，避免被扣美德和塞债务 (-2 分)！')}</p></div>
+        </div>
+      </div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge autumn">⛪ ${L('ตัวอย่าง 3: เตรียมทักษะลูกมือก่อนเข้าหอสมาคม', '示例 3：先配技能学徒再进大厅')}</span></div>
+        <div class="tut-example-flow">
+          <div class="tut-ex-node"><div class="tut-ex-title">1️⃣ ${L('เช็กไอคอนบนการ์ด', '核对建筑技能需求')}</div><p>${L('การ์ดในมือขึ้นป้าย <span class="tut-pill-green">✓ สร้างได้แล้ว</span> เมื่อทักษะลูกมือ (🪚/⛏️/🧱) และทรัพยากรครบ', '当学徒技能与资源齐备时，手牌会自动亮起绿色「可建造 ✓」标记！')}</p></div>
+          <div class="tut-ex-arrow">➜</div>
+          <div class="tut-ex-node"><div class="tut-ex-title">2️⃣ ${L('เลือกสร้าง หรือ มหาวิหาร', '建造或捐建大教堂')}</div><p>${L('คนงานที่หอสมาคมอยู่ถาวรจนจบเกม จึงควรเก็บให้ได้แต้มคุ้มทุกตัว (7–20 VP)!', '派驻大厅的工人永久不回，务必确保每次建造或冲刺大教堂都收获满满！')}</p></div>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 function renderManilaExamples() {
@@ -728,7 +806,77 @@ function getDrills(gameType) {
   if (gameType === 'loveletter') return getLoveLetterDrills();
   if (gameType === 'manila') return getManilaDrills();
   if (gameType === 'shark') return getSharkDrills();
+  if (gameType === 'architects') return getArchitectsDrills();
   return getViticultureDrills();
+}
+
+function getArchitectsDrills() {
+  return [
+    {
+      id: 'a1',
+      title: L('ภารกิจ 1/4: คำนวณพลังการวางคนงานซ้อนทับ', '练习 1/4：工人堆叠收益计算'),
+      prompt: L('คุณมีคนงานวางอยู่ที่ <strong>โรงกษาปณ์ (Silversmith)</strong> อยู่แล้ว 2 ตัว และวางเพิ่มอีก 1 ตัวเป็นตัวที่ 3 — รอบนี้คุณจะได้รับกี่เหรียญเงิน?', '你在<strong>银匠铺</strong>已有 2 名工人，本回合再派第 3 名工人前往 —— 这回合总共拿几银？'),
+      renderWidget(st) {
+        return `<div class="tut-choice-stack">${['3', '4', '5'].map((n) => `<button type="button" class="tut-sim-btn ${String(st.picked) === n ? (n === '4' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${n}">${n} ${L('เหรียญเงิน', '银币')}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === '4'
+          ? { ok: true, msg: L('✅ ถูกต้อง! โรงกษาปณ์ให้ 1 + จำนวนคนงานทั้งหมด (1 + 3 = 4 เงิน)!', '✅ 正确！银匠铺固定产出 1 + 己方总工人数（1 + 3 = 4 银）！') }
+          : { ok: false, msg: L('❌ สูตรโรงกษาปณ์คือ 1 + จำนวนคนงานของคุณ (1 + 3 = 4 เงิน) ครับ!', '❌ 银匠铺规则是 1 + 己方总工人数（1 + 3 = 4 银）！') };
+      },
+    },
+    {
+      id: 'a2',
+      title: L('ภารกิจ 2/4: กฎเกณฑ์คุณธรรม', '练习 2/4：美德轨行动限制'),
+      prompt: L('หากคุณธรรมของคุณลดลงไปอยู่ที่ <strong>ระดับ 4</strong> ข้อจำกัดใดจะเริ่มทำงานทันที?', '当你的美德值跌至 <strong>4</strong> 时，会立刻触发什么限制？'),
+      renderWidget(st) {
+        const opts = [
+          { id: 'cath', txt: L('🚫 ห้ามร่วมสร้างมหาวิหาร (ต้องคุณธรรม ≥ 5)', '🚫 禁止捐建大教堂（需美德 ≥ 5）') },
+          { id: 'bm', txt: L('🚫 ห้ามเข้าตลาดมืดและด่านภาษี', '🚫 禁止进入黑市和征税亭') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.id ? (o.id === 'cath' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.id}">${o.txt}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'cath'
+          ? { ok: true, msg: L('✅ ถูกต้อง! คุณธรรม ≤4 เข้ามหาวิหารไม่ได้ ส่วน ≥10 จะเข้าตลาดมืด/ด่านภาษีไม่ได้!', '✅ 正确！美德 ≤4 禁建大教堂，而 ≥10 才禁入黑市和征税亭！') }
+          : { ok: false, msg: L('❌ ที่ระดับ ≤4 คุณยังเข้าตลาดมืดได้ปกติ แต่จะสร้างมหาวิหารไม่ได้ครับ!', '❌ 美德 ≤4 仍可去黑市，只是不能再捐建大教堂！') };
+      },
+    },
+    {
+      id: 'a3',
+      title: L('ภารกิจ 3/4: Black Market Reset & คุก', '练习 3/4：黑市重置与监狱惩罚'),
+      prompt: L('เมื่อเกิด <strong>Black Market Reset</strong> ผู้เล่นที่มีคนงานอยู่ในคุก <strong>มากที่สุด</strong> จะโดนบทลงโทษใด?', '触发<strong>黑市重置</strong>时，监狱中己方工人<strong>最多</strong>的玩家会受到什么惩罚？'),
+      renderWidget(st) {
+        const opts = [
+          { id: 'debt', txt: L('📜 รับการ์ดหนี้ 1 ใบ (หากไม่จ่ายคืน โดน -2 VP ตอนจบเกม)', '📜 拿 1 张债务卡（未还则终局 -2 分）') },
+          { id: 'skip', txt: L('⏭️ ข้ามตาเล่น 1 รอบ', '⏭️ 跳过 1 回合行动') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.id ? (o.id === 'debt' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.id}">${o.txt}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'debt'
+          ? { ok: true, msg: L('✅ แม่นมาก! และคนที่มีในคุก ≥3 ตัวจะเสีย -1 คุณธรรมด้วย (รีบไปป้อมยามปล่อยตัวฟรีซะ!)', '✅ 精准！此外狱中 ≥3 人的玩家还会 -1 美德（记得及时去卫兵所免费放人）！') }
+          : { ok: false, msg: L('❌ เกมนี้ไม่เสียเทิร์น แต่คนติดคุกมากสุดจะได้รับ การ์ดหนี้ (-2 VP) ครับ!', '❌ 不会跳过回合，但狱中人数最多者会得到 1 张债务卡（-2 分）！') };
+      },
+    },
+    {
+      id: 'a4',
+      title: L('ภารกิจ 4/4: เกมจบเมื่อไหร่?', '练习 4/4：如何触发终局？'),
+      prompt: L('เงื่อนไขใดที่ทำให้เข้าสู่รอบสุดท้ายของเกม Architects of the West Kingdom?', '以下哪项条件会触发《西国建筑师》的最终轮？'),
+      renderWidget(st) {
+        const opts = [
+          { id: 'guild', txt: L('🏰 ช่องในหอสมาคมช่าง (Guildhall) เต็มครบตามจำนวนผู้เล่น', '🏰 行会大厅（Guildhall）格位按人数全部填满') },
+          { id: 'vp20', txt: L('⭐ มีคนทำคะแนนถึง 20 VP', '⭐ 有人率先达到 20 分') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.id ? (o.id === 'guild' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.id}">${o.txt}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'guild'
+          ? { ok: true, msg: L('🎉 ครบทั้ง 4 ด่านแล้ว! เมื่อหอสมาคมเต็มทุกคนที่เหลือจะได้เล่นอีกคนละ 1 ตา แล้วนับคะแนน 7 หมวด!', '🎉 通关全部 4 关！行会填满后其余玩家各享最终 1 回合，随后进入 7 项终局计分！') }
+          : { ok: false, msg: L('❌ เกมนี้ไม่ได้จบที่ 20 แต้ม แต่จบเมื่อช่องใน หอสมาคมช่าง (Guildhall) เต็มครับ!', '❌ 本作不按分数线结束，而是行会大厅填满时触发终局！') };
+      },
+    },
+  ];
 }
 
 function getManilaDrills() {
@@ -1513,7 +1661,7 @@ function renderPracticeTab(gameType, state) {
 // MAIN UNIFIED MODAL CONTROLLER
 // ============================================================
 export function openGameGuideModal(gameType, ctx, { initialTab = 'guide' } = {}) {
-  const safeGame = ['azul', 'loveletter', 'manila', 'shark'].includes(gameType) ? gameType : 'viticulture';
+  const safeGame = ['azul', 'loveletter', 'manila', 'shark', 'architects'].includes(gameType) ? gameType : 'viticulture';
   activeGuideState = {
     gameType: safeGame,
     tab: initialTab === 'examples' || initialTab === 'practice' ? initialTab : 'guide',
@@ -1558,6 +1706,7 @@ function renderActiveGuideModal() {
             <button type="button" class="tut-game-pill ${st.gameType === 'loveletter' ? 'active' : ''}" data-tut-game="loveletter">${t('gameBadge_loveletter')}</button>
             <button type="button" class="tut-game-pill ${st.gameType === 'manila' ? 'active' : ''}" data-tut-game="manila">${t('gameBadge_manila')}</button>
             <button type="button" class="tut-game-pill ${st.gameType === 'shark' ? 'active' : ''}" data-tut-game="shark">${t('gameBadge_shark')}</button>
+            <button type="button" class="tut-game-pill ${st.gameType === 'architects' ? 'active' : ''}" data-tut-game="architects">${t('gameBadge_architects')}</button>
           </div>
           ${renderLangSwitcherHtml('tut-lang', true)}
         </div>
@@ -1789,6 +1938,28 @@ export function getLiveCoachTip(snapshot) {
     }
   }
 
+  if (gt === 'architects') {
+    if (game.phase === 'gameover') {
+      return L('🏆 จบเกมแล้ว! ตรวจสอบคะแนนทั้ง 7 หมวดในตารางสรุปเพื่อดูจุดแข็งของแต่ละกลยุทธ์', '🏆 对局结束！可在终局表查看 7 大计分项明细！');
+    }
+    if (game.phase === 'draft_buildings') {
+      return L('🃏 ช่วงดราฟต์เริ่มต้น: เลือกเก็บการ์ดสิ่งก่อสร้าง 1 ใบ (พยายามเลือกการ์ดที่ใช้ทักษะซ้ำสายกันจะได้จ้างลูกมือง่าย!)', '🃏 开局轮抽：挑 1 张建筑卡（优先选同工种需求，更容易凑齐学徒！）');
+    }
+    if (game.phase === 'draft_apprentices') {
+      return L('🔨 เลือกลูกมือเริ่มต้น 1 คนให้ตรงกับทักษะ (🪚/⛏️/🧱) ของสิ่งก่อสร้างในมือคุณ!', '🔨 选择 1 名初始学徒，尽量匹配手牌建筑的技能需求 (🪚/⛏️/🧱)！');
+    }
+    if (game.currentTurnPlayerId === self.id) {
+      if ((self.availableWorkers || 0) < 1) {
+        return L('⚠️ คนงานบนกระดานหมดแล้ว! กด "เรียกคนงานฉุกเฉิน" เพื่อดึงกลับคลัง', '⚠️ 可用工人已耗尽，请点击「紧急召回工人」！');
+      }
+      if (!game.pending) {
+        return L('✨ ตาคุณแล้ว: วางคนงานซ้อนทับในแหล่งทรัพยากรเดิมเพื่อให้ได้ผลผลิตมากขึ้น หรือเข้าจัตุรัสกลางเมืองจับกุมคนงานคู่แข่ง!', '✨ 轮到你了：叠放工人提高资源产量，或去市中心广场抓捕对手赚银币！');
+      }
+      return L('⚡ ทำรายการในหน้าต่างที่เปิดอยู่ให้เสร็จเพื่อจบเทิร์นของคุณ', '⚡ 完成当前弹出窗口中的行动即可结束本回合。');
+    }
+    return L('⏳ รอคู่แข่งเดินเกม... ระหว่างนี้กดชื่อคู่แข่งเพื่อดูกระดาน ทักษะ และเชลยที่เขามีได้!', '⏳ 等待对手行动……可点击顶部玩家卡随时查看对手的学徒、建筑与俘虏！');
+  }
+
   // Viticulture
   if (game.phase === 'setup') {
     return L('🏡 เตรียมตัวเริ่มเกม: เลือกมรดกจากการ์ด Papa (รับเงินเพิ่ม หรือรับสิ่งก่อสร้างฟรีเพื่อเริ่มสร้างไร่องุ่น!)', '🏡 开局准备：选择父亲卡遗产（拿额外里拉，或直接免费获得起始建筑！）。');
@@ -1835,13 +2006,14 @@ export function renderCoachBarHtml(snapshot) {
 
 export function getTutorialSelfCheck() {
   return {
-    games: ['viticulture', 'azul', 'loveletter', 'manila', 'shark'],
+    games: ['viticulture', 'azul', 'loveletter', 'manila', 'shark', 'architects'],
     drillCounts: {
       viticulture: getViticultureDrills().length,
       azul: getAzulDrills().length,
       loveletter: getLoveLetterDrills().length,
       manila: getManilaDrills().length,
       shark: getSharkDrills().length,
+      architects: getArchitectsDrills().length,
     },
     lang: getLang(),
   };

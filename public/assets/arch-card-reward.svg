@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <defs>
+    <linearGradient id="rwBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#172554"/>
+      <stop offset="60%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#451a03"/>
+    </linearGradient>
+    <radialGradient id="rwHalo" cx="50%" cy="38%" r="52%">
+      <stop offset="0%" stop-color="#fef9c3" stop-opacity="0.95"/>
+      <stop offset="40%" stop-color="#fbbf24" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#172554" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rwGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="55%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#rwBg)"/>
+  <!-- Light rays -->
+  <polygon points="200,105 40,300 360,300" fill="url(#rwHalo)"/>
+  <!-- Gothic stone arch frame -->
+  <path d="M55 300 V125 C55 45, 200 18, 200 18 C200 18, 345 45, 345 125 V300" fill="none" stroke="#94a3b8" stroke-width="14" opacity="0.45"/>
+  <!-- Stained glass rose window -->
+  <circle cx="200" cy="108" r="68" fill="#0f172a" stroke="#d4a017" stroke-width="5"/>
+  <g stroke="#0f172a" stroke-width="2">
+    <path d="M200 108 L200 44 A64 64 0 0 1 245 63 Z" fill="#dc2626"/>
+    <path d="M200 108 L245 63 A64 64 0 0 1 264 108 Z" fill="#2563eb"/>
+    <path d="M200 108 L264 108 A64 64 0 0 1 245 153 Z" fill="#f59e0b"/>
+    <path d="M200 108 L245 153 A64 64 0 0 1 200 172 Z" fill="#16a34a"/>
+    <path d="M200 108 L200 172 A64 64 0 0 1 155 153 Z" fill="#dc2626"/>
+    <path d="M200 108 L155 153 A64 64 0 0 1 136 108 Z" fill="#2563eb"/>
+    <path d="M200 108 L136 108 A64 64 0 0 1 155 63 Z" fill="#f59e0b"/>
+    <path d="M200 108 L155 63 A64 64 0 0 1 200 44 Z" fill="#16a34a"/>
+  </g>
+  <circle cx="200" cy="108" r="24" fill="#fef08a" stroke="#92400e" stroke-width="3"/>
+  <circle cx="200" cy="108" r="10" fill="#f59e0b"/>
+  <!-- Carved limestone altar -->
+  <rect x="74" y="218" width="252" height="82" rx="4" fill="#d6c7b2" stroke="#574a3a" stroke-width="3"/>
+  <rect x="64" y="206" width="272" height="16" rx="3" fill="#e7dcc8" stroke="#574a3a" stroke-width="2.5"/>
+  <!-- Royal parchment charter with gold seal -->
+  <rect x="148" y="182" width="104" height="58" rx="4" fill="#fef3c7" stroke="#78350f" stroke-width="2.5"/>
+  <line x1="164" y1="196" x2="234" y2="196" stroke="#b45309" stroke-width="2" opacity="0.5"/>
+  <line x1="164" y1="206" x2="226" y2="206" stroke="#b45309" stroke-width="2" opacity="0.5"/>
+  <circle cx="222" cy="224" r="12" fill="#b91c1c" stroke="#7f1d1d" stroke-width="2"/>
+  <path d="M216 234 L212 252 L222 246 L232 252 L228 234" fill="#dc2626"/>
+  <!-- Gilded chalice & gold coins -->
+  <path d="M104 170 H134 L126 192 H112 Z" fill="url(#rwGold)" stroke="#78350f" stroke-width="2"/>
+  <rect x="116" y="192" width="6" height="12" fill="#d97706" stroke="#78350f" stroke-width="1.5"/>
+  <ellipse cx="119" cy="205" rx="14" ry="4" fill="url(#rwGold)" stroke="#78350f" stroke-width="1.5"/>
+  <circle cx="282" cy="201" r="9" fill="url(#rwGold)" stroke="#78350f" stroke-width="1.8"/>
+  <circle cx="298" cy="203" r="9" fill="url(#rwGold)" stroke="#78350f" stroke-width="1.8"/>
+  <circle cx="290" cy="192" r="9" fill="url(#rwGold)" stroke="#78350f" stroke-width="1.8"/>
+  <rect x="8" y="8" width="384" height="284" rx="8" fill="none" stroke="#eab308" stroke-width="2.5" opacity="0.8"/>
+</svg>

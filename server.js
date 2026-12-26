@@ -78,6 +78,29 @@ import {
   normalizeSharkMode,
   sanitizeSharkStateForPlayer,
 } from './shark.js';
+import {
+  ARCH_BOARD_SIDES,
+  ARCH_BOT_DIFFICULTIES,
+  ARCH_BOT_DIFFICULTY_ORDER,
+  ARCH_CATHEDRAL_TIERS,
+  ARCH_CHARACTERS,
+  ARCH_LOCATIONS,
+  ARCH_LOCATION_ORDER,
+  ARCH_OPEN_CIRCLE_LOCATIONS,
+  ARCH_RESOURCES,
+  ARCH_RESOURCE_META,
+  ARCH_SKILLS,
+  ARCH_SKILL_META,
+  ARCH_TOTAL_WORKERS,
+  ARCH_VIRTUE_TRACK,
+  applyArchitectsAction,
+  computeArchitectsBotAction,
+  createArchitectsGame,
+  getArchitectsCurrentPlayer,
+  normalizeArchitectsBoardSide,
+  normalizeArchitectsBotDifficulty,
+  sanitizeArchitectsStateForPlayer,
+} from './architects.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, 'public');
@@ -459,6 +482,7 @@ function normalizeGameType(raw) {
   if (raw === 'loveletter') return 'loveletter';
   if (raw === 'manila') return 'manila';
   if (raw === 'shark') return 'shark';
+  if (raw === 'architects') return 'architects';
   return 'viticulture';
 }
 
@@ -508,6 +532,17 @@ function getGameEngine(gameType) {
       computeBotAction: computeSharkBotAction,
     };
   }
+  if (normalized === 'architects') {
+    return {
+      gameType: 'architects',
+      minPlayers: 2,
+      maxPlayers: 5,
+      createGame: createArchitectsGame,
+      applyAction: applyArchitectsAction,
+      sanitizeState: sanitizeArchitectsStateForPlayer,
+      computeBotAction: computeArchitectsBotAction,
+    };
+  }
   return {
     gameType: 'viticulture',
     minPlayers: 1,
@@ -536,6 +571,13 @@ function sanitizeGameOptions(gameType, raw) {
     return {
       botDifficulty: normalizeSharkBotDifficulty(raw?.botDifficulty, 'hard'),
       sharkMode: normalizeSharkMode(raw?.sharkMode),
+    };
+  }
+  if (gt === 'architects') {
+    return {
+      botDifficulty: normalizeArchitectsBotDifficulty(raw?.botDifficulty, 'hard'),
+      boardSide: normalizeArchitectsBoardSide(raw?.boardSide),
+      bgaTweaks: Boolean(raw?.bgaTweaks),
     };
   }
   return {};
@@ -569,6 +611,11 @@ function getActiveThinkingPlayerIds(game, gameType) {
 
   if (gt === 'shark') {
     const cur = getSharkCurrentPlayer(game);
+    return cur ? [cur.id] : [];
+  }
+
+  if (gt === 'architects') {
+    const cur = getArchitectsCurrentPlayer(game);
     return cur ? [cur.id] : [];
   }
 
@@ -926,6 +973,11 @@ export function createApiHandler({
         else if (actType === 'roll_dice') delayMs = 1150 + randomInt(500);
         else if (actType === 'end_turn') delayMs = 850 + randomInt(350);
         else delayMs = 1000 + randomInt(550); // buy/sell shares
+      } else if (gameType === 'architects') {
+        const actType = next.action?.type || '';
+        if (actType === 'place_worker') delayMs = 1700 + randomInt(500);
+        else if (actType === 'draft_pick' || actType === 'draft_apprentice_pick') delayMs = 1050 + randomInt(350);
+        else delayMs = 1250 + randomInt(400);
       } else {
         // Humanized thinking pause for Azul & Viticulture bots too
         delayMs = 1100 + randomInt(750);
@@ -1060,6 +1112,22 @@ export function createApiHandler({
             BOT_DIFFICULTIES: SHARK_BOT_DIFFICULTIES,
             BOT_DIFFICULTY_ORDER: SHARK_BOT_DIFFICULTY_ORDER,
           },
+          ARCHITECTS: {
+            RESOURCES: ARCH_RESOURCES,
+            RESOURCE_META: ARCH_RESOURCE_META,
+            SKILLS: ARCH_SKILLS,
+            SKILL_META: ARCH_SKILL_META,
+            TOTAL_WORKERS: ARCH_TOTAL_WORKERS,
+            VIRTUE_TRACK: ARCH_VIRTUE_TRACK,
+            CATHEDRAL_TIERS: ARCH_CATHEDRAL_TIERS,
+            BOARD_SIDES: ARCH_BOARD_SIDES,
+            CHARACTERS: ARCH_CHARACTERS,
+            LOCATIONS: ARCH_LOCATIONS,
+            LOCATION_ORDER: ARCH_LOCATION_ORDER,
+            OPEN_CIRCLE_LOCATIONS: ARCH_OPEN_CIRCLE_LOCATIONS,
+            BOT_DIFFICULTIES: ARCH_BOT_DIFFICULTIES,
+            BOT_DIFFICULTY_ORDER: ARCH_BOT_DIFFICULTY_ORDER,
+          },
           realtime: serverless ? 'poll' : 'sse',
           storage: roomStore.type || 'memory',
           googleClientId: String(googleClientId || ''),
@@ -1105,7 +1173,7 @@ export function createApiHandler({
               hostName: host?.name || 'Host',
               started: Boolean(r.game),
               phase: r.game?.phase || 'lobby',
-              year: r.game?.year || r.game?.round || 0,
+              year: r.game?.year || r.game?.round || r.game?.turnNumber || 0,
               playerName: selfSeat?.name || '',
               playerCount: r.lobby?.length || 0,
             };
@@ -1132,7 +1200,7 @@ export function createApiHandler({
         const saveId = makeToken().slice(0, 12);
         const savedAt = Date.now();
         const gameType = normalizeGameType(room.gameType || room.game?.gameType);
-        const roundOrYear = room.game.year || room.game.round || 1;
+        const roundOrYear = room.game.year || room.game.round || room.game.turnNumber || 1;
         const defaultTitle =
           gameType === 'azul'
             ? `Azul รอบที่ ${roundOrYear} — ห้อง ${room.code}`
@@ -1142,7 +1210,9 @@ export function createApiHandler({
                 ? `Manila เที่ยวเรือที่ ${roundOrYear} — ห้อง ${room.code}`
                 : gameType === 'shark'
                   ? `Shark รอบที่ ${roundOrYear} — ห้อง ${room.code}`
-                  : `ปีที่ ${roundOrYear} — ห้อง ${room.code}`;
+                  : gameType === 'architects'
+                    ? `Architects ตาที่ ${roundOrYear} — ห้อง ${room.code}`
+                    : `ปีที่ ${roundOrYear} — ห้อง ${room.code}`;
         const title = String(body.title || defaultTitle).trim().slice(0, 60);
         const saveData = {
           id: saveId,
@@ -1611,6 +1681,7 @@ export function createApiHandler({
               const member = authenticateMember(r, req, body.token, { allowSpectator: true });
               r.chat.push({
                 id: makeToken().slice(0, 8),
+                senderId: member.id,
                 name: member.name,
                 color: member.role === 'spectator' ? 'spectator' : member.color,
                 isSpectator: member.role === 'spectator',

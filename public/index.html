@@ -13,11 +13,13 @@
   <link rel="stylesheet" href="/loveletter.css" />
   <link rel="stylesheet" href="/manila.css" />
   <link rel="stylesheet" href="/shark.css" />
+  <link rel="stylesheet" href="/architects.css" />
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
   <div id="drag-meeple-ghost" class="drag-meeple-ghost hidden"></div>
   <div id="flying-layer" class="flying-layer"></div>
+  <div id="player-chat-bubbles-layer" class="player-chat-bubbles-layer" aria-live="polite"></div>
 
   <!-- ANIMATED SEASON TRANSITION SPLASH -->
   <div id="season-splash" class="season-splash hidden" aria-live="polite">
@@ -86,6 +88,16 @@
             <span class="game-hub-players">2–6 คน</span>
           </div>
           <p class="game-hub-sub">ทอยเต๋าสร้างตึก 2.5D ซื้อขายหุ้น ฉลามกลืนกิจการคู่แข่ง</p>
+        </div>
+      </button>
+      <button type="button" class="game-hub-card" data-game="architects">
+        <div class="game-hub-thumb" style="background-image:url('/assets/arch-banner.jpg')"></div>
+        <div class="game-hub-body">
+          <div class="game-hub-top">
+            <span class="game-hub-title">🏰 สถาปนิกแห่งนครตะวันตก</span>
+            <span class="game-hub-players">2–5 คน</span>
+          </div>
+          <p class="game-hub-sub">Architects of the West Kingdom • สะสมคนงาน จับกุม ชั่งใจคุณธรรม สร้างมหาวิหาร</p>
         </div>
       </button>
     </section>
@@ -164,6 +176,25 @@
           </div>
           <div id="shark-bot-desc" class="azul-opt-desc"></div>
         </div>
+        <div id="architects-options-group" class="form-group hidden" data-no-i18n="1">
+          <label id="arch-side-label">กระดานผู้เล่น (Side A / Side B)</label>
+          <div id="arch-side-pills" class="shark-mode-pills" role="radiogroup">
+            <button type="button" class="azul-opt-pill active" data-arch-side="A">🏛️ Side A (มาตรฐาน)</button>
+            <button type="button" class="azul-opt-pill" data-arch-side="B">👑 Side B (ตัวละคร 5 คน)</button>
+          </div>
+          <div id="arch-side-desc" class="azul-opt-desc" style="margin-bottom:8px"></div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+            <button type="button" id="arch-bga-toggle" class="azul-opt-pill">✨ กติกาเสริม BGA (ดราฟต์ลูกมือเริ่มต้น + รีเฟรชคอลัมน์)</button>
+          </div>
+          <label id="arch-bot-label">ระดับความเก่งของบอท Architects</label>
+          <div id="arch-bot-pills" class="azul-opt-pills" role="radiogroup">
+            <button type="button" class="azul-opt-pill" data-arch-diff="easy">🌱 ง่าย</button>
+            <button type="button" class="azul-opt-pill" data-arch-diff="normal">⚖️ ปกติ</button>
+            <button type="button" class="azul-opt-pill active" data-arch-diff="hard">🔥 ยาก</button>
+            <button type="button" class="azul-opt-pill" data-arch-diff="master">👑 เซียน</button>
+          </div>
+          <div id="arch-bot-desc" class="azul-opt-desc"></div>
+        </div>
 
         <div class="entry-actions">
           <button id="btn-create-room" class="btn btn-primary btn-lg">สร้างห้อง วิถีแห่งไวน์</button>
@@ -221,6 +252,7 @@
       <div id="waiting-azul-options" class="waiting-azul-options hidden" data-no-i18n="1"></div>
       <div id="waiting-manila-options" class="waiting-azul-options hidden" data-no-i18n="1"></div>
       <div id="waiting-shark-options" class="waiting-azul-options hidden" data-no-i18n="1"></div>
+      <div id="waiting-arch-options" class="waiting-azul-options hidden" data-no-i18n="1"></div>
 
       <div id="host-controls" class="host-controls hidden">
         <button id="btn-add-bot" class="btn btn-outline">+ เพิ่มบอท (Bot)</button>
@@ -252,6 +284,7 @@
             <button type="button" class="feed-tab room-filter-btn" data-filter="loveletter">💌 Love Letter</button>
             <button type="button" class="feed-tab room-filter-btn" data-filter="manila">⚓ Manila</button>
             <button type="button" class="feed-tab room-filter-btn" data-filter="shark">🦈 Shark</button>
+            <button type="button" class="feed-tab room-filter-btn" data-filter="architects">🏰 สถาปนิก</button>
           </div>
           <button id="btn-refresh-rooms" class="btn btn-sm btn-outline" type="button">🔄 รีเฟรช</button>
         </div>
@@ -452,6 +485,9 @@
 
   <!-- SHARK GAME VIEW -->
   <section id="shark-game-view" class="shark-shell hidden"></section>
+
+  <!-- ARCHITECTS OF THE WEST KINGDOM GAME VIEW -->
+  <section id="architects-game-view" class="arch-shell hidden"></section>
 
   <!-- ACTION / PHASE MODAL -->
   <div id="modal-backdrop" class="modal-backdrop hidden">
