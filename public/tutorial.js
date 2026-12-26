@@ -1,5 +1,5 @@
 // Bilingual (Thai / Simplified Chinese) Guide, Worked Gameplay Examples, Interactive Practice Drills & Live Coach
-// Covers all 3 games: Viticulture EE, Azul: Summer Pavilion, and Love Letter (2019 21-card edition)
+// Covers all 5 games: Viticulture EE, Azul: Summer Pavilion, Love Letter, Manila, and Shark
 
 import { bindLangSwitchers, getLang, isZh, renderLangSwitcherHtml, t } from './i18n.js';
 
@@ -55,22 +55,81 @@ function renderManilaGuide() {
       <div class="tut-goal-card tone-azul">
         <div class="tut-goal-icon">⚓</div>
         <div>
-          <h4>${L('เป้าหมายของเกม Manila (มะนิลา)', '马尼拉游戏目标')}</h4>
+          <h4>${L('เป้าหมาย & วิธีชนะใน Manila (มะนิลา)', '马尼拉 (Manila) 游戏目标与胜利条件')}</h4>
           <p>${L(
-            'ทำกำไรให้ได้มากที่สุดจากการค้าขายสินค้าเถื่อน 4 ชนิด (<strong>โสม 18, จันทน์เทศ 24, ผ้าไหม 30, หยก 36</strong>) เมื่อมีสินค้าใดราคาตลาดมืดแตะ <strong>30 เปโซ</strong> เกมจบลงทันที — นับเงินสด + มูลค่าหุ้น − หนี้จำนอง (15/ใบ) ใครรวยที่สุดชนะ!',
-            '通过投资 4 种黑市货物（<strong>人参 18、肉豆蔻 24、丝绸 30、玉石 36</strong>）与海运押注赚取暴利！一旦有任意货物黑市价格达到 <strong>30 比索</strong> 立即结束，现金 + 股票市值 − 抵押罚金 (15/张) 最高者获胜！'
+            'รับบทพ่อค้าตลาดมืดแห่งมะนิลา ลุ้นส่งเรือ 3 ลำเข้าท่าช่อง <strong>14+</strong> เพื่อกินเงินรางวัลและปั่นราคาสินค้า 4 ชนิด (<strong>โสม / จันทน์เทศ / ผ้าไหม / หยก</strong>) ทันทีที่จบเที่ยวเรือแล้วมีสินค้าใดราคาตลาดมืดแตะ <strong>30 เปโซ</strong> เกมจะจบลงทันที — นับรวม <strong>เงินสด + มูลค่าหุ้นในมือ − หนี้จำนอง (15 เปโซ/ใบ)</strong> ใครรวยที่สุดเป็นผู้ชนะ!',
+            '化身马尼拉黑市商人，押注 3 艘走私船冲向 <strong>14+ 格</strong> 进港分红并推高 4 种货物（<strong>人参 / 肉豆蔻 / 丝绸 / 玉石</strong>）黑市价格。一旦某航次结束时有任意货物价格达到 <strong>30 比索</strong>，游戏立即结束——计算 <strong>现金 + 股票现值 − 未赎抵押罚金 (15 比索/张)</strong>，总资产最高者获胜！'
           )}</p>
         </div>
       </div>
+
+      <h4 class="tut-heading">⚙️ ${L('ตั้งต้นเกม & ลำดับการเล่นในแต่ละเที่ยวเรือ', '开局配置与单航次流程')}</h4>
       <div class="tut-grid-2">
         <div class="tut-step-card">
-          <div class="tut-step-badge spring">1. ${L('ประมูลเจ้าท่า & จัดเรือ', '竞拍港务长与布船')}</div>
-          <p>${L('ผู้ชนะประมูลได้ซื้อหุ้น 1 ใบ (ขั้นต่ำ 5 เปโซ) เลือก 3 จาก 4 สินค้าขึ้นเรือ และกระจายจุดเริ่ม 0–5 ให้ผลรวมเท่ากับ <strong>9</strong>', '竞拍胜者可买 1 张股票（最低 5 比索），选 3 种货物装船并分配 0–5 的起始格（合计必须为 <strong>9</strong>）。')}</p>
+          <div class="tut-step-badge spring">0. ${L('ทรัพย์สินตั้งต้น (3–5 คน)', '开局配置（3–5 人）')}</div>
+          <ul class="tut-ul">
+            <li>${L('ทุกคนเริ่มต้นด้วย <strong>เงินสด 30 เปโซ</strong> และ <strong>หุ้นลับสุ่ม 2 ใบ</strong>', '每位玩家开局获得 <strong>30 比索现金</strong> 与 <strong>2 张暗置股票</strong>')}</li>
+            <li>${L('ลูกน้องคนงาน: ห้อง <strong>4–5 คนได้คนละ 3 ตัว</strong> / ห้อง <strong>3 คนได้คนละ 4 ตัว</strong>', '船员人数：<strong>4–5 人局每人 3 名</strong> / <strong>3 人局每人 4 名</strong>')}</li>
+            <li>${L('ขาดเงินเมื่อไหร่สามารถ <strong>จำนองหุ้น</strong> ได้ใบละ <strong>+12 เปโซ</strong> (ไถ่ถอนคืน -15)', '缺钱时可随时 <strong>抵押股票</strong> 立即换取 <strong>+12 比索</strong>（赎回 -15）')}</li>
+          </ul>
         </div>
         <div class="tut-step-card">
-          <div class="tut-step-badge summer">2. ${L('วางลูกน้อง & ทอย 3 ครั้ง', '布人与 3 次掷骰')}</div>
-          <p>${L('ส่งลูกน้องขึ้นเรือ, ท่าเรือ A/B/C, อู่ซ่อม A/B/C, โจรสลัด (ช่อง 13), ต้นหนเรือ (±1/±2 ก่อนทอย 3) หรือประกันภัย (รับทันที +10 เปโซ แต่ต้องจ่ายค่าอู่ซ่อม!)', '派遣船员登船、押注港口/修船厂 A/B/C、海盗（13格触发）、领航员（第3掷前±1/±2）或保险公司（立得+10但须赔付船厂！）。')}</p>
+          <div class="tut-step-badge summer">1. ${L('ประมูลเจ้าท่า & จัดขบวนเรือ', '竞拍港务长与布置航线')}</div>
+          <ul class="tut-ul">
+            <li>${L('ประมูลแข่งได้ไม่เกิน <strong>เงินสดที่มีในมือ</strong> เท่านั้น (อยากสู้สูงต้องจำนองหุ้นก่อน!)', '竞拍出价不得超过 <strong>手中现有现金</strong>（想加价需先抵押股票凑现！）')}</li>
+            <li>${L('เจ้าท่าได้สิทธิ์ซื้อหุ้น 1 ใบ ในราคา <strong>สูงสุดระหว่าง 5 หรือราคาตลาดปัจจุบัน</strong>', '港务长获权购买 1 张股票，价格为 <strong>5 比索与当前黑市价的较高者</strong>')}</li>
+            <li>${L('เลือก <strong>3 จาก 4 สินค้า</strong> ลงเรือ และตั้งตำแหน่งเริ่มต้น <code>0–5</code> ให้ผลรวมเท่ากับ <strong>9</strong>', '从 4 种货物中选 <strong>3 种</strong> 装船，并分配 <code>0–5</code> 的起点格（三船之和须为 <strong>9</strong>）')}</li>
+          </ul>
         </div>
+        <div class="tut-step-card">
+          <div class="tut-step-badge autumn">2. ${L('วางลูกน้อง 3 รอบ & ทอย 3 ครั้ง', '3 轮布人与 3 次掷骰推进')}</div>
+          <ul class="tut-ul">
+            <li>${L('วนรอบ <strong>วางลูกน้อง → ทอยเต๋า 3 สี</strong> ทั้งหมด 3 ครั้ง (ห้อง 3 คน รอบแรกวางคนละ 2 ตัวสลับกันทีละตัว)', '循环 <strong>派遣 1 名船员 → 齐掷三色骰</strong> 共 3 次（3 人局首轮每人轮流各放 2 名）')}</li>
+            <li>${L('เลือกวางได้ทั้ง <strong>บนเรือ</strong>, <strong>ท่าเรือ / อู่ซ่อม A–C</strong>, <strong>โจรสลัด</strong>, <strong>ต้นหน</strong> หรือ <strong>ประกันภัย</strong>', '可选择 <strong>登船</strong>、<strong>港口/修船厂 A–C</strong>、<strong>海盗</strong>、<strong>领航员</strong> 或 <strong>保险公司</strong>')}</li>
+            <li>${L('ต้นหนเรือ (±1 หรือ ±2) ใช้สิทธิ์ขยับเรือ 1 ลำได้เฉพาะ <strong>ก่อนทอยครั้งที่ 3</strong>', '领航员（±1 或 ±2）仅可在 <strong>第 3 次掷骰前</strong> 调整任意 1 艘船位置')}</li>
+          </ul>
+        </div>
+        <div class="tut-step-card">
+          <div class="tut-step-badge winter">3. ${L('เทียบท่า / อู่ซ่อม & ปรับตลาดมืด', '进港 / 修船与黑市结算')}</div>
+          <ul class="tut-ul">
+            <li>${L('เรือถึงช่อง <strong>14+</strong> เข้าท่าสำเร็จ: เงินรางวัลเรือหารเท่ากันตามจำนวนลูกน้องบนลำนั้น', '抵达 <strong>14+ 格</strong> 进港：该船奖金由船上所有船员平分')}</li>
+            <li>${L('สินค้าที่เข้าท่า <strong>ราคาตลาดมืดพุ่งขึ้น 1 ขั้น</strong> (<code>0 → 5 → 10 → 20 → 30</code>)', '进港货物 <strong>黑市股价上涨 1 档</strong>（<code>0 → 5 → 10 → 20 → 30</code>）')}</li>
+            <li>${L('เรือที่ค้างต่ำกว่า 14 ส่งเข้า <strong>อู่ซ่อม</strong> จ่ายคนวางอู่ซ่อม (ผู้ถือประกันภัยเป็นคนจ่าย!)', '未达 14 格的船只送入 <strong>修船厂</strong>（由保险公司代为赔付奖金！）')}</li>
+          </ul>
+        </div>
+      </div>
+
+      <h4 class="tut-heading">📦 ${L('สินค้าตลาดมืด 4 ชนิด & ช่องบนเรือ', '4 种黑市货物与船位费用')}</h4>
+      <div class="tut-ll-card-grid">
+        <div class="tut-ll-card-item">
+          <div class="tut-ll-card-head"><img src="/assets/manila-share-ginseng.svg" alt="${L('โสม', '人参')}" style="width:28px;height:38px;border-radius:4px;object-fit:cover;flex-shrink:0"><strong>${L('โสม (Ginseng)', '人参 (Ginseng)')}</strong><span class="tut-count-tag">${L('รางวัล 18', '奖金 18')}</span></div>
+          <div class="tut-ll-card-desc">${L('ที่นั่ง 3 ช่อง (ค่าขึ้น <strong>1 / 2 / 3</strong> เปโซ) ค่าแรงถูก ขึ้นง่าย เหมาะเก็บกำไรชัวร์', '3 个船位（登船费 <strong>1 / 2 / 3</strong>）成本最低，适合稳健分红')}</div>
+        </div>
+        <div class="tut-ll-card-item">
+          <div class="tut-ll-card-head"><img src="/assets/manila-share-nutmeg.svg" alt="${L('จันทน์เทศ', '肉豆蔻')}" style="width:28px;height:38px;border-radius:4px;object-fit:cover;flex-shrink:0"><strong>${L('จันทน์เทศ (Nutmeg)', '肉豆蔻 (Nutmeg)')}</strong><span class="tut-count-tag">${L('รางวัล 24', '奖金 24')}</span></div>
+          <div class="tut-ll-card-desc">${L('ที่นั่ง 3 ช่อง (ค่าขึ้น <strong>2 / 3 / 4</strong> เปโซ) สมดุลระหว่างต้นทุนกับรางวัล', '3 个船位（登船费 <strong>2 / 3 / 4</strong>）性价比与收益均衡')}</div>
+        </div>
+        <div class="tut-ll-card-item">
+          <div class="tut-ll-card-head"><img src="/assets/manila-share-silk.svg" alt="${L('ผ้าไหม', '丝绸')}" style="width:28px;height:38px;border-radius:4px;object-fit:cover;flex-shrink:0"><strong>${L('ผ้าไหม (Silk)', '丝绸 (Silk)')}</strong><span class="tut-count-tag">${L('รางวัล 30', '奖金 30')}</span></div>
+          <div class="tut-ll-card-desc">${L('ที่นั่ง 3 ช่อง (ค่าขึ้น <strong>3 / 4 / 5</strong> เปโซ) ถ้าเหลือคนเดียวบนเรือรับเต็ม 30!', '3 个船位（登船费 <strong>3 / 4 / 5</strong>）独坐整船可独吞 30！')}</div>
+        </div>
+        <div class="tut-ll-card-item">
+          <div class="tut-ll-card-head"><img src="/assets/manila-share-jade.svg" alt="${L('หยก', '玉石')}" style="width:28px;height:38px;border-radius:4px;object-fit:cover;flex-shrink:0"><strong>${L('หยก (Jade)', '玉石 (Jade)')}</strong><span class="tut-count-tag">${L('รางวัล 36', '奖金 36')}</span></div>
+          <div class="tut-ll-card-desc">${L('ที่นั่ง 4 ช่อง (ค่าขึ้น <strong>3 / 4 / 5 / 5</strong> เปโซ) รางวัลสูงสุด แย่งกันดุเดือด!', '4 个船位（登船费 <strong>3 / 4 / 5 / 5</strong>）最高奖金但竞争最激烈！')}</div>
+        </div>
+      </div>
+
+      <h4 class="tut-heading">🗺️ ${L('ช่องพิเศษบนกระดาน & การจำนอง', '版图特殊格与股票抵押')}</h4>
+      <div class="tut-pills-row">
+        <div class="tut-mini-box"><strong>⚓ ${L('ท่าเรือ A / B / C', '港口 A / B / C')}</strong><br>${L('ค่าลง 4→+6 / 3→+8 / 2→+15 (ได้เงินตามจำนวนเรือเข้าท่าอย่างน้อย 1 / 2 / 3 ลำ)', '费用 4→+6 / 3→+8 / 2→+15（需至少 1 / 2 / 3 艘船进港才派彩）')}</div>
+        <div class="tut-mini-box"><strong>🔧 ${L('อู่ซ่อม A / B / C', '修船厂 A / B / C')}</strong><br>${L('ค่าลง 4→+6 / 3→+8 / 2→+15 (ได้เงินเมื่อมีเรือพังถึงอู่ซ่อมอย่างน้อย 1 / 2 / 3 ลำ)', '费用 4→+6 / 3→+8 / 2→+15（需至少 1 / 2 / 3 艘船滞留才派彩）')}</div>
+        <div class="tut-mini-box"><strong>🏴‍☠️ ${L('โจรสลัด (ค่าลง 5 / 5)', '海盗（费用 5 / 5）')}</strong><br>${L('ทอย 2 ถึง <strong>ช่อง 13</strong> → ขึ้นเรือฟรี! ทอย 3 ถึง <strong>ช่อง 13</strong> → ปล้นเงินรางวัลเต็มลำ & ส่งเรือไปท่าเรือหรืออู่ซ่อม!', '第 2 掷停 <strong>13 格</strong>免费登船；第 3 掷停 <strong>13 格</strong>独吞全船奖金并决定进港或进厂！')}</div>
+        <div class="tut-mini-box"><strong>🧭 ${L('ต้นหน (2→±1, 5→±2)', '领航员 (2→±1, 5→±2)')}</strong><br>${L('ขยับเรือ 1 ลำ (±1 หรือ ±2 ช่อง) ก่อนทอย 3 — <strong>🛡️ ประกันภัย:</strong> ลงฟรีรับทันที <strong>+10</strong> แต่ต้องจ่ายค่าอู่ซ่อม!', '第 3 掷前改移 1 船（±1 或 ±2 格）— <strong>🛡️ 保险：</strong>免费立得 <strong>+10</strong> 但须赔付修船厂！')}</div>
+      </div>
+
+      <div class="tut-tip-banner">
+        💡 <strong>${L('เคล็ดลับมือโปร:', '进阶技巧：')}</strong>
+        ${L('ราคาประมูลเจ้าท่ามักคุ้มที่ ~5–12 เปโซถ้ามีหุ้นในมือ 2+ ใบเดียวกัน แต่ระวังอย่าเทเงินสดจนหมดตัวจนวางลูกน้องไม่ได้ หรือต้องยอมจำนองหุ้นเสียดอกเบี้ย 3 เปโซ/ใบ (กู้ 12 จ่ายคืน 15)!', '手中持有 2 张以上同种股票时，用 5–12 比索抢港务长非常划算！但切记留足现金布人，尽量避免被迫抵押股票（借 12 赎 15 净亏 3 比索）。')}
       </div>
     </div>
   `;
@@ -82,22 +141,80 @@ function renderSharkGuide() {
       <div class="tut-goal-card tone-ll">
         <div class="tut-goal-icon">🦈</div>
         <div>
-          <h4>${L('เป้าหมายของเกม Shark (ชาร์ค)', '鲨鱼大亨游戏目标')}</h4>
+          <h4>${L('เป้าหมาย & วิธีจบเกม Shark (ชาร์ค)', '鲨鱼大亨 (Shark) 目标与结束条件')}</h4>
           <p>${L(
-            'บริหารพอร์ตหุ้น 4 บริษัทมหาชน (แดง / น้ำเงิน / เขียว / เหลือง) ทุกคนเริ่มด้วยเงินสด <strong>$0K</strong> + เลือกหุ้นฟรีคนละ 1 ใบ (สีซ้ำได้) ทอยลูกเต๋า 2 ลูกวางตึก 2.5D ลงตารางเมือง 10×10 เพื่อรับทุนก้อนแรก ดันราคาหุ้นรับเงินปันผล และกลืนกิจการคู่แข่ง — จบเกมเมื่อบริษัทใดวางครบ 15 ตึก, หุ้นแตะ <strong>$15K</strong>, หรือหุ้นหมดตลาด 88 ใบ ใครทรัพย์สินรวมสูงสุดชนะ!',
-            '操盘四大上市公司（红/蓝/绿/黄），每人开局 <strong>$0K</strong> 现金并免费选 1 股（可选相同颜色），先掷双骰在 10×10 都市建造 2.5D 大楼赚取启动资金、推高股价领分红并吞并对手！当任一公司建满 15 栋、股价达 <strong>$15K</strong> 或 88 股全部售罄时清算，总资产最高者胜！'
+            'บริหารพอร์ตหุ้น 4 บริษัทมหาชน (<strong>แดง / น้ำเงิน / เขียว / เหลือง</strong>) ทุกคนเริ่มด้วยเงินสด <strong>$0K</strong> + เลือกหุ้นฟรี 1 ใบ วางตึก 2.5D เพื่อสร้างทุนตั้งต้น ปั่นราคาหุ้นรับเงินปันผล และกลืนกิจการคู่แข่ง! เกมจบลงทันทีเมื่อเกิดเงื่อนไขใดเงื่อนไขหนึ่งใน 3 ข้อนี้: <strong>(1) หุ้นบริษัทใดแตะ $15K</strong>, <strong>(2) บริษัทใดวางครบ 15 ตึก</strong>, หรือ <strong>(3) หุ้นทั้ง 88 ใบถูกซื้อหมดตลาด</strong> — นับ <strong>เงินสด + (จำนวนหุ้น × ราคาปิดตลาด)</strong> ใครทรัพย์สินรวมสูงสุดชนะ!',
+            '操盘四大上市公司（<strong>红 / 蓝 / 绿 / 黄</strong>）股票！每人开局 <strong>$0K</strong> 现金并免费选 1 股，通过建造 2.5D 大楼获取启动资金、推高股价领分红并吞并对手！满足以下 <strong>任意 1 条</strong> 立即终局结算：<strong>(1) 任一公司股价达 $15K</strong>、<strong>(2) 任一公司建满 15 栋楼</strong>、或 <strong>(3) 市场全部 88 股售罄</strong>——计算 <strong>现金 + ∑(持股 × 收盘价)</strong>，总资产最高者获胜！'
           )}</p>
         </div>
       </div>
+
+      <h4 class="tut-heading">⚙️ ${L('เริ่มต้น & ลำดับการเล่นในแต่ละเทิร์น', '开局配置与单回合流程')}</h4>
       <div class="tut-grid-2">
         <div class="tut-step-card">
-          <div class="tut-step-badge spring">1. ${L('กลุ่มตึก & ราคาหุ้น', '楼群与股价计算')}</div>
-          <p>${L('เฉพาะกลุ่มตึกสีเดียวกันที่ติดกัน <strong>≥2 หลัง</strong> จะนับเป็นราคาหุ้นหลังละ <strong>$1K</strong> (ตึกแรกสุดของบริษัทเปิดที่ $1K) ทุกครั้งที่ราคาขึ้น ผู้ถือหุ้นรับปันผลทันที!', '仅 <strong>≥2 栋</strong> 同色相连楼群计入股价（每栋 <strong>$1K</strong>；公司首栋孤楼开盘价 $1K）。股价每涨，股东立即按涨幅领现金分红！')}</p>
+          <div class="tut-step-badge spring">0. ${L('เงินเริ่ม $0K & เลือกหุ้นฟรี', '开局 $0K 与免费挑股')}</div>
+          <ul class="tut-ul">
+            <li>${L('ทุกคนเริ่มต้นด้วย <strong>เงินสด $0K</strong> (ต้องวางตึกเพื่อหาเงินก้อนแรก!)', '全员开局 <strong>$0K 现金</strong>（首桶金必须靠建楼获得！）')}</li>
+            <li>${L('เริ่มจากผู้เล่นคนแรกวนตามเข็มนาฬิกา เลือกหยิบ <strong>หุ้นฟรีคนละ 1 ใบ</strong> (สีซ้ำกันได้!)', '从首位玩家起顺时针各免费挑 <strong>1 张起始股票</strong>（允许选同色！）')}</li>
+            <li>${L('หุ้นมีทั้งหมด <strong>88 ใบ (สีละ 22 ใบ)</strong> และกระดานตั้งต้นบริษัทละ 1 ตึกที่ราคา <strong>$1K</strong>', '全市场共 <strong>88 股（4 色各 22 股）</strong>，棋盘初始每公司各 1 栋（开盘价 <strong>$1K</strong>）')}</li>
+          </ul>
         </div>
         <div class="tut-step-card">
-          <div class="tut-step-badge winter">2. ${L('ฉลามกลืนกิจการ (Takeover)', '鲨鱼吞并 (Takeover)')}</div>
-          <p>${L('ห้ามวางชนกลุ่มต่างสีที่ใหญ่กว่าหรือเท่ากัน — แต่ถ้ากลุ่มเรา <strong>ใหญ่กว่า</strong> จะกลืนตึกคู่แข่งหายไปทันที และผู้ถือหุ้นนั้นต้องจ่ายคืนธนาคารตามราคาที่ร่วง!', '不能紧邻更大或相等的异色楼群；但只要己方规模<strong>严格更大</strong>，立即吞并移除对手楼群，对方股东必须按跌幅赔钱给银行！')}</p>
+          <div class="tut-step-badge summer">1. ${L('ซื้อ/ขายหุ้นก่อนทอยเต๋า', '掷骰前自由买卖股票')}</div>
+          <ul class="tut-ul">
+            <li>${L('กด <strong>+ / −</strong> ในตะกร้าซื้อขาย: ซื้อรวมทั้งเทิร์นสูงสุด <strong>5 ใบ</strong>, ขายคืนได้ <strong>ไม่จำกัด</strong>', '点击交易栏 <strong>+ / −</strong> 买卖：整回合最多 <strong>买 5 股</strong>，卖出 <strong>不限数量</strong>')}</li>
+            <li>${L('กด <strong>−</strong> ลบรายการที่เลือกไว้คืนโควตาได้ตลอดเวลา ไม่เสียสิทธิ์ 5/5', '随时点击 <strong>−</strong> 可撤回选股并立即恢复 5 股额度')}</li>
+            <li>${L('<strong>สูตรลับ:</strong> ถ้ามีเงินแล้ว ควรซื้อหุ้นบริษัทที่คิดว่าจะปั่นราคา <em>ก่อนทอย</em> เพื่อรับปันผลตอนวางตึก!', '<strong>技巧：</strong>手上有钱后，宜在 <em>掷骰前</em> 先买入目标股，建楼涨价当场领分红！')}</li>
+          </ul>
         </div>
+        <div class="tut-step-card">
+          <div class="tut-step-badge autumn">2. ${L('ทอยเต๋า 2 ลูก & วางตึก 2.5D', '掷双骰与建造 2.5D 大楼')}</div>
+          <ul class="tut-ul">
+            <li>${L('<strong>เต๋าบริษัท</strong> (แดง/น้ำเงิน/เขียว/เหลือง หรือ ⬛/⬜ ในรุ่น 2022) + <strong>เต๋าเขต</strong> (1–4, 🦈 Shark, ★ ทุกเขต)', '<strong>公司骰</strong>（4 色或 2022 版 ⬛/⬜）+ <strong>区域骰</strong>（1–4 区、🦈 鲨鱼广场、★ 任选）')}</li>
+            <li>${L('วางตึกในเขตที่ทอยได้ → รับ <strong>โบนัสเงินสด = ราคาหุ้นใหม่</strong> ของบริษัทนั้นทันที!', '在对应区域放楼 → 立即获得等于该公司 <strong>最新股价的现金奖励</strong>！')}</li>
+            <li>${L('ชี้เมาส์บนช่องว่างจะแสดง <strong>เงาตึก + พรีวิวโบนัส & ปันผล</strong> ก่อนกดวางจริง', '鼠标悬停空格会提前预览 <strong>虚影大楼 + 现金奖励与分红明细</strong>')}</li>
+          </ul>
+        </div>
+        <div class="tut-step-card">
+          <div class="tut-step-badge winter">3. ${L('ปันผล / กลืนกิจการ & ซื้อ/ขายหลังวาง', '分红 / 吞并与建后交易')}</div>
+          <ul class="tut-ul">
+            <li>${L('ถ้าราคาหุ้นขึ้น → ผู้ถือหุ้นทุกคนรับปันผล <strong>+$1K × หุ้นที่ถือ × ขั้นที่ขึ้น</strong> ทันที!', '股价每上涨 → 所有股东立即获派 <strong>+$1K × 持股数 × 涨幅档数</strong> 分红！')}</li>
+            <li>${L('หลังวางตึก สามารถซื้อ/ขายหุ้นเพิ่มด้วยเงินที่เพิ่งได้มา (ในโควตาที่เหลือจาก 5 ใบ) แล้วกดจบรอบ', '建楼领钱后，可用剩余购股额度（合计限 5 股）继续买卖，再点击结束回合')}</li>
+          </ul>
+        </div>
+      </div>
+
+      <h4 class="tut-heading">🏙️ ${L('4 บริษัทมหาชน & ตึกพิเศษรุ่น 2022', '四大上市公司与 2022 特殊建筑')}</h4>
+      <div class="tut-ll-card-grid">
+        <div class="tut-ll-card-item">
+          <div class="tut-ll-card-head"><img src="/assets/shark-stock-red.svg" alt="${L('หุ้นแดง', '红股')}" style="width:28px;height:38px;border-radius:4px;object-fit:cover;flex-shrink:0"><strong>${L('แดง (Crimson Corp)', '红股 (Crimson)')}</strong><span class="tut-count-tag">${L('22 ใบ · 15 ตึก', '22 股 · 15 栋')}</span></div>
+          <div class="tut-ll-card-desc">${L('1 ใน 4 บริษัทหลัก ราคาหุ้นขยับตามตาราง <strong>$1K → $15K</strong> ด้านข้างกระดาน', '四大上市股之一，股价随侧边股价阶梯 <strong>$1K → $15K</strong> 实时变动')}</div>
+        </div>
+        <div class="tut-ll-card-item">
+          <div class="tut-ll-card-head"><img src="/assets/shark-stock-blue.svg" alt="${L('หุ้นน้ำเงิน', '蓝股')}" style="width:28px;height:38px;border-radius:4px;object-fit:cover;flex-shrink:0"><strong>${L('น้ำเงิน (Azure Global)', '蓝股 (Azure)')}</strong><span class="tut-count-tag">${L('22 ใบ · 15 ตึก', '22 股 · 15 栋')}</span></div>
+          <div class="tut-ll-card-desc">${L('วางต่อกลุ่ม <strong>≥2 หลัง</strong> เพื่อดันราคา และใช้เชื่อมกลุ่มใหญ่รอจังหวะกลืนสีข้างๆ', '凑成 <strong>≥2 栋</strong> 连片即可涨价，做大规模还可伺机吞并邻近异色楼群')}</div>
+        </div>
+        <div class="tut-ll-card-item">
+          <div class="tut-ll-card-head"><img src="/assets/shark-stock-green.svg" alt="${L('หุ้นเขียว', '绿股')}" style="width:28px;height:38px;border-radius:4px;object-fit:cover;flex-shrink:0"><strong>${L('เขียว (Emerald Tech)', '绿股 (Emerald)')}</strong><span class="tut-count-tag">${L('22 ใบ · 15 ตึก', '22 股 · 15 栋')}</span></div>
+          <div class="tut-ll-card-desc">${L('ต่อให้ตึกจะโดนกลืนจนร่วง ราคาหุ้นต่ำก็เป็นโอกาสช้อนซื้อราคาถูก!', '即便遭吞并暴跌，低谷股价也是抄底反攻的好机会！')}</div>
+        </div>
+        <div class="tut-ll-card-item">
+          <div class="tut-ll-card-head"><img src="/assets/shark-stock-yellow.svg" alt="${L('หุ้นเหลือง', '黄股')}" style="width:28px;height:38px;border-radius:4px;object-fit:cover;flex-shrink:0"><strong>${L('เหลือง (Solar Holdings)', '黄股 (Solar)')}</strong><span class="tut-count-tag">${L('22 ใบ · 15 ตึก', '22 股 · 15 栋')}</span></div>
+          <div class="tut-ll-card-desc">${L('หากหุ้นสีใดถูกซื้อครบ 22 ใบ จะซื้อเพิ่มไม่ได้จนกว่าจะมีผู้เล่นขายคืนธนาคาร', '若某色 22 股被抢空，需待其他玩家卖出后才可继续买入')}</div>
+        </div>
+      </div>
+
+      <h4 class="tut-heading">📊 ${L('กฎราคาหุ้น, ฉลามกลืนกิจการ & ตึกดำ/เทา (2022)', '股价计算、鲨鱼吞并与黑/灰楼 (2022)')}</h4>
+      <div class="tut-pills-row">
+        <div class="tut-mini-box"><strong>📈 ${L('คิดราคาหุ้นยังไง?', '股价怎么算？')}</strong><br>${L('นับเฉพาะ <strong>กลุ่มตึกสีเดียวกันที่ติดกัน ≥ 2 หลัง</strong> (นับติดแนวตั้ง/แนวนอน ไม่นับทแยง) = ตึกละ <strong>$1K</strong>! ตึกเดี่ยวที่วางแยกเดี่ยวจะยังไม่บวกราคาจนกว่าจะเชื่อมติดกัน', '仅计入 <strong>≥2 栋同色正交相连</strong> 的楼群，每栋值 <strong>$1K</strong>！孤立单栋楼不计涨幅，需连片才推高股价')}</div>
+        <div class="tut-mini-box"><strong>🦈 ${L('กฎกลืนกิจการ (Takeover)', '鲨鱼吞并规则 (Takeover)')}</strong><br>${L('ห้ามวางชนกลุ่มต่างสีที่ใหญ่กว่าหรือเท่ากัน — แต่ถ้ากลุ่มเรา <strong>ใหญ่กว่าอย่างเด็ดขาด</strong> (เช่น 3 ชน 2) จะ <strong>กลืนตึกคู่แข่งหายยกกลุ่ม!</strong> ผู้ถือหุ้นฝ่ายถูกกลืนต้องจ่ายคืนธนาคารตามราคาหุ้นที่ตกลง!', '禁碰大于或等于自己的异色楼群；若己方 <strong>严格更大</strong>（如 3 吞 2），立即 <strong>移除对手整片楼群</strong>，对手股东须按股价跌幅赔款给银行！')}</div>
+        <div class="tut-mini-box"><strong>⬛ ${L('ตึกดำ (6 หลัง · รุ่น 2022)', '黑楼（6 栋 · 2022 版）')}</strong><br>${L('วางเดี่ยว: ได้โบนัสเท่า <strong>ราคาหุ้นสูงสุดในตลาด</strong> และพร้อมแปลงร่างเป็นสีแรกที่มาติด! หรือวางติดสีที่มีอยู่เพื่อเปลี่ยนเป็นสีนั้นทันที (+$1K)', '孤放：按 <strong>全场最高股价</strong> 领奖金并待命变色；贴近已有颜色或后续连片则立即转为该色大楼！')}</div>
+        <div class="tut-mini-box"><strong>⬜ ${L('ตึกเทา (6 หลัง · รุ่น 2022)', '灰楼（6 栋 · 2022 版）')}</strong><br>${L('วางปิดกั้นช่องบนแผนที่ถาวร (ได้ $0K) ใช้ตัดเส้นทางไม่ให้คู่แข่งต่อกลุ่มใหญ่หรือมากลืนตึกเรา!', '永久封锁格位（奖励 $0K），用来阻断对手连片扩容或防范关键地段被吞并！')}</div>
+      </div>
+
+      <div class="tut-tip-banner">
+        💡 <strong>${L('เคล็ดลับมือโปร:', '进阶技巧：')}</strong>
+        ${L('อย่าถือหุ้นสีที่ไม่มีตึกป้องกันจนเปราะบาง! การวาง <strong>ตึกเดี่ยวติดกลุ่มคู่แข่ง (ขนาด ≥2)</strong> ทำไม่ได้ — ต้องสร้างกลุ่มข้างๆ ให้ใหญ่พอ แล้วค่อยวาง <strong>จุดเชื่อมสะพาน</strong> ให้กลุ่มรวมใหญ่กว่าแล้วกลืนทีเดียว ทั้งได้เงินโบนัส ปันผล และตัดคู่แข่ง!', '注意别重仓孤立脆弱的股票！想发动吞并需先在旁边蓄力连片，再用关键“桥梁格”一步合体反超吞掉对手，一次性收割建楼奖、分红与重创对手！')}
       </div>
     </div>
   `;
@@ -314,12 +431,41 @@ function renderExamplesTab(gameType, ctx) {
 function renderManilaExamples() {
   return `
     <div class="tut-section">
+      <div class="tut-example-intro">${L(
+        '3 ตัวอย่างสถานการณ์จริงที่จะช่วยให้เข้าใจทั้งการประมูล-จำนอง การคำนวณเข้าท่า และการใช้ช่องพิเศษใน Manila:',
+        '通过 3 个实战情景，快速掌握马尼拉的竞拍抵押、进港分红与特殊版图配合：'
+      )}</div>
+
       <div class="tut-example-card">
-        <div class="tut-example-hdr"><span class="tut-step-badge spring">⛵ ${L('ตัวอย่าง Manila: จัดเรือ & แบ่งเงินรางวัล', '马尼拉示例：布船与奖金分配')}</span></div>
+        <div class="tut-example-hdr"><span class="tut-step-badge spring">👑 ${L('ตัวอย่าง 1: เจ้าท่าจัดเรือ & แบ่งเงินรางวัลบนเรือ', '示例 1：港务长布船与船员分红')}</span></div>
         <div class="tut-example-flow">
-          <div class="tut-ex-node"><div class="tut-ex-title">👑 ${L('เจ้าท่าตั้งเรือรวม 9', '港务长分配起点=9')}</div><p>${L('ถือหุ้นหยก 2 ใบ → วางเรือหยกที่ <strong>ช่อง 5</strong>, ผ้าไหม ช่อง 3, โสม ช่อง 1 (5+3+1=9)', '手握 2 张玉石股 → 玉石放 <strong>5格</strong>、丝绸 3格、人参 1格 (5+3+1=9)')}</p></div>
+          <div class="tut-ex-node"><div class="tut-ex-title">1️⃣ ${L('ตั้งจุดเริ่มรวม 9', '分配起点合计为 9')}</div><p>${L('คุณถือหุ้น <strong>หยก 2 ใบ</strong> → ประมูลชนะเลือก หยก, ผ้าไหม, โสม วางที่ <strong>5 / 3 / 1</strong> (5+3+1=9)', '你手握 <strong>2 张玉石股</strong> → 胜拍后选玉石、丝绸、人参并设起点 <strong>5 / 3 / 1</strong>')}</p><div class="tut-ex-visual"><span class="tut-pill-gold">${L('หยก ช่อง 5', '玉石 5 格')}</span></div></div>
           <div class="tut-ex-arrow">➜</div>
-          <div class="tut-ex-node"><div class="tut-ex-title">🎲 ${L('ทอย 3 รอบถึง 14+', '3次掷骰抵 14+')}</div><p>${L('เรือหยกถึงท่า! มีลูกน้องนั่งอยู่ 3 คน → หารรางวัล 36÷3 = <strong>คนละ 12 เปโซ</strong> + หุ้นหยกขึ้นราคา!', '玉石成功进港！船上 3 名船员平分 36÷3 = <strong>每人 12 比索</strong>，且玉石黑市涨价！')}</p></div>
+          <div class="tut-ex-node"><div class="tut-ex-title">2️⃣ ${L('ทอย 3 รอบถึง 14+', '3 次掷骰抵 14+')}</div><p>${L('หยกเดินถึงช่อง 15 เข้าท่าสำเร็จ! บนเรือมีลูกน้อง 3 ตัว (ของคุณ 2 + คู่แข่ง 1)', '玉石走至 15 格进港！船上有 3 名船员（你 2 名 + 对手 1 名）')}</p><div class="tut-ex-visual"><span class="tut-pill-green">${L('รางวัล 36 ÷ 3', '奖金 36 ÷ 3')}</span></div></div>
+          <div class="tut-ex-arrow">➜</div>
+          <div class="tut-ex-node"><div class="tut-ex-title">3️⃣ ${L('รับทรัพย์ + หุ้นพุ่ง', '领钱 + 股票涨价')}</div><p>${L('ได้คนละ 12 → คุณได้ <strong>+24 เปโซ</strong> และตลาดมืดหยกขยับ <code>0 → 5</code> (หุ้นคุณขึ้นราคาทั้ง 2 ใบ!)', '每人分 12 → 你得 <strong>+24 比索</strong>，且玉石黑市升至 <code>5</code>（手中 2 股同涨！）')}</p><div class="tut-ex-visual"><span class="tut-pill-vp">${L('+24 เปโซ & หุ้นขึ้น', '+24 比索且涨股')}</span></div></div>
+        </div>
+      </div>
+
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge summer">💳 ${L('ตัวอย่าง 2: จำนองหุ้นหมุนเงิน & ระวังเงินสดประมูล', '示例 2：股票抵押周转与竞拍现金上限')}</span></div>
+        <div class="tut-example-flow">
+          <div class="tut-ex-node"><div class="tut-ex-title">1️⃣ ${L('เหลือ 5 เปโซ สู้ต่อไม่ได้', '仅剩 5 比索无法加价')}</div><p>${L('การประมูลเจ้าท่าจำกัดไม่เกิน <strong>เงินสดในมือ</strong> คุณมี 5 เปโซ จึงใส่ราคาได้สูงสุด 5', '竞拍港务长上限为 <strong>现有现金</strong>，手上只有 5 比索时最多出价 5')}</p><div class="tut-ex-visual"><span class="tut-pill-gold">${L('เงินสด 5', '现金 5')}</span></div></div>
+          <div class="tut-ex-arrow">➜</div>
+          <div class="tut-ex-node"><div class="tut-ex-title">2️⃣ ${L('จำนองหุ้น +12/ใบ', '抵押 1 张股票 +12')}</div><p>${L('กดจำนองหุ้นโสม 1 ใบ → ได้เงินสดเพิ่ม <strong>+12 เปโซ</strong> รวมเป็น <strong>17 เปโซ</strong> ทันที!', '点击抵押 1 张人参股 → 立即套现 <strong>+12 比索</strong>，总现金变为 <strong>17 比索</strong>！')}</p><div class="tut-ex-visual"><span class="tut-pill-green">${L('มีทุน 17 เปโซ', '现金 17 比索')}</span></div></div>
+          <div class="tut-ex-arrow">➜</div>
+          <div class="tut-ex-node"><div class="tut-ex-title">3️⃣ ${L('อย่าลืมไถ่ถอนก่อนจบ', '记得赎回避免罚金')}</div><p>${L('ถ้าไถ่ถอนจ่าย -15 จบเรื่อง, แต่ถ้าปล่อยค้างจนจบเกมจะโดนหัก <strong>−15 เปโซ</strong> ทันที!', '花 15 赎回可免罚金；若未赎回至终局将直接扣除 <strong>−15 比索</strong>！')}</p><div class="tut-ex-visual"><span class="tut-pill-vp">${L('ไถ่ -15 / ค้าง -15', '赎回 -15 / 罚金 -15')}</span></div></div>
+        </div>
+      </div>
+
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge winter">🏴‍☠️ ${L('ตัวอย่าง 3: ประกันภัยปะทะโจรสลัด & อู่ซ่อม', '示例 3：保险公司、海盗与修船厂博弈')}</span></div>
+        <div class="tut-example-flow">
+          <div class="tut-ex-node"><div class="tut-ex-title">1️⃣ ${L('ประกันภัยรับ +10 ฟรี', '保险立领 +10 比索')}</div><p>${L('A ลง <strong>ประกันภัย</strong> ได้ +10 ทันที (หวังให้เรือเข้าท่าหมด 3 ลำเพื่อไม่ต้องจ่ายอู่ซ่อม)', 'A 占领 <strong>保险公司</strong> 立得 +10（赌 3 艘船全进港，免赔修船厂）')}</p><div class="tut-ex-visual"><span class="tut-pill-gold">${L('A รับ +10', 'A 立得 +10')}</span></div></div>
+          <div class="tut-ex-arrow">➜</div>
+          <div class="tut-ex-node"><div class="tut-ex-title">2️⃣ ${L('โจรสลัดดักช่อง 13!', '海盗 13 格截船！')}</div><p>${L('ทอย 3 เรือผ้าไหมหยุด <strong>ช่อง 13</strong> → โจรสลัด B ปล้นรับ 30 เต็มลำ แล้วจับส่งเข้า <strong>อู่ซ่อม</strong>!', '第 3 掷丝绸停在 <strong>13 格</strong> → 海盗 B 独吞 30 并把船打入 <strong>修船厂</strong>！')}</p><div class="tut-ex-visual"><span class="tut-pill-green">${L('B ปล้น +30', 'B 掠夺 +30')}</span></div></div>
+          <div class="tut-ex-arrow">➜</div>
+          <div class="tut-ex-node"><div class="tut-ex-title">3️⃣ ${L('ประกันจ่ายอู่ซ่อม A เสียเงิน!', '保险赔付修船厂！')}</div><p>${L('เรือเข้าอู่ซ่อม 1 ลำ → คนวางอู่ซ่อม A ได้ <strong>+6</strong> แต่ <strong>A เจ้าของประกันต้องจ่ายเอง!</strong>', '1 艘船进厂 → 修船厂占格者领 <strong>+6</strong>，且由 <strong>保险玩家 A 自掏腰包赔付！</strong>')}</p><div class="tut-ex-visual"><span class="tut-pill-vp">${L('หักจากประกัน -6', '保险赔付 -6')}</span></div></div>
         </div>
       </div>
     </div>
@@ -329,12 +475,41 @@ function renderManilaExamples() {
 function renderSharkExamples() {
   return `
     <div class="tut-section">
+      <div class="tut-example-intro">${L(
+        '3 ตัวอย่างสถานการณ์จริงที่จะช่วยให้เห็นภาพตั้งแต่ทุน $0K เทิร์นแรก การรับปันผล และจังหวะฉลามกลืนกิจการ:',
+        '通过 3 个实战情景，清晰了解从 $0K 起步、连片分红到鲨鱼吞并的关键节奏：'
+      )}</div>
+
       <div class="tut-example-card">
-        <div class="tut-example-hdr"><span class="tut-step-badge winter">🦈 ${L('ตัวอย่าง Shark: ปันผล & กลืนกิจการ!', '鲨鱼示例：拉升分红与吞并！')}</span></div>
+        <div class="tut-example-hdr"><span class="tut-step-badge spring">💵 ${L('ตัวอย่าง 1: จากเงิน $0K สู่เงินทุนก้อนแรก & ปันผล', '示例 1：从 $0K 赚取第一桶金与分红')}</span></div>
         <div class="tut-example-flow">
-          <div class="tut-ex-node"><div class="tut-ex-title">💹 ${L('ซื้อหุ้นแดง 3 ใบก่อนทอย', '掷骰前先买 3 股红')}</div><p>${L('แดงราคา $2K (มีกลุ่ม 2 ตึก) ซื้อ 3 ใบจ่าย $6K', '红股价 $2K（2连楼），花 $6K 买入 3 股')}</p></div>
+          <div class="tut-ex-node"><div class="tut-ex-title">1️⃣ ${L('เปิดเกมมี $0K + 1 หุ้นฟรี', '开局 $0K + 1 免费股')}</div><p>${L('คุณเลือกหุ้นฟรี <strong>น้ำเงิน 1 ใบ</strong> (ราคา $1K) ยังไม่มีเงินสด เลยทอยเต๋าได้เลย', '你挑选了 <strong>1 股蓝色免费股</strong>（股价 $1K），无现金直接掷骰')}</p><div class="tut-ex-visual"><span class="tut-pill-gold">${L('ทุน $0K · น้ำเงิน×1', '现金 $0K · 蓝×1')}</span></div></div>
           <div class="tut-ex-arrow">➜</div>
-          <div class="tut-ex-node"><div class="tut-ex-title">🏗️ ${L('วางแดงเชื่อมกลุ่ม = 3 ตึก ชนเขียว 2 ตึก!', '红扩至 3 连楼并撞击绿 2 连楼！')}</div><p>${L('แดงขึ้น $3K (+1K×3 = +$3K ปันผล + $3K โบนัส) • <strong>🦈 กลืนเขียว 2 ตึกหายวับ!</strong>', '红涨至 $3K（获 $3K 分红 + $3K 建楼奖）• <strong>🦈 吞并绿色 2 栋楼令绿股崩盘！</strong>')}</p></div>
+          <div class="tut-ex-node"><div class="tut-ex-title">2️⃣ ${L('ทอยน้ำเงินวางติดตึกเดิม', '掷出蓝色并贴近旧楼')}</div><p>${L('วางน้ำเงินติดตึกน้ำเงินเริ่มต้น = เกิดกลุ่ม <strong>2 หลังติดกัน</strong> → ราคาหุ้นพุ่ง <code>$1K → $2K</code>!', '贴着初始蓝楼放置，组成 <strong>2 连楼群</strong> → 股价从 <code>$1K</code> 涨至 <code>$2K</code>！')}</p><div class="tut-ex-visual"><span class="tut-pill-green">${L('ราคาขึ้น $2K', '涨至 $2K')}</span></div></div>
+          <div class="tut-ex-arrow">➜</div>
+          <div class="tut-ex-node"><div class="tut-ex-title">3️⃣ ${L('รับโบนัส + ปันผล แล้วช้อป!', '领建楼奖+分红再买股！')}</div><p>${L('ได้โบนัสตึก <strong>+$2K</strong> + ปันผลจากหุ้นฟรี <strong>+$1K</strong> = มีเงินสด <strong>$3K</strong> ใช้ซื้อหุ้นหลังวางต่อทันที!', '获建楼奖 <strong>+$2K</strong> + 免费股分红 <strong>+$1K</strong> = 立拥 <strong>$3K</strong> 建后马上可买入新股！')}</p><div class="tut-ex-visual"><span class="tut-pill-vp">${L('รวม +$3K ทันที', '实收 +$3K')}</span></div></div>
+        </div>
+      </div>
+
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge winter">🦈 ${L('ตัวอย่าง 2: จังหวะฉลามกลืนกิจการ (Takeover)', '示例 2：鲨鱼吞并 (Takeover) 反超绝杀')}</span></div>
+        <div class="tut-example-flow">
+          <div class="tut-ex-node"><div class="tut-ex-title">1️⃣ ${L('ซื้อหุ้นก่อนทอยเต๋า', '掷骰前先囤目标股')}</div><p>${L('แดงมีกลุ่ม 2 ตึก ($2K) อยู่ติดกลุ่มเขียว 2 ตึก ($2K) — คุณซื้อหุ้นแดง <strong>3 ใบ</strong> (จ่าย $6K)', '红方已有 2 连楼（$2K）紧邻绿方 2 连楼，你在掷骰前花 $6K 买入 <strong>3 股红股</strong>')}</p><div class="tut-ex-visual"><span class="tut-pill-gold">${L('ถือแดง 3 ใบ', '持红 3 股')}</span></div></div>
+          <div class="tut-ex-arrow">➜</div>
+          <div class="tut-ex-node"><div class="tut-ex-title">2️⃣ ${L('วางแดงเป็น 3 ชนเขียว 2!', '红变 3 连楼吃掉绿 2！')}</div><p>${L('วางแดงขยายเป็น <strong>3 ตึก</strong> ซึ่ง <code>3 > 2</code>! กฎ Takeover ทำงาน: <strong>ตึกเขียว 2 หลังหายวับ!</strong>', '放楼使红楼群扩为 <strong>3 栋</strong>（<code>3 > 2</code>）！触发吞并：<strong>绿方 2 栋楼直接清零！</strong>')}</p><div class="tut-ex-visual"><span class="tut-pill-green">${L('แดง 3 > เขียว 2', '红 3 > 绿 2')}</span></div></div>
+          <div class="tut-ex-arrow">➜</div>
+          <div class="tut-ex-node"><div class="tut-ex-title">3️⃣ ${L('ได้สองเด้ง คู่แข่งจ่ายยับ!', '自己狂赚、对手赔钱！')}</div><p>${L('คุณรับโบนัส +$3K และปันผล +$3K (รวม <strong>+$6K</strong>) ส่วนคนถือหุ้นเขียวต้อง <strong>จ่ายคืนธนาคาร $1K/ใบ!</strong>', '你领建楼奖 $3K + 分红 $3K（共 <strong>+$6K</strong>）；绿股持有者每张股票须 <strong>赔付银行 $1K！</strong>')}</p><div class="tut-ex-visual"><span class="tut-pill-vp">${L('+$6K & ทุบคู่แข่ง', '+$6K 并重创绿股')}</span></div></div>
+        </div>
+      </div>
+
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge autumn">⬛ ${L('ตัวอย่าง 3: ตึกดำแปลงร่าง & ตึกเทาปิดเกม (รุ่น 2022)', '示例 3：黑楼变身与灰楼卡位 (2022 版)')}</span></div>
+        <div class="tut-example-flow">
+          <div class="tut-ex-node"><div class="tut-ex-title">1️⃣ ${L('วางตึกดำเดี่ยวรับเรตสูงสุด', '孤放黑楼领最高价')}</div><p>${L('ทอยได้ ⬛ ในเขต 2 วางกลางที่โล่ง → ได้เงินโบนัสเท่า <strong>ราคาหุ้นแพงที่สุดในกระดาน</strong>!', '掷出 ⬛ 与 2 区并在空地孤放 → 立即按 <strong>当前全场最高股价</strong> 领取现金奖励！')}</p><div class="tut-ex-visual"><span class="tut-pill-gold">${L('รับเรตสูงสุด', '领最高价奖')}</span></div></div>
+          <div class="tut-ex-arrow">➜</div>
+          <div class="tut-ex-node"><div class="tut-ex-title">2️⃣ ${L('เชื่อมสีข้างๆ กลายร่าง!', '贴近颜色立即同化！')}</div><p>${L('ตาถัดมาวางเหลืองติดตึกดำนั้น → ตึกดำ <strong>แปลงเป็นสีเหลือง</strong> ช่วยดันกลุ่มโตไวขึ้นทันที!', '下回合将黄楼贴靠该黑楼 → 黑楼 <strong>瞬间变成黄楼</strong>，让黄楼群加速暴涨！')}</p><div class="tut-ex-visual"><span class="tut-pill-green">${L('⬛ ➜ 🟨 เหลือง', '⬛ ➜ 🟨 变黄')}</span></div></div>
+          <div class="tut-ex-arrow">➜</div>
+          <div class="tut-ex-node"><div class="tut-ex-title">3️⃣ ${L('ตึกเทาสกัดจุดอันตราย', '灰楼封锁关键格')}</div><p>${L('วาง ⬜ ตึกเทาคั่นตรงกลางระหว่างกลุ่มใหญ่ของคู่แข่งกับตึกเรา ป้องกันไม่ให้โดนกลืนจนจบเกม!', '把 ⬜ 灰楼堵在对手大群与己方之间，永久阻断对手贴脸吞并我方股价！')}</p><div class="tut-ex-visual"><span class="tut-pill-vp">${L('🛡️ กันกลืนถาวร', '🛡️ 永久防吞')}</span></div></div>
         </div>
       </div>
     </div>
