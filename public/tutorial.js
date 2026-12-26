@@ -156,7 +156,7 @@ function renderSharkGuide() {
           <ul class="tut-ul">
             <li>${L('ทุกคนเริ่มต้นด้วย <strong>เงินสด $0K</strong> (ต้องวางตึกเพื่อหาเงินก้อนแรก!)', '全员开局 <strong>$0K 现金</strong>（首桶金必须靠建楼获得！）')}</li>
             <li>${L('เริ่มจากผู้เล่นคนแรกวนตามเข็มนาฬิกา เลือกหยิบ <strong>หุ้นฟรีคนละ 1 ใบ</strong> (สีซ้ำกันได้!)', '从首位玩家起顺时针各免费挑 <strong>1 张起始股票</strong>（允许选同色！）')}</li>
-            <li>${L('หุ้นมีทั้งหมด <strong>88 ใบ (สีละ 22 ใบ)</strong> และกระดานตั้งต้นบริษัทละ 1 ตึกที่ราคา <strong>$1K</strong>', '全市场共 <strong>88 股（4 色各 22 股）</strong>，棋盘初始每公司各 1 栋（开盘价 <strong>$1K</strong>）')}</li>
+            <li>${L('หุ้นมีทั้งหมด <strong>88 ใบ (สีละ 22 ใบ)</strong> กระดานเริ่มว่าง <strong>0 ตึก ($0K)</strong> — <strong>ซื้อ/ขายหุ้นสีนั้นไม่ได้จนกว่าจะวางตึกแรกเปิดตลาด ($1K)</strong>', '全市场共 <strong>88 股（4 色各 22 股）</strong>，棋盘初始为空 <strong>0 栋楼（$0K）</strong>——<strong>尚未建楼开盘的公司不可买卖，需先建首栋楼开启 ($1K) 股价！</strong>')}</li>
           </ul>
         </div>
         <div class="tut-step-card">
@@ -481,13 +481,13 @@ function renderSharkExamples() {
       )}</div>
 
       <div class="tut-example-card">
-        <div class="tut-example-hdr"><span class="tut-step-badge spring">💵 ${L('ตัวอย่าง 1: จากเงิน $0K สู่เงินทุนก้อนแรก & ปันผล', '示例 1：从 $0K 赚取第一桶金与分红')}</span></div>
+        <div class="tut-example-hdr"><span class="tut-step-badge spring">💵 ${L('ตัวอย่าง 1: จากเงิน $0K กระดานว่าง สู่เปิดตลาดตึกแรก & ช้อนหุ้น!', '示例 1：从 $0K 空盘开局到建首楼开盘并买入！')}</span></div>
         <div class="tut-example-flow">
-          <div class="tut-ex-node"><div class="tut-ex-title">1️⃣ ${L('เปิดเกมมี $0K + 1 หุ้นฟรี', '开局 $0K + 1 免费股')}</div><p>${L('คุณเลือกหุ้นฟรี <strong>น้ำเงิน 1 ใบ</strong> (ราคา $1K) ยังไม่มีเงินสด เลยทอยเต๋าได้เลย', '你挑选了 <strong>1 股蓝色免费股</strong>（股价 $1K），无现金直接掷骰')}</p><div class="tut-ex-visual"><span class="tut-pill-gold">${L('ทุน $0K · น้ำเงิน×1', '现金 $0K · 蓝×1')}</span></div></div>
+          <div class="tut-ex-node"><div class="tut-ex-title">1️⃣ ${L('เปิดเกม $0K + กระดานว่าง 0 ตึก', '开局 $0K + 棋盘 0 栋')}</div><p>${L('คุณเลือกหุ้นฟรี <strong>น้ำเงิน 1 ใบ</strong> ตอนนี้ยังไม่มีตึกเปิด (ราคา <strong>$0K</strong>) จึงยังซื้อขายไม่ได้ ต้องกดทอยเต๋า!', '你挑选了 <strong>1 股蓝色免费股</strong>；此时尚无大楼开盘（<strong>$0K</strong> 暂不可买股），直接掷骰建楼！')}</p><div class="tut-ex-visual"><span class="tut-pill-gold">${L('ทุน $0K · น้ำเงิน×1', '现金 $0K · 蓝×1')}</span></div></div>
           <div class="tut-ex-arrow">➜</div>
-          <div class="tut-ex-node"><div class="tut-ex-title">2️⃣ ${L('ทอยน้ำเงินวางติดตึกเดิม', '掷出蓝色并贴近旧楼')}</div><p>${L('วางน้ำเงินติดตึกน้ำเงินเริ่มต้น = เกิดกลุ่ม <strong>2 หลังติดกัน</strong> → ราคาหุ้นพุ่ง <code>$1K → $2K</code>!', '贴着初始蓝楼放置，组成 <strong>2 连楼群</strong> → 股价从 <code>$1K</code> 涨至 <code>$2K</code>！')}</p><div class="tut-ex-visual"><span class="tut-pill-green">${L('ราคาขึ้น $2K', '涨至 $2K')}</span></div></div>
+          <div class="tut-ex-node"><div class="tut-ex-title">2️⃣ ${L('ทอยน้ำเงินวางตึกแรกของบริษัท', '掷出蓝色建出首栋大楼')}</div><p>${L('วางน้ำเงินตึกแรกบนช่องว่าง → บริษัทน้ำเงิน <strong>เปิดตลาดที่ $1K</strong> ทันที (<code>$0K → $1K</code>)!', '将首栋蓝楼放在空格 → 蔚蓝公司立即以 <strong>$1K 正式开盘</strong>（<code>$0K → $1K</code>）！')}</p><div class="tut-ex-visual"><span class="tut-pill-green">${L('เปิดตลาด $1K', '开盘价 $1K')}</span></div></div>
           <div class="tut-ex-arrow">➜</div>
-          <div class="tut-ex-node"><div class="tut-ex-title">3️⃣ ${L('รับโบนัส + ปันผล แล้วช้อป!', '领建楼奖+分红再买股！')}</div><p>${L('ได้โบนัสตึก <strong>+$2K</strong> + ปันผลจากหุ้นฟรี <strong>+$1K</strong> = มีเงินสด <strong>$3K</strong> ใช้ซื้อหุ้นหลังวางต่อทันที!', '获建楼奖 <strong>+$2K</strong> + 免费股分红 <strong>+$1K</strong> = 立拥 <strong>$3K</strong> 建后马上可买入新股！')}</p><div class="tut-ex-visual"><span class="tut-pill-vp">${L('รวม +$3K ทันที', '实收 +$3K')}</span></div></div>
+          <div class="tut-ex-node"><div class="tut-ex-title">3️⃣ ${L('รับโบนัส + ปันผล แล้วช้อป!', '领建楼奖+分红并买股！')}</div><p>${L('ได้โบนัสตึก <strong>+$1K</strong> + ปันผลหุ้นฟรี <strong>+$1K</strong> = มีเงินสด <strong>$2K</strong> และหุ้นน้ำเงินเปิดขายให้ซื้อเพิ่มได้อีก 2 ใบทันที!', '获建楼奖 <strong>+$1K</strong> + 免费股分红 <strong>+$1K</strong> = 立拥 <strong>$2K</strong> 且蓝股立即解禁，可直接买入 2 股！')}</p><div class="tut-ex-visual"><span class="tut-pill-vp">${L('+$2K & ซื้อน้ำเงินได้!', '+$2K 并开放购股！')}</span></div></div>
         </div>
       </div>
 

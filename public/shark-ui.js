@@ -1097,6 +1097,7 @@ export function renderSharkGame(root, snapshot, ctx) {
       const price = game.prices[col] || 0;
       const isHalted = price < 1;
       const bLeft = game.buildingsLeft[col] || 0;
+      const isUnopened = isHalted && bLeft >= 15;
       const sLeft = canTrade && cartBase.valid ? cartBase.simSharesLeft[col] : game.sharesLeft[col] || 0;
       const myQty = self?.shares?.[col] || 0;
       const pct = Math.min(100, Math.round((price / S.MAX_PRICE) * 100));
@@ -1105,26 +1106,30 @@ export function renderSharkGame(root, snapshot, ctx) {
       const pendingCost = Math.abs(pending) * price;
       const pDelta = priceChanged[col] || 0;
 
-      const pendingBadgeHtml = isHalted
-        ? `<span class="shark-cart-badge is-halted">⏸ ${L(ctx, 'พักตลาด ($0K) — รอวางตึกใหม่', '停牌 ($0K) — 需新建大楼复牌')}</span>`
-        : pending > 0
-          ? `<span class="shark-cart-badge is-buy">${L(ctx, `จะซื้อ +${pending} (-$${pendingCost}K)`, `拟买 +${pending} (-$${pendingCost}K)`)}</span>`
-          : pending < 0
-            ? `<span class="shark-cart-badge is-sell">${L(ctx, `จะขาย ${pending} (+$${pendingCost}K)`, `拟卖 ${pending} (+$${pendingCost}K)`)}</span>`
-            : '';
+      const pendingBadgeHtml = isUnopened
+        ? `<span class="shark-cart-badge is-halted">⏸ ${L(ctx, 'ยังไม่เปิดตึก ($0K) — รอวางตึกแรก', '尚未建楼 ($0K) — 建楼后开放买卖')}</span>`
+        : isHalted
+          ? `<span class="shark-cart-badge is-halted">⏸ ${L(ctx, 'พักตลาด ($0K) — รอวางตึกใหม่', '停牌 ($0K) — 需新建大楼复牌')}</span>`
+          : pending > 0
+            ? `<span class="shark-cart-badge is-buy">${L(ctx, `จะซื้อ +${pending} (-$${pendingCost}K)`, `拟买 +${pending} (-$${pendingCost}K)`)}</span>`
+            : pending < 0
+              ? `<span class="shark-cart-badge is-sell">${L(ctx, `จะขาย ${pending} (+$${pendingCost}K)`, `拟卖 ${pending} (+$${pendingCost}K)`)}</span>`
+              : '';
 
       const ownLabel =
         pending !== 0
           ? `${L(ctx, 'ถือ', '持')} ${myQty} → <strong>${cap.afterQty}</strong>`
           : `${L(ctx, 'ถือ', '持')} ${myQty}`;
 
-      const maxBtnLabel = isHalted
-        ? L(ctx, 'พักตลาด', '停牌')
-        : (game.sharesLeft[col] || 0) <= 0
-          ? L(ctx, 'หมด', '售罄')
-          : cap.maxAddQty >= 1
-            ? `+${cap.maxAddQty}`
-            : L(ctx, 'เต็ม', '满额');
+      const maxBtnLabel = isUnopened
+        ? L(ctx, 'ยังไม่เปิด', '未开盘')
+        : isHalted
+          ? L(ctx, 'พักตลาด', '停牌')
+          : (game.sharesLeft[col] || 0) <= 0
+            ? L(ctx, 'หมด', '售罄')
+            : cap.maxAddQty >= 1
+              ? `+${cap.maxAddQty}`
+              : L(ctx, 'เต็ม', '满额');
 
       const priceDeltaChip =
         pDelta > 0
@@ -1188,22 +1193,29 @@ export function renderSharkGame(root, snapshot, ctx) {
       </div>
     `;
   } else if (canTrade) {
+    const allUnopened = companies.every((c) => (game.prices[c] || 0) < 1);
     const myTotalShares = companies.reduce((s, c) => s + (self?.shares?.[c] || 0), 0);
     const needsSeedCash = (self?.cash || 0) <= 0 && myTotalShares === 0;
     tradeCartBarHtml = `
       <div class="shark-cart-tip">
         💡 ${
-          needsSeedCash
+          allUnopened
             ? L(
                 ctx,
-                'เริ่มเกมเงินสด $0K — กด 🎲 ทอยลูกเต๋า เพื่อวางตึกรับโบนัสเงินทุนก้อนแรกก่อน แล้วค่อยซื้อหุ้น!',
-                '开局现金 $0K — 请先点击 🎲 掷双骰 建楼赚取第一笔启动资金，然后再购股！'
+                'ยังไม่มีตึกเปิดบนกระดาน (ซื้อหุ้นไม่ได้) — กด 🎲 ทอยลูกเต๋า เพื่อวางตึกแรกเปิดตลาด ($1K) และรับเงินทุนก้อนแรก!',
+                '棋盘尚未建造任何大楼（暂不可买股）— 请点击 🎲 掷双骰 建造首栋大楼开盘 ($1K) 并获取启动资金！'
               )
-            : L(
-                ctx,
-                'กด + / − ปรับจำนวนได้อิสระ (กดลดไม่เสียโควตา!) แล้วกดยืนยันหรือทอยเต๋าได้เลย',
-                '自由点击 + / − 调整数量（减少不消耗额度！），可直接确认或直接掷骰'
-              )
+            : needsSeedCash
+              ? L(
+                  ctx,
+                  'เริ่มเกมเงินสด $0K — กด 🎲 ทอยลูกเต๋า เพื่อวางตึกรับโบนัสเงินทุนก้อนแรกก่อน แล้วค่อยซื้อหุ้น!',
+                  '开局现金 $0K — 请先点击 🎲 掷双骰 建楼赚取第一笔启动资金，然后再购股！'
+                )
+              : L(
+                  ctx,
+                  'กด + / − ปรับจำนวนได้อิสระ (กดลดไม่เสียโควตา!) แล้วกดยืนยันหรือทอยเต๋าได้เลย',
+                  '自由点击 + / − 调整数量（减少不消耗额度！），可直接确认或直接掷骰'
+                )
         }
       </div>
     `;

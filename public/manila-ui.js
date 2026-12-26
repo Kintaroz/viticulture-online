@@ -913,9 +913,10 @@ export function renderManilaGame(root, snapshot, ctx) {
       .map((boat) => {
         const meta = M.WARE_META[boat.ware];
         const pct = calcArrivalPct(boat.position, rollsLeft);
+        const boatDocked = boat.position >= 14;
         const nextEmptySeat = boat.crew.findIndex((c) => c === null);
         const nextSeatCost = nextEmptySeat !== -1 ? meta.seats[nextEmptySeat] : null;
-        const canBoardBoat = canPlace && nextEmptySeat !== -1 && myPesos >= nextSeatCost;
+        const canBoardBoat = canPlace && !boatDocked && nextEmptySeat !== -1 && myPesos >= nextSeatCost;
         // If about to animate a dice roll, initially paint boat at prevPositions so it sails smoothly!
         const visualPos = shouldPlayRollAnim && latestRollObj?.prevPositions?.[boat.ware] !== undefined
           ? latestRollObj.prevPositions[boat.ware]
@@ -965,8 +966,9 @@ export function renderManilaGame(root, snapshot, ctx) {
               : `<span class="manila-finish-pill is-wrecked">🔧 ${L(ctx, `ล่มเข้าอู่ (หยุดช่อง ${boat.position})`, `失事进厂 (停于第${boat.position}格)`)}</span>`
           : '';
 
-        const boardBtnLabel =
-          nextEmptySeat === -1
+        const boardBtnLabel = boatDocked
+          ? L(ctx, '⚓ ถึงท่าแล้ว', '⚓ 已进港')
+          : nextEmptySeat === -1
             ? L(ctx, 'เต็มแล้ว', '已满员')
             : canPlace && myPesos < nextSeatCost
               ? L(ctx, `💸 เงินไม่พอ (${nextSeatCost} เปโซ)`, `💸 现金不足 (${nextSeatCost})`)
@@ -1634,6 +1636,7 @@ function renderManilaActionPanel(el, game, self, isMyAction, isBotThinking, acti
     let legalCount = 0;
     let minOpenCost = Infinity;
     for (const b of game.boats || []) {
+      if (b.position >= 14) continue;
       const idx = b.crew.findIndex((c) => c === null);
       if (idx !== -1) {
         const cost = M.WARE_META[b.ware].seats[idx];
@@ -1721,13 +1724,15 @@ function renderManilaActionPanel(el, game, self, isMyAction, isBotThinking, acti
 
     const rows = game.boats
       .map((b) => {
-        const delta = manilaNavDraft.moves[b.ware] || 0;
+        const isDocked = b.position >= 14;
+        const delta = isDocked ? 0 : manilaNavDraft.moves[b.ware] || 0;
         const nextPos = Math.max(0, Math.min(14, b.position + delta));
-        const canMinus = (delta > 0 || rem > 0) && b.position + delta > 0;
-        const canPlus = (delta < 0 || rem > 0) && b.position + delta < 14;
+        const canMinus = !isDocked && (delta > 0 || rem > 0) && b.position + delta > 0;
+        const canPlus = !isDocked && (delta < 0 || rem > 0) && b.position + delta < 14;
+        const posInfo = isDocked ? `⚓ ${L(ctx, 'ถึงท่าแล้ว', '已进港')}` : `${b.position} → ${nextPos}`;
         return `
-          <div class="manila-setup-boat-row active">
-            <strong>${ctx.escapeHtml(wareLabel(b.ware, ctx))} (${b.position} → ${nextPos})</strong>
+          <div class="manila-setup-boat-row ${isDocked ? '' : 'active'}">
+            <strong>${ctx.escapeHtml(wareLabel(b.ware, ctx))} (${posInfo})</strong>
             <div class="manila-pos-stepper">
               <button type="button" class="btn btn-sm btn-outline" data-nav-step="${b.ware}:-1" ${canMinus ? '' : 'disabled'}>−1</button>
               <span>${delta > 0 ? `+${delta}` : delta}</span>
@@ -1765,12 +1770,40 @@ function renderManilaActionPanel(el, game, self, isMyAction, isBotThinking, acti
 
   // PIRATE BOARDING (AFTER ROLL 2)
   if (game.phase === 'pirate_board') {
-    const elig = game.pendingPirateBoard?.eligibleWares || [];
+    const pend = game.pendingPirateBoard || {};
+    const elig = pend.eligibleWares || [];
+    const protectedSeats = pend.protectedSeats || {};
+    const boardOptionsHtml = elig
+      .map((w) => {
+        const boat = (game.boats || []).find((b) => b.ware === w);
+        const hasOpen = !boat || boat.crew.some((c) => c === null);
+        if (hasOpen) {
+          return `<button type="button" class="btn btn-sm btn-primary" data-pboard="${w}">🏴‍☠️ ${L(ctx, 'ขึ้นเรือ', '登上')} ${ctx.escapeHtml(wareLabel(w, ctx))}</button>`;
+        }
+        const kickBtns = boat.crew
+          .map((pid, idx) => {
+            const seatPl = game.players.find((p) => p.id === pid);
+            const seatName = ctx.escapeHtml(ctx.localizeText?.(seatPl?.name || '') || seatPl?.name || '');
+            const isProtected = (protectedSeats[w] || []).includes(idx);
+            return isProtected
+              ? `<button type="button" class="btn btn-sm btn-outline" data-pboard-kick="${w}:${idx}" disabled>🛡️ ${L(ctx, 'กัปตัน (เตะไม่ได้)', '船长（不可踢）')} (#${idx + 1})</button>`
+              : `<button type="button" class="btn btn-sm btn-primary" data-pboard-kick="${w}:${idx}">🥾 ${L(ctx, 'เตะ', '踢下')} ${seatName} (#${idx + 1})</button>`;
+          })
+          .join('');
+        return `
+          <div class="manila-setup-boat-row active" style="width:100%;flex-direction:column;align-items:stretch;gap:6px">
+            <strong>🏴‍☠️ ${ctx.escapeHtml(wareLabel(w, ctx))} — ${L(ctx, 'เรือเต็มแล้ว เลือกเตะลูกเรือ 1 คนตกน้ำ:', '船已满员，选择 1 名船员踢下船：')}</strong>
+            <div class="manila-chip-row">${kickBtns}</div>
+          </div>
+        `;
+      })
+      .join('');
+
     el.innerHTML = `
       <div class="manila-card-hdr">🏴‍☠️ ${L(ctx, 'โจรสลัดบุกขึ้นเรือ! (ช่อง 13)', '海盗登船！（13格）')}</div>
-      <div style="font-size:0.84rem;margin-bottom:8px">${L(ctx, 'เลือกขึ้นเรือที่จอดช่อง 13 ฟรี (การันตีเข้าท่ารอบหน้า!) หรือเฝ้าเรือโจรสลัดต่อ', '可免费登上停在 13 格的货船，或继续留守海盗船')}</div>
+      <div style="font-size:0.84rem;margin-bottom:8px">${L(ctx, 'เลือกขึ้นเรือที่จอดช่อง 13 ฟรี (หากเรือเต็มสามารถเลือกเตะลูกเรือคนอื่นลงน้ำแทนที่ได้!) หรือเฝ้าเรือโจรสลัดต่อ', '可免费登上停在 13 格的货船（若船已满可踢下他人的船员顶替！），或继续留守海盗船')}</div>
       <div class="manila-chip-row">
-        ${elig.map((w) => `<button type="button" class="btn btn-sm btn-primary" data-pboard="${w}">🏴‍☠️ ${L(ctx, 'ขึ้นเรือ', '登上')} ${ctx.escapeHtml(wareLabel(w, ctx))}</button>`).join('')}
+        ${boardOptionsHtml}
         <button type="button" class="btn btn-sm btn-outline" data-pboard="">${L(ctx, 'ไม่ขึ้น (เฝ้าต่อ)', '留守海盗船')}</button>
       </div>
     `;
@@ -1778,6 +1811,14 @@ function renderManilaActionPanel(el, game, self, isMyAction, isBotThinking, acti
       b.onclick = () => {
         ctx.SFX.swordStrike?.();
         ctx.sendAction({ type: 'pirate_board', ware: b.dataset.pboard || null });
+      };
+    });
+    el.querySelectorAll('[data-pboard-kick]').forEach((b) => {
+      b.onclick = () => {
+        if (b.disabled) return;
+        const [ware, idxStr] = b.dataset.pboardKick.split(':');
+        ctx.SFX.swordStrike?.();
+        ctx.sendAction({ type: 'pirate_board', ware, kickSeatIndex: Number(idxStr) });
       };
     });
     return;

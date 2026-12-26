@@ -409,22 +409,14 @@ export function createSharkGame(
   const mode = normalizeSharkMode(sharkMode);
   const ordered = randomizeOrder ? shuffle(lobbyPlayers) : [...lobbyPlayers];
 
-  // Seed 1 starting building per company in each of the 4 outer zones so all 4 companies open at $1K IPO!
+  // Start with a completely empty 10x10 city grid (all 4 companies begin unopened at $0K until their 1st building is placed)
   const grid = createEmptyGrid();
-  const seedCoords = [
-    [1, 1], // Zone 1
-    [1, 8], // Zone 2
-    [8, 1], // Zone 3
-    [8, 8], // Zone 4
-  ];
-  const seedOrder = shuffle(SHARK_COMPANIES);
-  const buildingsLeft = { red: SHARK_MAX_BUILDINGS, blue: SHARK_MAX_BUILDINGS, green: SHARK_MAX_BUILDINGS, yellow: SHARK_MAX_BUILDINGS };
-  for (let i = 0; i < 4; i++) {
-    const [sr, sc] = seedCoords[i];
-    grid[sr][sc] = seedOrder[i];
-    buildingsLeft[seedOrder[i]] -= 1;
-  }
-
+  const buildingsLeft = {
+    red: SHARK_MAX_BUILDINGS,
+    blue: SHARK_MAX_BUILDINGS,
+    green: SHARK_MAX_BUILDINGS,
+    yellow: SHARK_MAX_BUILDINGS,
+  };
   const analysis = analyzeSharkGrid(grid);
 
   const state = {
@@ -470,7 +462,7 @@ export function createSharkGame(
 
   addSharkLog(
     state,
-    `🦈 เริ่มเกม Shark (${SHARK_MODES[mode].name})! เปิดตลาดหุ้นทั้ง 4 บริษัทที่ $1K • ทุกคนเริ่มด้วยเงินสด $${SHARK_STARTING_CASH}K • 🎁 เลือกหุ้นฟรีคนละ 1 ใบเริ่มจาก ${ordered[0].name} วนตามเข็มนาฬิกา`
+    `🦈 เริ่มเกม Shark (${SHARK_MODES[mode].name})! กระดานเริ่มว่างเปล่า (ยังไม่มีตึกเปิด • ราคา $0K) • ทุกคนเริ่มด้วยเงินสด $${SHARK_STARTING_CASH}K • 🎁 เลือกหุ้นฟรีคนละ 1 ใบเริ่มจาก ${ordered[0].name} วนตามเข็มนาฬิกา`
   );
   return state;
 }

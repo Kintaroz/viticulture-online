@@ -53,6 +53,7 @@ import {
   computeManilaBotAction,
   createManilaGame,
   getManilaCurrentPlayer,
+  getManilaLegalPlacements,
   sanitizeManilaStateForPlayer,
 } from './manila.js';
 import {
@@ -3184,6 +3185,128 @@ function testManilaEngineFullRulesAndBotBenchmark() {
   assert.equal(vg.phase, 'auction');
   assert.equal(vg.voyage, 2);
 
+  // Docked boat (>=14) cannot be boarded OR moved by a Navigator!
+  const gd = createManilaGame(
+    [
+      { id: 'p1', name: 'P1', color: 'red' },
+      { id: 'p2', name: 'P2', color: 'blue' },
+      { id: 'p3', name: 'P3', color: 'green' },
+    ],
+    { randomizeOrder: false }
+  );
+  applyManilaAction(gd, 'p1', { type: 'pass_bid' });
+  applyManilaAction(gd, 'p2', { type: 'pass_bid' });
+  applyManilaAction(gd, 'p3', { type: 'pass_bid' });
+  applyManilaAction(gd, 'p1', {
+    type: 'setup_voyage',
+    buyWare: null,
+    boats: [
+      { ware: 'jade', startPos: 5 },
+      { ware: 'silk', startPos: 4 },
+      { ware: 'nutmeg', startPos: 0 },
+    ],
+  });
+  // p1 claims pilot_small while Jade is still sailing, then Jade reaches harbor (14) before sub-round 2/3!
+  applyManilaAction(gd, 'p1', { type: 'place_accomplice', target: 'space', spaceId: 'pilot_small' });
+  gd.boats[0].position = 14;
+  const p2Legal = getManilaLegalPlacements(gd, gd.players[1]);
+  assert.ok(
+    !p2Legal.some((m) => m.target === 'boat' && m.ware === 'jade'),
+    'Docked boat (>=14) must be excluded from getManilaLegalPlacements'
+  );
+  assert.throws(
+    () => applyManilaAction(gd, 'p2', { type: 'place_accomplice', target: 'boat', ware: 'jade' }),
+    /ถึงท่าเรือแล้ว/,
+    'Cannot board a boat that has already reached Manila harbor'
+  );
+  while (gd.phase !== 'navigator') {
+    const cur = getManilaCurrentPlayer(gd);
+    if (gd.phase === 'place') applyManilaAction(gd, cur.id, { type: 'pass_place' });
+    else if (gd.phase === 'roll') applyManilaAction(gd, cur.id, { type: 'roll_dice' });
+    else if (gd.phase === 'pirate_board') applyManilaAction(gd, cur.id, { type: 'pirate_board', ware: null });
+  }
+  assert.throws(
+    () => applyManilaAction(gd, 'p1', { type: 'navigate', moves: [{ ware: 'jade', delta: -1 }] }),
+    /ถึงท่าเรือแล้ว/,
+    'Navigator must not move a boat that has already reached Manila harbor'
+  );
+  if (gd.boats[1].position < 14) {
+    applyManilaAction(gd, 'p1', { type: 'navigate', moves: [{ ware: 'silk', delta: 1 }] });
+    assert.equal(gd.phase, 'roll', 'Navigator can still adjust undocked boats cleanly');
+  }
+
+  // Roll 2 space-13 Pirate Boarding kick-off on a FULL boat + Captain seat protection from Mate:
+  const gd2 = createManilaGame(
+    [
+      { id: 'p1', name: 'P1', color: 'red' },
+      { id: 'p2', name: 'P2', color: 'blue' },
+      { id: 'p3', name: 'P3', color: 'green' },
+    ],
+    { randomizeOrder: false }
+  );
+  applyManilaAction(gd2, 'p1', { type: 'pass_bid' });
+  applyManilaAction(gd2, 'p2', { type: 'pass_bid' });
+  applyManilaAction(gd2, 'p3', { type: 'pass_bid' });
+  applyManilaAction(gd2, 'p1', {
+    type: 'setup_voyage',
+    buyWare: null,
+    boats: [
+      { ware: 'jade', startPos: 5 },
+      { ware: 'silk', startPos: 4 },
+      { ware: 'nutmeg', startPos: 0 },
+    ],
+  });
+  // Sub-round 1 (3p: 2 turns each): p1=captain, p2=mate, fill jade seats with [p3, p1, p3, p3]
+  applyManilaAction(gd2, 'p1', { type: 'place_accomplice', target: 'space', spaceId: 'pirate_captain' });
+  applyManilaAction(gd2, 'p2', { type: 'place_accomplice', target: 'space', spaceId: 'pirate_mate' });
+  applyManilaAction(gd2, 'p3', { type: 'place_accomplice', target: 'boat', ware: 'jade' });
+  applyManilaAction(gd2, 'p1', { type: 'place_accomplice', target: 'boat', ware: 'jade' });
+  applyManilaAction(gd2, 'p2', { type: 'pass_place' });
+  applyManilaAction(gd2, 'p3', { type: 'place_accomplice', target: 'boat', ware: 'jade' });
+  applyManilaAction(gd2, 'p1', { type: 'roll_dice' });
+  // Sub-round 2: p3 takes 4th seat on jade -> jade crew is full: [p3, p1, p3, p3]
+  applyManilaAction(gd2, 'p1', { type: 'pass_place' });
+  applyManilaAction(gd2, 'p2', { type: 'pass_place' });
+  applyManilaAction(gd2, 'p3', { type: 'place_accomplice', target: 'boat', ware: 'jade' });
+  const origRand2 = Math.random;
+  try {
+    gd2.boats[0].position = 10;
+    gd2.boats[1].position = 4;
+    gd2.boats[2].position = 0;
+    Math.random = () => 0.45; // die = 3 -> jade lands at exact 13!
+    applyManilaAction(gd2, 'p1', { type: 'roll_dice' });
+  } finally {
+    Math.random = origRand2;
+  }
+  assert.equal(gd2.phase, 'pirate_board', 'Full boat at 13 after Roll 2 must trigger pirate_board');
+  assert.ok(gd2.pendingPirateBoard.eligibleWares.includes('jade'), 'Full jade boat must be eligible for kick-off');
+  assert.equal(gd2.pendingPirateBoard.pirateStep, 1);
+  assert.throws(
+    () => applyManilaAction(gd2, 'p1', { type: 'pirate_board', ware: 'jade' }),
+    /กรุณาเลือกตำแหน่งลูกเรือที่จะเตะออก/,
+    'Must select kickSeatIndex when boat is full'
+  );
+  const botBoard = computeManilaBotAction(gd2, 'p1');
+  assert.equal(botBoard.type, 'pirate_board');
+  assert.equal(botBoard.ware, 'jade');
+  assert.equal(gd2.boats[0].crew[botBoard.kickSeatIndex], 'p3', 'Bot must kick opponent (p3), not own seat');
+
+  // Captain p1 kicks p3 at seat 0 -> promotes p2 to Mate step 2 with seat 0 protected!
+  applyManilaAction(gd2, 'p1', { type: 'pirate_board', ware: 'jade', kickSeatIndex: 0 });
+  assert.equal(gd2.boats[0].crew[0], 'p1');
+  assert.equal(gd2.phase, 'pirate_board');
+  assert.equal(gd2.pendingPirateBoard.playerId, 'p2');
+  assert.equal(gd2.pendingPirateBoard.pirateStep, 2);
+  assert.throws(
+    () => applyManilaAction(gd2, 'p2', { type: 'pirate_board', ware: 'jade', kickSeatIndex: 0 }),
+    /ห้ามเตะกัปตัน/,
+    'Second pirate must not kick Pirate Captain off the boat they just boarded'
+  );
+  applyManilaAction(gd2, 'p2', { type: 'pirate_board', ware: 'jade', kickSeatIndex: 2 });
+  assert.equal(gd2.boats[0].crew[2], 'p2');
+  assert.equal(gd2.phase, 'place', 'Advances to sub-round 3 placement after both pirates act');
+  assert.equal(gd2.placementSubRound, 3);
+
   // 4-tier bot benchmark (20 full 4p games)
   const totals = { easy: 0, normal: 0, hard: 0, master: 0 };
   const N = 20;
@@ -3220,9 +3343,11 @@ function testSharkEngineFullRulesAndBotBenchmark() {
   assert.equal(g.phase, 'initial_pick', 'Shark opens with each player picking 1 free share');
   assert.equal(g.players[0].cash, 0, 'Official Shark starts with $0K cash');
   assert.equal(SHARK_SHARES_PER_COMPANY, 22, '22 share cards per company (88 total)');
+  assert.ok(g.grid.flat().every((c) => c === null), 'Shark starts with an empty board (0 buildings)');
   for (const col of SHARK_COMPANIES) {
     assert.equal(g.sharesLeft[col], 22);
-    assert.equal(g.prices[col], 1);
+    assert.equal(g.buildingsLeft[col], 15, 'All 15 buildings start unused when board begins empty');
+    assert.equal(g.prices[col], 0, 'Unopened companies start at $0K');
   }
   // Only the first player (banker) may pick first; wrong order / invalid actions are rejected
   assert.throws(() => applySharkAction(g, 'p2', { type: 'pick_initial_share', company: 'red' }));
@@ -3242,8 +3367,26 @@ function testSharkEngineFullRulesAndBotBenchmark() {
   assert.equal(g.sharesLeft.green, 21);
   assert.equal(g.players[0].cash, 0);
 
-  // Give p1 $15K to test buy limit + same-phase +/- quota refund + batch execute_trade!
+  // Unopened ($0K) companies cannot be bought or sold until a building opens on the board!
   g.players[0].cash = 15;
+  assert.throws(
+    () => applySharkAction(g, 'p1', { type: 'buy_shares', company: 'red', qty: 1 }),
+    /พักการซื้อขาย/,
+    'Cannot buy unopened company shares when no building exists on the board'
+  );
+  assert.throws(
+    () => applySharkAction(g, 'p1', { type: 'sell_shares', company: 'yellow', qty: 1 }),
+    /พักการซื้อขาย/,
+    'Cannot sell unopened company shares when no building exists on the board'
+  );
+  // Open red/blue/green ($1K each) to test buy limit + same-phase +/- quota refund + batch execute_trade!
+  g.grid[1][1] = 'red';
+  g.grid[1][8] = 'blue';
+  g.grid[8][1] = 'green';
+  g.buildingsLeft.red = 14;
+  g.buildingsLeft.blue = 14;
+  g.buildingsLeft.green = 14;
+  g.prices = { red: 1, blue: 1, green: 1, yellow: 0 };
   applySharkAction(g, 'p1', { type: 'buy_shares', company: 'red', qty: 3 });
   assert.equal(g.turnBuysUsed, 3);
   assert.equal(g.players[0].shares.red, 3);
@@ -3273,6 +3416,9 @@ function testSharkEngineFullRulesAndBotBenchmark() {
     applySharkAction(gShareOut, pl.id, { type: 'pick_initial_share', company: 'yellow' });
   }
   gShareOut.players[0].cash = 5;
+  gShareOut.grid[1][1] = 'red';
+  gShareOut.buildingsLeft.red = 14;
+  gShareOut.prices.red = 1;
   gShareOut.sharesLeft = { red: 1, blue: 0, green: 0, yellow: 0 };
   applySharkAction(gShareOut, 'p1', { type: 'buy_shares', company: 'red', qty: 1 });
   assert.equal(gShareOut.sharesLeft.red, 0);

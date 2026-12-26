@@ -568,8 +568,9 @@ export function getManilaLegalPlacements(state, player) {
   const moves = [];
   const pesos = player.pesos;
 
-  // 1. Boats: next empty seat only
+  // 1. Boats: next empty seat only (cannot board boats that have already reached Manila harbor >= 14)
   for (const boat of state.boats) {
+    if (boat.position >= 14) continue;
     const nextSeatIdx = boat.crew.findIndex((c) => c === null);
     if (nextSeatIdx !== -1) {
       const cost = MANILA_WARE_META[boat.ware].seats[nextSeatIdx];
@@ -828,6 +829,7 @@ export function applyManilaAction(state, playerId, action) {
       if (action.target === 'boat') {
         const boat = state.boats.find((b) => b.ware === action.ware);
         if (!boat) throw new Error('ไม่พบเรือสินค้าลำนี้ในเที่ยวปัจจุบัน');
+        if (boat.position >= 14) throw new Error('เรือลำนี้ถึงท่าเรือแล้ว ไม่สามารถขึ้นเรือได้');
         const nextIdx = boat.crew.findIndex((c) => c === null);
         if (nextIdx === -1) throw new Error('เรือลำนี้เต็มแล้ว');
         const cost = MANILA_WARE_META[boat.ware].seats[nextIdx];
@@ -917,6 +919,7 @@ export function applyManilaAction(state, playerId, action) {
       const boat = state.boats.find((b) => b.ware === m.ware);
       const delta = Number(m.delta);
       if (!boat) throw new Error('ไม่พบเรือที่เลือก');
+      if (boat.position >= 14) throw new Error('เรือลำนี้ถึงท่าเรือแล้ว ต้นหนไม่สามารถขยับได้');
       if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > pend.maxSteps) {
         throw new Error('ระยะขยับเรือไม่ถูกต้อง');
       }
@@ -1002,14 +1005,16 @@ export function applyManilaAction(state, playerId, action) {
     }
 
     if (state.rollsDone === 2) {
-      // Check Pirate Boarding: boat at exact 13 with open crew seat + pirate available
-      const boardable = state.boats.filter((b) => b.position === 13 && b.crew.some((c) => c === null));
+      // Check Pirate Boarding: ANY boat at exact 13 with pirate available (free seat OR kick off on full boat)
+      const boardable = state.boats.filter((b) => b.position === 13);
       if (boardable.length > 0 && state.boardSpaces.pirate_captain) {
         state.phase = 'pirate_board';
         state.pendingPirateBoard = {
           playerId: state.boardSpaces.pirate_captain,
           slot: 'pirate_captain',
+          pirateStep: 1,
           eligibleWares: boardable.map((b) => b.ware),
+          protectedSeats: {},
         };
         addManilaLog(state, `🏴‍☠️ เรือจอดที่ช่อง 13! กัปตันโจรสลัดเลือกบุกขึ้นเรือได้`);
         return state;
@@ -1039,32 +1044,94 @@ export function applyManilaAction(state, playerId, action) {
     if (action.type !== 'pirate_board') throw new Error('โจรสลัดต้องเลือกเรือที่จะบุกขึ้นหรือข้าม');
     const pend = state.pendingPirateBoard;
     const ware = action.ware || null;
+    const nextProtectedSeats = { ...(pend.protectedSeats || {}) };
+
     if (ware) {
       if (!pend.eligibleWares.includes(ware)) throw new Error('เรือลำนี้ไม่สามารถบุกขึ้นได้');
       const boat = state.boats.find((b) => b.ware === ware);
-      const seatIdx = boat.crew.findIndex((c) => c === null);
-      if (seatIdx === -1) throw new Error('เรือลำนี้ไม่มีที่ว่าง');
-      boat.crew[seatIdx] = player.id;
+      const openIdx = boat.crew.findIndex((c) => c === null);
+      let boardedSeatIdx = -1;
+      let kickedPlayer = null;
+
+      if (openIdx !== -1) {
+        if (action.kickSeatIndex !== undefined && action.kickSeatIndex !== null) {
+          throw new Error('เรือยังมีที่ว่าง ต้องขึ้นนั่งช่องว่างก่อนเตะลูกเรือ');
+        }
+        boardedSeatIdx = openIdx;
+        boat.crew[openIdx] = player.id;
+      } else {
+        const kickIdx = Number(action.kickSeatIndex);
+        if (
+          action.kickSeatIndex === undefined ||
+          action.kickSeatIndex === null ||
+          !Number.isInteger(kickIdx) ||
+          kickIdx < 0 ||
+          kickIdx >= boat.crew.length
+        ) {
+          throw new Error('เรือเต็มแล้ว กรุณาเลือกตำแหน่งลูกเรือที่จะเตะออก');
+        }
+        const prot = pend.protectedSeats?.[ware] || [];
+        if (prot.includes(kickIdx)) {
+          throw new Error('ลูกเรือโจรสลัดห้ามเตะกัปตันโจรสลัดที่เพิ่งบุกขึ้นเรือออก');
+        }
+        kickedPlayer = getManilaPlayer(state, boat.crew[kickIdx]);
+        boardedSeatIdx = kickIdx;
+        boat.crew[kickIdx] = player.id;
+      }
+
+      if ((pend.pirateStep || 1) === 1) {
+        nextProtectedSeats[ware] = [...(nextProtectedSeats[ware] || []), boardedSeatIdx];
+      }
+
       state.boardSpaces[pend.slot] = null;
       // Promote Mate to Captain if Captain boarded
       if (pend.slot === 'pirate_captain' && state.boardSpaces.pirate_mate) {
         state.boardSpaces.pirate_captain = state.boardSpaces.pirate_mate;
         state.boardSpaces.pirate_mate = null;
       }
-      addManilaLog(state, `🏴‍☠️ โจรสลัด ${player.name} บุกขึ้นเรือ${MANILA_WARE_META[ware].short}!`);
+
+      state.eventSeq = (state.eventSeq || 0) + 1;
+      const msg = kickedPlayer
+        ? `🏴‍☠️ โจรสลัด ${player.name} เตะ ${kickedPlayer.name} ตกน้ำ แล้วเสียบขึ้นเรือ${MANILA_WARE_META[ware].short} ช่อง #${boardedSeatIdx + 1}!`
+        : `🏴‍☠️ โจรสลัด ${player.name} บุกขึ้นเรือ${MANILA_WARE_META[ware].short} ช่อง #${boardedSeatIdx + 1}!`;
+      state.lastEvent = {
+        seq: state.eventSeq,
+        kind: 'place_boat',
+        playerId: player.id,
+        playerName: player.name,
+        playerColor: player.color,
+        ware,
+        seatIndex: boardedSeatIdx,
+        cost: 0,
+        text: msg,
+      };
+      addManilaLog(state, msg);
     } else {
       addManilaLog(state, `🏴‍☠️ โจรสลัด ${player.name} เลือกเฝ้าเรือโจรสลัดต่อ`);
     }
 
-    // Check if there is still another pirate & another open seat on a pos-13 boat
-    const remainingBoardable = state.boats.filter((b) => b.position === 13 && b.crew.some((c) => c === null));
-    if (pend.slot === 'pirate_captain' && remainingBoardable.length > 0) {
-      const nextPirateSlot = ware ? (state.boardSpaces.pirate_captain ? 'pirate_captain' : null) : state.boardSpaces.pirate_mate ? 'pirate_mate' : null;
-      if (nextPirateSlot && state.boardSpaces[nextPirateSlot]) {
+    // Check if the 2nd pirate (Mate) still exists & has a valid seat/kick target on a pos-13 boat
+    if ((pend.pirateStep || 1) === 1) {
+      const nextPirateSlot = ware
+        ? state.boardSpaces.pirate_captain
+          ? 'pirate_captain'
+          : null
+        : state.boardSpaces.pirate_mate
+          ? 'pirate_mate'
+          : null;
+      const remainingBoardable = state.boats.filter(
+        (b) =>
+          b.position === 13 &&
+          (b.crew.some((c) => c === null) ||
+            b.crew.some((c, idx) => c !== null && !(nextProtectedSeats[b.ware] || []).includes(idx)))
+      );
+      if (nextPirateSlot && state.boardSpaces[nextPirateSlot] && remainingBoardable.length > 0) {
         state.pendingPirateBoard = {
           playerId: state.boardSpaces[nextPirateSlot],
           slot: nextPirateSlot,
+          pirateStep: 2,
           eligibleWares: remainingBoardable.map((b) => b.ware),
+          protectedSeats: nextProtectedSeats,
         };
         return state;
       }
@@ -1455,20 +1522,38 @@ export function computeManilaBotAction(state, playerId, difficultyOverride = nul
 
   // 5. PIRATE BOARDING AFTER ROLL 2
   if (state.phase === 'pirate_board') {
-    const elig = state.pendingPirateBoard.eligibleWares;
-    let bestWare = null;
+    const elig = state.pendingPirateBoard.eligibleWares || [];
+    const protectedSeats = state.pendingPirateBoard.protectedSeats || {};
+    let bestAction = { type: 'pirate_board', ware: null };
     let bestVal = isEasy ? 3 : 6; // baseline value of staying for Roll 3 plunder
     for (const w of elig) {
       const boat = state.boats.find((b) => b.ware === w);
-      const crewAfter = boat.crew.filter(Boolean).length + 1;
-      // Boat at 13 is 100% guaranteed to reach 14 on Roll 3 (min die is 1)!
-      const guaranteedPay = MANILA_WARE_META[w].payout / crewAfter;
-      if (guaranteedPay > bestVal) {
-        bestVal = guaranteedPay;
-        bestWare = w;
+      if (!boat) continue;
+      const openIdx = boat.crew.findIndex((c) => c === null);
+      if (openIdx !== -1) {
+        const crewAfter = boat.crew.filter(Boolean).length + 1;
+        // Boat at 13 is 100% guaranteed to reach 14 on Roll 3 (min die is 1)!
+        const guaranteedPay = MANILA_WARE_META[w].payout / crewAfter;
+        if (guaranteedPay > bestVal) {
+          bestVal = guaranteedPay;
+          bestAction = { type: 'pirate_board', ware: w };
+        }
+      } else {
+        // Full boat: kick a non-protected opponent off to grab their guaranteed seat!
+        const prot = protectedSeats[w] || [];
+        const seatPayout = MANILA_WARE_META[w].payout / boat.crew.length;
+        for (let idx = 0; idx < boat.crew.length; idx++) {
+          const occId = boat.crew[idx];
+          if (!occId || occId === player.id || prot.includes(idx)) continue;
+          const val = seatPayout + (isMaster ? 4 : isHard ? 2.5 : 1);
+          if (val > bestVal) {
+            bestVal = val;
+            bestAction = { type: 'pirate_board', ware: w, kickSeatIndex: idx };
+          }
+        }
       }
     }
-    return { type: 'pirate_board', ware: bestWare };
+    return bestAction;
   }
 
   // 6. NAVIGATOR (PILOT) BEFORE ROLL 3
@@ -1514,12 +1599,15 @@ export function computeManilaBotAction(state, playerId, difficultyOverride = nul
     let bestScore = evalBoatPositions(basePos);
 
     if (isEasy) {
-      const rb = state.boats[Math.floor(Math.random() * state.boats.length)];
+      const activeBoats = state.boats.filter((b) => b.position < 14);
+      if (activeBoats.length === 0) return { type: 'navigate', moves: [] };
+      const rb = activeBoats[Math.floor(Math.random() * activeBoats.length)];
       return { type: 'navigate', moves: [{ ware: rb.ware, delta: 1 }] };
     }
 
-    // Enumerate all single-boat moves (±1..±maxSteps)
+    // Enumerate all single-boat moves (±1..±maxSteps) — boats already at harbor (>=14) cannot be moved
     for (const b of state.boats) {
+      if (b.position >= 14) continue;
       for (let d = -maxSteps; d <= maxSteps; d++) {
         if (d === 0) continue;
         const nextPos = { ...basePos, [b.ware]: Math.max(0, Math.min(14, b.position + d)) };
@@ -1533,7 +1621,9 @@ export function computeManilaBotAction(state, playerId, difficultyOverride = nul
     // For Large Pilot (maxSteps=2), also enumerate all 2-boat (±1, ±1) combinations!
     if (maxSteps === 2) {
       for (let i = 0; i < state.boats.length; i++) {
+        if (state.boats[i].position >= 14) continue;
         for (let j = i + 1; j < state.boats.length; j++) {
+          if (state.boats[j].position >= 14) continue;
           for (const d1 of [-1, 1]) {
             for (const d2 of [-1, 1]) {
               const b1 = state.boats[i];
