@@ -3,6 +3,7 @@
 let sharkFeedMode = 'all';
 let sharkDismissedGameOver = false;
 let sharkChosenWildCompany = 'red';
+let sharkPickerRollSeq = -1;
 let sharkPrevVersion = -1;
 let sharkPrevRoomCode = null;
 let sharkPrevRollSeq = -1;
@@ -33,6 +34,7 @@ export function resetSharkUiState() {
   sharkFeedMode = 'all';
   sharkDismissedGameOver = false;
   sharkChosenWildCompany = 'red';
+  sharkPickerRollSeq = -1;
   sharkPrevVersion = -1;
   sharkPrevRoomCode = null;
   sharkPrevRollSeq = -1;
@@ -63,8 +65,8 @@ function formatCompFace(face, ctx) {
   if (!face) return { label: '—', icon: '🎲', bg: '#1e293b' };
   const S = ctx.CONFIG.SHARK;
   if (face === 'any') return { label: L(ctx, 'เลือกอิสระ', '任选公司'), icon: '★', bg: '#b45309' };
-  if (face === 'black') return { label: L(ctx, 'ตึกดำ', '黑塔'), icon: '⬛', bg: '#0f172a' };
-  if (face === 'gray') return { label: L(ctx, 'ตึกเทา', '灰塔'), icon: '⬜', bg: '#475569' };
+  if (face === 'black') return { label: L(ctx, 'ดำ / 4 สี', '黑塔 / 4色'), icon: '⬛', bg: '#0f172a' };
+  if (face === 'gray') return { label: L(ctx, 'เทา / 4 สี', '灰塔 / 4色'), icon: '⬜', bg: '#475569' };
   const meta = S.COMPANY_META?.[face];
   return {
     label: compShort(face, ctx),
@@ -244,7 +246,7 @@ function analyzeClientGrid(grid, companies) {
   return { components, compIdAt, prices };
 }
 
-function computeClientLegalMap(game, pieceType, companies) {
+function computeClientLegalMap(game, pieceType, companies, allowFallback = true) {
   const map = new Map();
   let fellBackToAnyZone = false;
   if (!game || game.phase !== 'place_building' || !game.lastRoll || !pieceType) {
@@ -330,7 +332,7 @@ function computeClientLegalMap(game, pieceType, companies) {
     }
   };
   scan(true);
-  if (map.size === 0) {
+  if (allowFallback && map.size === 0) {
     fellBackToAnyZone = true;
     scan(false);
   }
@@ -351,7 +353,7 @@ function triggerSharkDiceRollAnimation(root, game, ctx) {
     game.sharkMode === 'modern'
       ? ['red', 'blue', 'green', 'yellow', 'black', 'gray']
       : ['red', 'blue', 'green', 'yellow', 'any'];
-  const zonePool = ['1', '2', '3', '4', 'shark', 'any'];
+  const zonePool = ['1', '2', '3', '4', 'shark', 'shark'];
   const rollerName = ctx.localizeText?.(roll.playerName || '') || roll.playerName || '';
 
   const overlay = document.createElement('div');
@@ -938,22 +940,51 @@ export function renderSharkGame(root, snapshot, ctx) {
     ? L(ctx, '🔔 ตาคุณแล้ว! — Shark', '🔔 轮到你了！ — 鲨鱼大亨')
     : L(ctx, `รอบที่ ${game.round} — Shark`, `第 ${game.round} 轮 — 鲨鱼大亨`);
 
-  // Determine which piece type is active when placing
+  // Determine which piece type is active when placing (2022 Black/Gray also permit choosing any of the 4 companies!)
   let activePieceType = null;
   let needsWildCompanyPicker = false;
+  let allowBoardFallback = true;
+  let pickerOptions = [];
   const wildLegalCounts = {};
   if (game.phase === 'place_building' && game.lastRoll) {
     const cf = game.lastRoll.companyFace;
-    if (cf === 'any') {
+    if (cf === 'any' || cf === 'black' || cf === 'gray') {
       needsWildCompanyPicker = true;
-      for (const col of companies) {
-        wildLegalCounts[col] = game.buildingsLeft[col] > 0 ? computeClientLegalMap(game, col, companies).map.size : 0;
+      pickerOptions =
+        cf === 'black'
+          ? [...((game.specialLeft?.black || 0) > 0 ? ['black'] : []), ...companies]
+          : cf === 'gray'
+            ? [...((game.specialLeft?.gray || 0) > 0 ? ['gray'] : []), ...companies]
+            : [...companies];
+      const inZoneCounts = {};
+      for (const opt of pickerOptions) {
+        const hasSupply =
+          opt === 'black'
+            ? (game.specialLeft?.black || 0) > 0
+            : opt === 'gray'
+              ? (game.specialLeft?.gray || 0) > 0
+              : (game.buildingsLeft?.[opt] || 0) > 0;
+        inZoneCounts[opt] = hasSupply ? computeClientLegalMap(game, opt, companies, false).map.size : 0;
       }
-      if ((wildLegalCounts[sharkChosenWildCompany] || 0) <= 0) {
+      allowBoardFallback = pickerOptions.every((opt) => (inZoneCounts[opt] || 0) === 0);
+      for (const opt of pickerOptions) {
+        const hasSupply =
+          opt === 'black'
+            ? (game.specialLeft?.black || 0) > 0
+            : opt === 'gray'
+              ? (game.specialLeft?.gray || 0) > 0
+              : (game.buildingsLeft?.[opt] || 0) > 0;
+        wildLegalCounts[opt] = allowBoardFallback
+          ? hasSupply
+            ? computeClientLegalMap(game, opt, companies, true).map.size
+            : 0
+          : inZoneCounts[opt];
+      }
+      const isNewPickerRoll = sharkPickerRollSeq !== (game.lastRoll.rollSeq || 0);
+      if (isNewPickerRoll || !pickerOptions.includes(sharkChosenWildCompany) || (wildLegalCounts[sharkChosenWildCompany] || 0) <= 0) {
+        sharkPickerRollSeq = game.lastRoll.rollSeq || 0;
         sharkChosenWildCompany =
-          companies.find((c) => (wildLegalCounts[c] || 0) > 0) ||
-          companies.find((c) => game.buildingsLeft[c] > 0) ||
-          'red';
+          pickerOptions.find((opt) => (wildLegalCounts[opt] || 0) > 0) || pickerOptions[0] || 'red';
       }
       activePieceType = sharkChosenWildCompany;
     } else {
@@ -964,7 +995,7 @@ export function renderSharkGame(root, snapshot, ctx) {
   const analysis = analyzeClientGrid(game.grid, companies);
   const legalResult =
     isMyAction && game.phase === 'place_building'
-      ? computeClientLegalMap(game, activePieceType, companies)
+      ? computeClientLegalMap(game, activePieceType, companies, allowBoardFallback)
       : { map: new Map(), fellBackToAnyZone: false };
   const legalMap = legalResult.map;
 
@@ -1221,20 +1252,38 @@ export function renderSharkGame(root, snapshot, ctx) {
     `;
   }
 
-  // Wild Company Picker when rolled ★
+  // Piece Picker when rolled ★ / ⬛ / ⬜
+  const wildPickerTitle =
+    game.lastRoll?.companyFace === 'black'
+      ? `⬛ ${L(ctx, 'ทอยได้ดำ — เลือกวาง ตึกดำ หรือ 4 สีบริษัท:', '掷出黑塔 — 可选放 黑塔 或 4 色公司：')}`
+      : game.lastRoll?.companyFace === 'gray'
+        ? `⬜ ${L(ctx, 'ทอยได้เทา — เลือกวาง ตึกเทา หรือ 4 สีบริษัท:', '掷出灰塔 — 可选放 灰塔 或 4 色公司：')}`
+        : `★ ${L(ctx, 'เลือกบริษัทที่จะวาง:', '选择要建造的公司:')}`;
   const wildPickerHtml =
     isMyAction && needsWildCompanyPicker
       ? `
         <div class="shark-wild-picker">
-          <span>★ ${L(ctx, 'เลือกบริษัทที่จะวาง:', '选择要建造的公司:')}</span>
-          ${companies
-            .map((col) => {
-              const legalCnt = wildLegalCounts[col] || 0;
-              const infoTxt =
-                game.buildingsLeft[col] > 0 && legalCnt <= 0 ? L(ctx, 'วางไม่ได้', '无位') : game.buildingsLeft[col];
+          <span>${wildPickerTitle}</span>
+          ${pickerOptions
+            .map((opt) => {
+              const legalCnt = wildLegalCounts[opt] || 0;
+              const supplyLeft =
+                opt === 'black'
+                  ? game.specialLeft?.black || 0
+                  : opt === 'gray'
+                    ? game.specialLeft?.gray || 0
+                    : game.buildingsLeft?.[opt] || 0;
+              const hex = opt === 'black' ? '#0f172a' : opt === 'gray' ? '#475569' : S.COMPANY_META[opt].hex;
+              const label =
+                opt === 'black'
+                  ? L(ctx, '⬛ ตึกดำ', '⬛ 黑塔')
+                  : opt === 'gray'
+                    ? L(ctx, '⬜ ตึกเทา', '⬜ 灰塔')
+                    : compShort(opt, ctx);
+              const infoTxt = supplyLeft > 0 && legalCnt <= 0 ? L(ctx, 'วางไม่ได้', '无位') : supplyLeft;
               return `
-            <button type="button" class="shark-wild-btn ${sharkChosenWildCompany === col ? 'active' : ''}" style="--corp-hex:${S.COMPANY_META[col].hex}" data-shark-wild="${col}" ${legalCnt <= 0 ? 'disabled' : ''}>
-              ${ctx.escapeHtml(compShort(col, ctx))} (${infoTxt})
+            <button type="button" class="shark-wild-btn ${sharkChosenWildCompany === opt ? 'active' : ''}" style="--corp-hex:${hex}" data-shark-wild="${opt}" ${legalCnt <= 0 ? 'disabled' : ''}>
+              ${ctx.escapeHtml(label)} (${infoTxt})
             </button>
           `;
             })

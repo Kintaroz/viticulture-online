@@ -65,6 +65,7 @@ import {
   computeSharkBotAction,
   createSharkGame,
   getSharkCurrentPlayer,
+  getSharkLegalPlacements,
   sanitizeSharkStateForPlayer,
   simulateSharkPlacement,
 } from './shark.js';
@@ -3520,6 +3521,53 @@ function testSharkEngineFullRulesAndBotBenchmark() {
   } finally {
     Math.random = origRandom;
   }
+
+  // 2022 Dice accuracy tests: Zone Die = [1,2,3,4,shark,shark] (never 'any'); Black/Gray allow choosing 4 companies!
+  const gDice = createSharkGame(lobby, { randomizeOrder: false, sharkMode: 'modern', botDifficulty: 'hard' });
+  for (const pl of gDice.players) {
+    applySharkAction(gDice, pl.id, { type: 'pick_initial_share', company: 'red' });
+  }
+  for (let i = 0; i < 120; i++) {
+    gDice.phase = 'trade_before';
+    applySharkAction(gDice, 'p1', { type: 'roll_dice' });
+    assert.ok(
+      ['1', '2', '3', '4', 'shark'].includes(gDice.lastRoll.zoneFace),
+      `Zone die must only roll 1–4 or shark, got ${gDice.lastRoll.zoneFace}`
+    );
+  }
+  gDice.phase = 'place_building';
+  gDice.lastRoll = { companyFace: 'black', zoneFace: '1', rollSeq: 200, playerId: 'p1', playerName: 'p1' };
+  const blackOpts = getSharkLegalPlacements(gDice);
+  assert.ok(blackOpts.some((m) => m.pieceType === 'black'), 'Black roll must allow black tower');
+  assert.ok(blackOpts.some((m) => m.pieceType === 'red'), 'Black roll must also allow choosing red/4 colors');
+  applySharkAction(gDice, 'p1', { type: 'place_building', r: 1, c: 1, pieceType: 'red' });
+  assert.equal(gDice.specialLeft.black, 6, 'Choosing red on Black roll must not consume black tower supply');
+  assert.equal(gDice.buildingsLeft.red, 14);
+
+  gDice.phase = 'place_building';
+  gDice.lastRoll = { companyFace: 'gray', zoneFace: '2', rollSeq: 201, playerId: 'p1', playerName: 'p1' };
+  const grayOpts = getSharkLegalPlacements(gDice);
+  assert.ok(grayOpts.some((m) => m.pieceType === 'gray'), 'Gray roll must allow gray tower');
+  assert.ok(grayOpts.some((m) => m.pieceType === 'blue'), 'Gray roll must also allow choosing blue/4 colors');
+  applySharkAction(gDice, 'p1', { type: 'place_building', r: 1, c: 8, pieceType: 'blue' });
+  assert.equal(gDice.specialLeft.gray, 6, 'Choosing blue on Gray roll must not consume gray tower supply');
+
+  // If Zone 1 allows 'red' adjacent to (1,1) but has NO isolated cells for 'black', keep all moves inside Zone 1!
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < 5; c++) {
+      if (r >= 3 && c >= 3) continue; // Shark Plaza
+      if (gDice.grid[r][c] === null && !(r === 1 && c === 2)) gDice.grid[r][c] = 'gray';
+    }
+  }
+  gDice.phase = 'place_building';
+  gDice.lastRoll = { companyFace: 'black', zoneFace: '1', rollSeq: 202, playerId: 'p1', playerName: 'p1' };
+  const constrained = getSharkLegalPlacements(gDice);
+  assert.ok(constrained.length > 0, 'Red should still be legal at (1,2) in Zone 1');
+  assert.ok(
+    constrained.every((m) => m.r < 5 && m.c < 5 && !(m.r >= 3 && m.c >= 3)),
+    'Must not leak off-zone black moves while red has a legal cell inside Zone 1'
+  );
+  assert.equal(getSharkLegalPlacements(gDice, 'black').length, 0, 'Black has 0 legal moves inside Zone 1');
 
   // 4-tier bot benchmark (20 full 4p games across Modern & Classic modes)
   const totals = { easy: 0, normal: 0, hard: 0, master: 0 };

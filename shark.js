@@ -336,31 +336,28 @@ export function getSharkLegalPlacements(state, chosenCompany = null) {
   if (!state || state.phase !== 'place_building' || !state.lastRoll) return [];
   const { companyFace, zoneFace } = state.lastRoll;
 
-  const allowedPieces = [];
+  const allAllowedPieces = [];
   if (companyFace === 'any') {
-    const targetList = chosenCompany ? [chosenCompany] : SHARK_COMPANIES;
-    for (const c of targetList) {
-      if (state.buildingsLeft[c] > 0) allowedPieces.push(c);
+    for (const c of SHARK_COMPANIES) {
+      if (state.buildingsLeft[c] > 0) allAllowedPieces.push(c);
     }
   } else if (companyFace === 'black') {
-    if (state.specialLeft.black > 0) allowedPieces.push('black');
-    else {
-      const targetList = chosenCompany ? [chosenCompany] : SHARK_COMPANIES;
-      for (const c of targetList) if (state.buildingsLeft[c] > 0) allowedPieces.push(c);
+    if (state.specialLeft.black > 0) allAllowedPieces.push('black');
+    for (const c of SHARK_COMPANIES) {
+      if (state.buildingsLeft[c] > 0) allAllowedPieces.push(c);
     }
   } else if (companyFace === 'gray') {
-    if (state.specialLeft.gray > 0) allowedPieces.push('gray');
-    else {
-      const targetList = chosenCompany ? [chosenCompany] : SHARK_COMPANIES;
-      for (const c of targetList) if (state.buildingsLeft[c] > 0) allowedPieces.push(c);
+    if (state.specialLeft.gray > 0) allAllowedPieces.push('gray');
+    for (const c of SHARK_COMPANIES) {
+      if (state.buildingsLeft[c] > 0) allAllowedPieces.push(c);
     }
   } else if (SHARK_COMPANIES.includes(companyFace)) {
-    if (state.buildingsLeft[companyFace] > 0) allowedPieces.push(companyFace);
+    if (state.buildingsLeft[companyFace] > 0) allAllowedPieces.push(companyFace);
   }
 
-  const collectInZones = (restrictToZone) => {
+  const collectForPieces = (pieces, restrictToZone) => {
     const results = [];
-    for (const pieceType of allowedPieces) {
+    for (const pieceType of pieces) {
       for (let r = 0; r < SHARK_GRID_SIZE; r++) {
         for (let c = 0; c < SHARK_GRID_SIZE; c++) {
           if (restrictToZone && zoneFace !== 'any' && getSharkCellZone(r, c) !== zoneFace) continue;
@@ -372,10 +369,14 @@ export function getSharkLegalPlacements(state, chosenCompany = null) {
     return results;
   };
 
-  let moves = collectInZones(true);
-  // If no legal square exists in the rolled zone, unlock entire board!
-  if (moves.length === 0) moves = collectInZones(false);
-  return moves;
+  // Unlock outside the rolled zone ONLY when zero allowed pieces have a legal placement inside it
+  const inZoneAll = collectForPieces(allAllowedPieces, true);
+  const restrictToZone = inZoneAll.length > 0;
+  if (chosenCompany) {
+    if (!allAllowedPieces.includes(chosenCompany)) return [];
+    return collectForPieces([chosenCompany], restrictToZone);
+  }
+  return restrictToZone ? inZoneAll : collectForPieces(allAllowedPieces, false);
 }
 
 export function getSharkCurrentPlayer(state) {
@@ -742,12 +743,12 @@ export function applySharkAction(state, playerId, action) {
       state.sharkMode === 'modern'
         ? ['red', 'blue', 'green', 'yellow', 'black', 'gray']
         : ['red', 'blue', 'green', 'yellow', 'any', 'any'];
-    const zoneFaces = ['1', '2', '3', '4', 'shark', 'any'];
+    const zoneFaces = ['1', '2', '3', '4', 'shark', 'shark'];
 
     let companyFace = compFaces[Math.floor(Math.random() * compFaces.length)];
     const zoneFace = zoneFaces[Math.floor(Math.random() * zoneFaces.length)];
 
-    // If rolled black/gray but supply is empty, convert to 'any' (wild choice!)
+    // If rolled black/gray but supply is empty, convert to 'any' (wild choice among 4 companies!)
     if ((companyFace === 'black' && state.specialLeft.black <= 0) || (companyFace === 'gray' && state.specialLeft.gray <= 0)) {
       companyFace = 'any';
     }
@@ -767,9 +768,9 @@ export function applySharkAction(state, playerId, action) {
       companyFace === 'any'
         ? '★ เลือกบริษัทอิสระ'
         : companyFace === 'black'
-          ? '⬛ ตึกดำพิเศษ'
+          ? '⬛ ตึกดำ / เลือก 4 สี'
           : companyFace === 'gray'
-            ? '⬜ ตึกเทาบล็อก'
+            ? '⬜ ตึกเทา / เลือก 4 สี'
             : SHARK_COMPANY_META[companyFace].short;
     const zoneLabel = zoneFace === 'any' ? '★ ทุกเขต' : zoneFace === 'shark' ? '🦈 Shark Plaza' : `เขต ${zoneFace}`;
     const rollMsg = `🎲 ${player.name} ทอยได้ [${compLabel}] + [${zoneLabel}]`;
