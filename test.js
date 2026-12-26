@@ -88,6 +88,114 @@ import {
   getPlayerWorkerBreakdown,
   sanitizeArchitectsStateForPlayer,
 } from './architects.js';
+import {
+  SSP_BASE_CARDS,
+  SSP_EXTRA_SALT_CARDS,
+  buildSeaSaltDeck,
+} from './seasalt-cards.js';
+import {
+  SSP_BOT_DIFFICULTY_ORDER,
+  SSP_TARGET_SCORES,
+  applySeaSaltAction,
+  calculateSeaSaltHandScore,
+  computeSeaSaltBotAction,
+  createSeaSaltGame,
+  getSeaSaltCurrentPlayer,
+  sanitizeSeaSaltStateForPlayer,
+} from './seasalt.js';
+import {
+  TTR_BOT_DIFFICULTY_ORDER,
+  TTR_CITIES,
+  TTR_ROUTES,
+  TTR_TICKETS,
+  applyTtrAction,
+  computeLongestContinuousPath,
+  computeTtrBotAction,
+  createTtrGame,
+  getTtrCurrentPlayer,
+  isCitiesConnected,
+  sanitizeTtrStateForPlayer,
+} from './ttr.js';
+import { buildTtrTrainDeck } from './ttr-data.js';
+import {
+  SPL_BOT_DIFFICULTY_ORDER,
+  SPL_CARDS,
+  SPL_NOBLES,
+  applySplendorAction,
+  computeSplendorBotAction,
+  createSplendorGame,
+  getSplendorCurrentPlayer,
+  sanitizeSplendorStateForPlayer,
+} from './splendor.js';
+import {
+  SCOUT_BOT_DIFFICULTY_ORDER,
+  applyScoutAction,
+  buildScoutDeck,
+  computeScoutBotAction,
+  createScoutGame,
+  doesScoutPlayBeat,
+  evaluateScoutPlay,
+  getScoutCurrentPlayer,
+  sanitizeScoutStateForPlayer,
+} from './scout.js';
+import {
+  SIX_BOT_DIFFICULTY_ORDER,
+  SIX_TARGET_BULLHEADS,
+  applySixNimmtAction,
+  buildSixNimmtDeck,
+  computeSixNimmtBotAction,
+  createSixNimmtGame,
+  getBullheadCount,
+  getSixNimmtCurrentPlayer,
+  sanitizeSixNimmtStateForPlayer,
+} from './sixnimmt.js';
+import {
+  SP_COMPANY_ORDER,
+  applyStockpileAction,
+  computeStockpileBotAction,
+  createStockpileGame,
+  getStockpileCurrentPlayer,
+  sanitizeStockpileStateForPlayer,
+} from './stockpile.js';
+import {
+  AQ_CHAIN_ORDER,
+  applyAcquireAction,
+  canDeclareAcquireEnd,
+  classifyAcquireTile,
+  computeAcquireBotAction,
+  createAcquireGame,
+  getAcquireBonuses,
+  getAcquireCurrentPlayer,
+  getAcquireSharePrice,
+  sanitizeAcquireStateForPlayer,
+} from './acquire.js';
+import {
+  CT_LOTS,
+  CT_LOT_MAP,
+  CT_SHOPS,
+  CT_SHOP_ORDER,
+  getShopClusterIncome,
+} from './chinatown-data.js';
+import {
+  applyChinatownAction,
+  canPlaceShopOnLot,
+  computeChinatownBotAction,
+  computePlayerAnnualIncome,
+  createChinatownGame,
+  getChinatownCurrentPlayer,
+  sanitizeChinatownStateForPlayer,
+} from './chinatown.js';
+import {
+  BH_BEANS,
+  BH_BEAN_ORDER,
+  applyBohnanzaAction,
+  canHarvestField,
+  computeBohnanzaBotAction,
+  createBohnanzaGame,
+  getBeanPayout,
+  getBohnanzaCurrentPlayer,
+  sanitizeBohnanzaStateForPlayer,
+} from './bohnanza.js';
 
 function makeLobby(count) {
   const colors = ['red', 'gold', 'green', 'blue', 'purple', 'orange'];
@@ -3078,7 +3186,47 @@ async function run() {
   console.log('✓ testArchitectsFullBotSimulations2to5Players');
   await testArchitectsLiveApiSanitizationAndAssets();
   console.log('✓ testArchitectsLiveApiSanitizationAndAssets');
-  console.log('All Viticulture, Azul, Love Letter, Manila, Shark & Architects tests passed!');
+  testSeaSaltDeckAndRules();
+  console.log('✓ testSeaSaltDeckAndRules');
+  testSeaSaltFullBotSimulations2to4Players();
+  console.log('✓ testSeaSaltFullBotSimulations2to4Players');
+  await testSeaSaltLiveApiAndAssets();
+  console.log('✓ testSeaSaltLiveApiAndAssets');
+  testTtrMapTicketsAndCoreRules();
+  console.log('✓ testTtrMapTicketsAndCoreRules');
+  testTtrFullBotSimulations2to5Players();
+  console.log('✓ testTtrFullBotSimulations2to5Players');
+  await testTtrLiveApiAndAssets();
+  console.log('✓ testTtrLiveApiAndAssets');
+  testSplendorDecksRulesAndBots2to4P();
+  console.log('✓ testSplendorDecksRulesAndBots2to4P');
+  await testSplendorLiveApiAndAssets();
+  console.log('✓ testSplendorLiveApiAndAssets');
+  testScoutRulesFlipAndBots2to5P();
+  console.log('✓ testScoutRulesFlipAndBots2to5P');
+  await testScoutLiveApiAndAssets();
+  console.log('✓ testScoutLiveApiAndAssets');
+  testSixNimmtBullheadsRulesAndBots2to6P();
+  console.log('✓ testSixNimmtBullheadsRulesAndBots2to6P');
+  await testSixNimmtLiveApiAndAssets();
+  console.log('✓ testSixNimmtLiveApiAndAssets');
+  testStockpileRulesSplitBankruptAndBots2to5P();
+  console.log('✓ testStockpileRulesSplitBankruptAndBots2to5P');
+  await testStockpileLiveApiAndAssets();
+  console.log('✓ testStockpileLiveApiAndAssets');
+  testAcquirePricingMergersAndBots2to6P();
+  console.log('✓ testAcquirePricingMergersAndBots2to6P');
+  await testAcquireLiveApiAndAssets();
+  console.log('✓ testAcquireLiveApiAndAssets');
+  testChinatownGeometryIncomeTradesAndBots3to5P();
+  console.log('✓ testChinatownGeometryIncomeTradesAndBots3to5P');
+  await testChinatownLiveApiAndAssets();
+  console.log('✓ testChinatownLiveApiAndAssets');
+  testBohnanzaProtectionTradesAndBots2to5P();
+  console.log('✓ testBohnanzaProtectionTradesAndBots2to5P');
+  await testBohnanzaLiveApiAndAssets();
+  console.log('✓ testBohnanzaLiveApiAndAssets');
+  console.log('All 15 games (incl. Stockpile, Acquire, Chinatown & Bohnanza) tests passed!');
 }
 
 function testManilaEngineFullRulesAndBotBenchmark() {
@@ -3919,7 +4067,7 @@ async function testBilingualI18nAndTutorialModules() {
   i18n.setLang('zh');
   assert.strictEqual(i18n.getLang(), 'zh');
   const check = tut.getTutorialSelfCheck();
-  assert.deepStrictEqual(check.drillCounts, { viticulture: 4, azul: 4, loveletter: 4, manila: 4, shark: 4, architects: 4 });
+  assert.deepStrictEqual(check.drillCounts, { viticulture: 4, azul: 4, loveletter: 4, manila: 4, shark: 4, architects: 4, seasalt: 4, ttr: 4, splendor: 4, scout: 4, sixnimmt: 4, stockpile: 5, acquire: 5, chinatown: 5, bohnanza: 5 });
   i18n.setLang('th');
   assert.strictEqual(i18n.getLang(), 'th');
 }
@@ -4229,6 +4377,865 @@ async function testArchitectsLiveApiSanitizationAndAssets() {
     );
     assert.equal(rematch.snapshot.game.phase, 'draft_buildings');
     assert.equal(rematch.snapshot.game.boardSide, 'B');
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
+}
+
+function testSeaSaltDeckAndRules() {
+  assert.equal(SSP_BASE_CARDS.length, 58, 'Official base deck must have 58 cards');
+  assert.equal(SSP_EXTRA_SALT_CARDS.length, 8, 'Extra Salt must have 8 cards');
+  assert.equal(buildSeaSaltDeck(false).length, 58);
+  assert.equal(buildSeaSaltDeck(true).length, 66);
+  assert.deepEqual(SSP_BOT_DIFFICULTY_ORDER, ['easy', 'normal', 'hard', 'master']);
+  assert.deepEqual(SSP_TARGET_SCORES, { 2: 40, 3: 35, 4: 30 });
+
+  // Exact base color counts
+  const colorTotals = {};
+  for (const c of SSP_BASE_CARDS) colorTotals[c.color] = (colorTotals[c.color] || 0) + 1;
+  assert.equal(colorTotals.dark_blue, 9);
+  assert.equal(colorTotals.light_blue, 9);
+  assert.equal(colorTotals.black, 8);
+  assert.equal(colorTotals.yellow, 8);
+  assert.equal(colorTotals.light_green, 5);
+  assert.equal(colorTotals.white, 4);
+  assert.equal(colorTotals.purple, 4);
+  assert.equal(colorTotals.light_grey, 4);
+  assert.equal(colorTotals.light_orange, 3);
+  assert.equal(colorTotals.pink, 3);
+  assert.equal(colorTotals.orange, 1);
+
+  // Scoring: Collectors + Seahorse + Multipliers + Cast of Crabs (does not count self) + Mermaids
+  const scoreRes = calculateSeaSaltHandScore(
+    [
+      { uid: 'c1', type: 'crab', color: 'dark_blue' },
+      { uid: 'c2', type: 'crab', color: 'yellow' },
+      { uid: 'cc', type: 'cast_of_crabs', color: 'light_green' },
+      { uid: 's1', type: 'sailor', color: 'pink' },
+      { uid: 'sh', type: 'seahorse', color: 'white' },
+      { uid: 'm1', type: 'mermaid', color: 'white' },
+    ],
+    [{ id: 'set1', duoKind: 'boat_duo', isTrio: false, points: 1, cards: [{ uid: 'b1', type: 'boat', color: 'dark_blue' }, { uid: 'b2', type: 'boat', color: 'dark_blue' }] }]
+  );
+  // played boat duo = 1, unplayed hand crab duo = 1, sailor+seahorse = 5 (2 sailors), cast_of_crabs = +2 (2 crabs, not self!), top color dark_blue = 3 (b1,b2,c1) => mermaid = 3 -> total 12
+  assert.equal(scoreRes.cardPoints, 12, 'Exact combo score with Seahorse & Cast of Crabs');
+  assert.equal(scoreRes.seahorseChoice, 'sailor');
+  assert.equal(scoreRes.colorBonus, 3);
+
+  // Starfish Trio cancels duo effect & grants 3 pts; Jellyfish locks rivals to 1 deck draw
+  const g = createSeaSaltGame(makeLobby(3), { extraSalt: true, botDifficulty: 'hard' });
+  const p0 = g.players[0];
+  const p1 = g.players[1];
+  p0.hand = [
+    { uid: 'sw1', type: 'swimmer', color: 'dark_blue' },
+    { uid: 'jf1', type: 'jellyfish', color: 'pink' },
+    { uid: 'b1', type: 'boat', color: 'black' },
+    { uid: 'b2', type: 'boat', color: 'yellow' },
+    { uid: 'sf1', type: 'starfish', color: 'light_blue' },
+  ];
+  g.phase = 'play';
+  applySeaSaltAction(g, p0.id, { type: 'play_trio', cardUids: ['b1', 'b2', 'sf1'] });
+  assert.equal(g.extraTurnQueued, false, 'Starfish trio cancels Boat extra turn');
+  assert.equal(p0.playedSets[0].points, 3);
+
+  applySeaSaltAction(g, p0.id, { type: 'play_duo', cardUids: ['sw1', 'jf1'] });
+  assert.equal(p1.jellyfishLocked, true, 'Jellyfish+Swimmer locks rival next turn');
+  applySeaSaltAction(g, p0.id, { type: 'end_turn' });
+  assert.equal(getSeaSaltCurrentPlayer(g).id, p1.id);
+  assert.throws(() => applySeaSaltAction(g, p1.id, { type: 'draw_discard', pile: 'left' }));
+  applySeaSaltAction(g, p1.id, { type: 'draw_deck_forced' });
+  assert.equal(p1.jellyfishLocked, false);
+  assert.equal(p1.hand.length, 1);
+
+  // 4 Mermaids instant win
+  const p2 = g.players[2];
+  p2.hand = [
+    { uid: 'm1', type: 'mermaid', color: 'white' },
+    { uid: 'm2', type: 'mermaid', color: 'white' },
+    { uid: 'm3', type: 'mermaid', color: 'white' },
+  ];
+  g.deck = [{ uid: 'm4', type: 'mermaid', color: 'white' }];
+  g.phase = 'draw';
+  applySeaSaltAction(g, p2.id, { type: 'draw_deck' });
+  assert.equal(g.phase, 'gameover');
+  assert.deepEqual(g.winnerIds, [p2.id]);
+}
+
+function testSeaSaltFullBotSimulations2to4Players() {
+  for (const cfg of [
+    { players: 2, extraSalt: false, botDifficulty: 'normal' },
+    { players: 3, extraSalt: true, botDifficulty: 'hard' },
+    { players: 4, extraSalt: true, botDifficulty: 'master' },
+  ]) {
+    const g = createSeaSaltGame(makeLobby(cfg.players), cfg);
+    let steps = 0;
+    while (g.phase !== 'gameover' && steps < 1800) {
+      if (g.phase === 'round_summary') {
+        applySeaSaltAction(g, g.players[0].id, { type: 'next_round' });
+        steps += 1;
+        continue;
+      }
+      const cur = getSeaSaltCurrentPlayer(g);
+      assert.ok(cur, `Step ${steps}: active player must exist`);
+      const act = computeSeaSaltBotAction(g, cur.id);
+      assert.ok(act, `Step ${steps}: bot must return action in ${g.phase}`);
+      applySeaSaltAction(g, cur.id, act);
+      steps += 1;
+    }
+    assert.equal(g.phase, 'gameover', `${cfg.players}P extraSalt=${cfg.extraSalt} must reach gameover`);
+    assert.ok(g.winnerIds.length >= 1);
+  }
+}
+
+async function testSeaSaltLiveApiAndAssets() {
+  const server = createAppServer({ botDelayMs: 5000, serverless: false });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const cfg = await reqJson(baseUrl, 'GET', '/api/config');
+    assert.ok(cfg.SEASALT);
+    assert.equal((await fetch(`${baseUrl}/assets/ssp-banner.svg`)).status, 200);
+
+    const created = await reqJson(baseUrl, 'POST', '/api/rooms', {
+      name: 'SeaHost',
+      color: 'blue',
+      gameType: 'seasalt',
+      gameOptions: { extraSalt: true, botDifficulty: 'hard' },
+    });
+    assert.equal(created.snapshot.gameType, 'seasalt');
+    assert.equal(created.snapshot.gameOptions.extraSalt, true);
+
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/bot`, {}, created.token);
+    const spec = await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/spectate`, { name: 'Watcher' });
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/start`, {}, created.token);
+
+    const stateHost = await reqJson(baseUrl, 'GET', `/api/rooms/${created.code}/state?token=${created.token}`);
+    const bot = stateHost.snapshot.game.players.find((p) => p.id !== created.playerId);
+    assert.equal(bot.hand.length, 0, 'Host must not see rival hand cards');
+    const specState = await reqJson(baseUrl, 'GET', `/api/rooms/${created.code}/state?token=${spec.token}`);
+    for (const pl of specState.snapshot.game.players) {
+      assert.equal(pl.hand.length, 0, 'Spectator must not see hidden hands');
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
+}
+
+function testTtrMapTicketsAndCoreRules() {
+  assert.equal(Object.keys(TTR_CITIES).length, 36, 'Official TTR USA has 36 cities');
+  assert.equal(TTR_ROUTES.length, 100, 'Official TTR USA has 100 route track segments');
+  assert.equal(TTR_TICKETS.length, 30, 'Official TTR USA base game has 30 destination tickets');
+  assert.equal(buildTtrTrainDeck().length, 110, 'Official TTR train deck has 110 cards (12x8 + 14 loco)');
+  assert.deepEqual(TTR_BOT_DIFFICULTY_ORDER, ['easy', 'normal', 'hard', 'master']);
+
+  // Every route endpoint and ticket endpoint must exist and be reachable
+  for (const r of TTR_ROUTES) {
+    assert.ok(TTR_CITIES[r.from] && TTR_CITIES[r.to], `Route ${r.id} endpoints must exist`);
+  }
+  for (const tk of TTR_TICKETS) {
+    assert.ok(TTR_CITIES[tk.from] && TTR_CITIES[tk.to], `Ticket ${tk.id} cities must exist`);
+    assert.ok(isCitiesConnected(TTR_ROUTES, tk.from, tk.to), `Ticket ${tk.id} must be reachable in USA map`);
+  }
+
+  // Double-route rule: 2-3 players lock twin track; 4-5 players allow different owners but not same player
+  const g3 = createTtrGame(makeLobby(3), { botDifficulty: 'hard' });
+  for (const p of g3.players) applyTtrAction(g3, p.id, { type: 'keep_tickets', ticketIds: [p.offeredTickets[0].id, p.offeredTickets[1].id] });
+  const dblPair = TTR_ROUTES.filter((r) => r.pairId === 'boston--new_york');
+  assert.equal(dblPair.length, 2);
+  g3.players[0].hand = ['yellow', 'yellow', 'red', 'red', 'loco', 'loco'];
+  applyTtrAction(g3, g3.players[0].id, { type: 'claim_route', routeId: dblPair[0].id, payColor: 'yellow', locoCount: 0 });
+  g3.players[1].hand = ['red', 'red', 'loco'];
+  assert.throws(() => applyTtrAction(g3, g3.players[1].id, { type: 'claim_route', routeId: dblPair[1].id, payColor: 'red', locoCount: 0 }));
+
+  const g4 = createTtrGame(makeLobby(4), { botDifficulty: 'hard' });
+  for (const p of g4.players) applyTtrAction(g4, p.id, { type: 'keep_tickets', ticketIds: [p.offeredTickets[0].id, p.offeredTickets[1].id] });
+  g4.players[0].hand = ['yellow', 'yellow', 'red', 'red'];
+  applyTtrAction(g4, g4.players[0].id, { type: 'claim_route', routeId: dblPair[0].id, payColor: 'yellow', locoCount: 0 });
+  // Next player CAN claim twin in 4P!
+  g4.players[1].hand = ['red', 'red'];
+  applyTtrAction(g4, g4.players[1].id, { type: 'claim_route', routeId: dblPair[1].id, payColor: 'red', locoCount: 0 });
+
+  // Longest continuous path edge-reusing check (reusing a vertex allowed, reusing an edge forbidden)
+  const sampleClaimed = [
+    { id: 'a', from: 'seattle', to: 'portland', length: 1 },
+    { id: 'b', from: 'portland', to: 'san_francisco', length: 5 },
+    { id: 'c', from: 'san_francisco', to: 'los_angeles', length: 3 },
+    { id: 'd', from: 'san_francisco', to: 'salt_lake_city', length: 5 },
+  ];
+  assert.equal(computeLongestContinuousPath(sampleClaimed), 11, 'Branch from portland-sf-slc = 1 + 5 + 5 = 11');
+}
+
+function testTtrFullBotSimulations2to5Players() {
+  for (const cfg of [
+    { players: 2, botDifficulty: 'normal' },
+    { players: 3, botDifficulty: 'hard' },
+    { players: 4, botDifficulty: 'easy' },
+    { players: 5, botDifficulty: 'master' },
+  ]) {
+    const g = createTtrGame(makeLobby(cfg.players), cfg);
+    let steps = 0;
+    while (g.phase !== 'gameover' && steps < 2500) {
+      const cur = getTtrCurrentPlayer(g);
+      assert.ok(cur, `Step ${steps}: active TTR player must exist`);
+      const act = computeTtrBotAction(g, cur.id);
+      assert.ok(act, `Step ${steps}: TTR bot must produce action in phase ${g.phase}`);
+      applyTtrAction(g, cur.id, act);
+      steps += 1;
+    }
+    assert.equal(g.phase, 'gameover', `${cfg.players}P TTR (${cfg.botDifficulty}) must finish cleanly`);
+    assert.ok(g.winnerIds.length >= 1);
+    assert.equal(g.finalScores.length, cfg.players);
+  }
+}
+
+async function testTtrLiveApiAndAssets() {
+  const server = createAppServer({ botDelayMs: 5000, serverless: false });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const cfg = await reqJson(baseUrl, 'GET', '/api/config');
+    assert.ok(cfg.TTR);
+    assert.equal(Object.keys(cfg.TTR.CITIES).length, 36);
+    assert.equal((await fetch(`${baseUrl}/assets/ttr-banner.svg`)).status, 200);
+
+    const created = await reqJson(baseUrl, 'POST', '/api/rooms', {
+      name: 'TrainHost',
+      color: 'blue',
+      gameType: 'ttr',
+      gameOptions: { botDifficulty: 'master' },
+    });
+    assert.equal(created.snapshot.gameType, 'ttr');
+
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/bot`, {}, created.token);
+    const spec = await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/spectate`, { name: 'Watcher' });
+    const started = await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/start`, {}, created.token);
+
+    const hostSelf = started.snapshot.game.players.find((p) => p.id === created.playerId);
+    const botOther = started.snapshot.game.players.find((p) => p.id !== created.playerId);
+    assert.equal(hostSelf.offeredTickets.length, 3);
+    assert.equal(botOther.offeredTickets.length, 0, 'Host must not see rival secret offered tickets');
+    assert.equal(botOther.hand.length, 0, 'Host must not see rival train hand');
+
+    const specState = await reqJson(baseUrl, 'GET', `/api/rooms/${created.code}/state?token=${spec.token}`);
+    for (const pl of specState.snapshot.game.players) {
+      assert.equal(pl.hand.length, 0, 'Spectator must not see hidden hands');
+      assert.equal(pl.tickets.length, 0, 'Spectator must not see hidden tickets before gameover');
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
+}
+
+function testSplendorDecksRulesAndBots2to4P() {
+  assert.equal(SPL_CARDS.length, 90, 'Splendor has 90 development cards');
+  assert.equal(SPL_CARDS.filter((c) => c.tier === 1).length, 40);
+  assert.equal(SPL_CARDS.filter((c) => c.tier === 2).length, 30);
+  assert.equal(SPL_CARDS.filter((c) => c.tier === 3).length, 20);
+  assert.equal(SPL_NOBLES.length, 10, 'Splendor has 10 noble tiles');
+  assert.deepEqual(SPL_BOT_DIFFICULTY_ORDER, ['easy', 'normal', 'hard', 'master']);
+
+  // Core rules: reserve blind -> gold + 10-gem discard + noble choice
+  const g = createSplendorGame(makeLobby(2), { botDifficulty: 'hard' });
+  assert.equal(g.supply.white, 4);
+  assert.equal(g.nobles.length, 3);
+  const p0 = g.players[0];
+  p0.tokens = { white: 3, blue: 3, green: 2, red: 1, black: 0, gold: 0 };
+  applySplendorAction(g, p0.id, { type: 'take_three', colors: ['white', 'blue', 'green'] });
+  assert.equal(g.phase, 'discard_gems', 'Holding 12 tokens must trigger discard phase');
+  applySplendorAction(g, p0.id, { type: 'discard_gems', counts: { white: 1, blue: 1, green: 0, red: 0, black: 0, gold: 0 } });
+  assert.equal(g.phase, 'playing');
+
+  for (const cfg of [
+    { players: 2, botDifficulty: 'normal' },
+    { players: 3, botDifficulty: 'hard' },
+    { players: 4, botDifficulty: 'master' },
+  ]) {
+    const sim = createSplendorGame(makeLobby(cfg.players), cfg);
+    let steps = 0;
+    while (sim.phase !== 'gameover' && steps < 1800) {
+      const cur = getSplendorCurrentPlayer(sim);
+      assert.ok(cur);
+      const act = computeSplendorBotAction(sim, cur.id);
+      assert.ok(act);
+      applySplendorAction(sim, cur.id, act);
+      steps += 1;
+    }
+    assert.equal(sim.phase, 'gameover', `${cfg.players}P Splendor (${cfg.botDifficulty}) must complete`);
+    assert.ok(sim.winnerIds.length >= 1);
+  }
+}
+
+async function testSplendorLiveApiAndAssets() {
+  const server = createAppServer({ botDelayMs: 20, serverless: false });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const cfg = await reqJson(baseUrl, 'GET', '/api/config');
+    assert.ok(cfg.SPLENDOR);
+    assert.equal((await fetch(`${baseUrl}/assets/splendor-banner.svg`)).status, 200);
+
+    const created = await reqJson(baseUrl, 'POST', '/api/rooms', {
+      name: 'GemHost',
+      color: 'blue',
+      gameType: 'splendor',
+      gameOptions: { botDifficulty: 'hard' },
+    });
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/bot`, {}, created.token);
+    const spec = await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/spectate`, { name: 'Watcher' });
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/start`, {}, created.token);
+
+    // Wait briefly if randomized starter was the bot
+    for (let i = 0; i < 20; i += 1) {
+      const curSt = await reqJson(baseUrl, 'GET', `/api/rooms/${created.code}/state?token=${created.token}`);
+      if (curSt.snapshot.game.currentTurnPlayerId === created.playerId) break;
+      await new Promise((r) => setTimeout(r, 30));
+    }
+
+    // Blind reserve hides identity from rivals/spectators
+    await reqJson(
+      baseUrl,
+      'POST',
+      `/api/rooms/${created.code}/action`,
+      { action: { type: 'reserve_card', blindTier: 3 } },
+      created.token
+    );
+    const specState = await reqJson(baseUrl, 'GET', `/api/rooms/${created.code}/state?token=${spec.token}`);
+    const hostFromSpec = specState.snapshot.game.players.find((p) => p.id === created.playerId);
+    assert.equal(hostFromSpec.reservedCards[0].hidden, true, 'Spectator must not see blind-reserved card');
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
+}
+
+function testScoutRulesFlipAndBots2to5P() {
+  assert.equal(buildScoutDeck(5).length, 45);
+  assert.equal(buildScoutDeck(4).length, 44);
+  assert.equal(buildScoutDeck(3).length, 36);
+  assert.equal(buildScoutDeck(2).length, 44);
+  assert.deepEqual(SCOUT_BOT_DIFFICULTY_ORDER, ['easy', 'normal', 'hard', 'master']);
+
+  // Set beats Run of equal length
+  const run3 = evaluateScoutPlay([{ top: 7 }, { top: 8 }, { top: 9 }]);
+  const set3 = evaluateScoutPlay([{ top: 2 }, { top: 2 }, { top: 2 }]);
+  assert.ok(doesScoutPlayBeat(set3, run3), '3-of-a-kind beats 3-card run');
+  assert.ok(!doesScoutPlayBeat(run3, set3), '3-card run cannot beat 3-of-a-kind');
+
+  // Strict flip reversal & 2-5P full bot simulations
+  for (const cfg of [
+    { players: 2, botDifficulty: 'hard' },
+    { players: 3, botDifficulty: 'normal' },
+    { players: 4, botDifficulty: 'easy' },
+    { players: 5, botDifficulty: 'master' },
+  ]) {
+    const g = createScoutGame(makeLobby(cfg.players), cfg);
+    assert.equal(g.totalRounds, cfg.players);
+    let steps = 0;
+    while (g.phase !== 'gameover' && steps < 2500) {
+      if (g.phase === 'round_summary') {
+        applyScoutAction(g, g.players[0].id, { type: 'next_round' });
+        steps += 1;
+        continue;
+      }
+      const cur = getScoutCurrentPlayer(g);
+      assert.ok(cur, `Step ${steps}: active SCOUT player must exist in phase ${g.phase}`);
+      const act = computeScoutBotAction(g, cur.id);
+      assert.ok(act, `Step ${steps}: bot must return action in phase ${g.phase}`);
+      applyScoutAction(g, cur.id, act);
+      steps += 1;
+    }
+    assert.equal(g.phase, 'gameover', `${cfg.players}P SCOUT (${cfg.botDifficulty}) must finish cleanly`);
+    assert.ok(g.winnerIds.length >= 1);
+  }
+}
+
+async function testScoutLiveApiAndAssets() {
+  const server = createAppServer({ botDelayMs: 5000, serverless: false });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const cfg = await reqJson(baseUrl, 'GET', '/api/config');
+    assert.ok(cfg.SCOUT);
+    assert.equal((await fetch(`${baseUrl}/assets/scout-banner.svg`)).status, 200);
+
+    const created = await reqJson(baseUrl, 'POST', '/api/rooms', {
+      name: 'CircusHost',
+      color: 'blue',
+      gameType: 'scout',
+      gameOptions: { botDifficulty: 'hard' },
+    });
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/bot`, {}, created.token);
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/bot`, {}, created.token);
+    const spec = await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/spectate`, { name: 'Watcher' });
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/start`, {}, created.token);
+
+    const specState = await reqJson(baseUrl, 'GET', `/api/rooms/${created.code}/state?token=${spec.token}`);
+    for (const pl of specState.snapshot.game.players) {
+      assert.equal(pl.hand.length, 0, 'Spectator must not see hidden SCOUT hands');
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
+}
+
+function testSixNimmtBullheadsRulesAndBots2to6P() {
+  const deck = buildSixNimmtDeck();
+  assert.equal(deck.length, 104);
+  assert.equal(getBullheadCount(55), 7);
+  assert.equal(getBullheadCount(22), 5);
+  assert.equal(getBullheadCount(40), 3);
+  assert.equal(getBullheadCount(15), 2);
+  assert.equal(getBullheadCount(7), 1);
+  assert.equal(deck.reduce((s, c) => s + c.bullheads, 0), 171, 'Exact total 171 bullheads in 104 cards');
+  assert.deepEqual(SIX_BOT_DIFFICULTY_ORDER, ['easy', 'normal', 'hard', 'master']);
+  assert.equal(SIX_TARGET_BULLHEADS, 66);
+
+  // Forced choose_row + 6th-card capture check
+  const g = createSixNimmtGame(makeLobby(2), { botDifficulty: 'hard' });
+  g.rows = [
+    [{ number: 10, bullheads: 3 }],
+    [{ number: 20, bullheads: 3 }, { number: 21, bullheads: 1 }, { number: 22, bullheads: 5 }, { number: 23, bullheads: 1 }, { number: 24, bullheads: 1 }],
+    [{ number: 40, bullheads: 3 }],
+    [{ number: 60, bullheads: 3 }],
+  ];
+  g.players[0].hand = [{ number: 5, bullheads: 2 }, { number: 11, bullheads: 5 }];
+  g.players[1].hand = [{ number: 25, bullheads: 2 }, { number: 12, bullheads: 1 }];
+  applySixNimmtAction(g, g.players[0].id, { type: 'select_card', cardNumber: 5 });
+  applySixNimmtAction(g, g.players[1].id, { type: 'select_card', cardNumber: 25 });
+  // Lowest revealed (5) triggers choose_row for player 0 before 25 triggers 6th-card capture on row 1!
+  assert.equal(g.phase, 'choose_row');
+  assert.equal(g.pendingRowChooserId, g.players[0].id);
+  applySixNimmtAction(g, g.players[0].id, { type: 'choose_row', rowIndex: 0 });
+  assert.equal(g.players[0].bullheads, 3);
+  assert.equal(g.players[1].bullheads, 11, 'Player 1 captured 5 cards (3+1+5+1+1=11 bullheads) as 6th card!');
+  assert.equal(g.rows[1][0].number, 25);
+
+  for (const cfg of [
+    { players: 2, botDifficulty: 'easy' },
+    { players: 3, botDifficulty: 'normal' },
+    { players: 4, botDifficulty: 'hard' },
+    { players: 6, botDifficulty: 'master' },
+  ]) {
+    const sim = createSixNimmtGame(makeLobby(cfg.players), cfg);
+    let steps = 0;
+    while (sim.phase !== 'gameover' && steps < 2500) {
+      if (sim.phase === 'round_summary') {
+        applySixNimmtAction(sim, sim.players[0].id, { type: 'next_round' });
+        steps += 1;
+        continue;
+      }
+      const cur = getSixNimmtCurrentPlayer(sim);
+      assert.ok(cur, `Step ${steps}: active 6 Nimmt player must exist`);
+      const act = computeSixNimmtBotAction(sim, cur.id);
+      assert.ok(act);
+      applySixNimmtAction(sim, cur.id, act);
+      steps += 1;
+    }
+    assert.equal(sim.phase, 'gameover', `${cfg.players}P 6 Nimmt (${cfg.botDifficulty}) must complete`);
+    const lowest = Math.min(...sim.players.map((p) => p.bullheads));
+    assert.ok(sim.players.find((p) => p.id === sim.winnerIds[0]).bullheads === lowest);
+  }
+}
+
+async function testSixNimmtLiveApiAndAssets() {
+  const server = createAppServer({ botDelayMs: 5000, serverless: false });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const cfg = await reqJson(baseUrl, 'GET', '/api/config');
+    assert.ok(cfg.SIX_NIMMT);
+    assert.equal((await fetch(`${baseUrl}/assets/sixnimmt-banner.svg`)).status, 200);
+
+    const created = await reqJson(baseUrl, 'POST', '/api/rooms', {
+      name: 'BullHost',
+      color: 'blue',
+      gameType: 'sixnimmt',
+      gameOptions: { botDifficulty: 'hard' },
+    });
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/bot`, {}, created.token);
+    const spec = await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/spectate`, { name: 'Watcher' });
+    const started = await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/start`, {}, created.token);
+
+    const hostSelf = started.snapshot.game.players.find((p) => p.id === created.playerId);
+    const pickNum = hostSelf.hand[0].number;
+    await reqJson(
+      baseUrl,
+      'POST',
+      `/api/rooms/${created.code}/action`,
+      { action: { type: 'select_card', cardNumber: pickNum } },
+      created.token
+    );
+    const specState = await reqJson(baseUrl, 'GET', `/api/rooms/${created.code}/state?token=${spec.token}`);
+    const hostFromSpec = specState.snapshot.game.players.find((p) => p.id === created.playerId);
+    assert.equal(hostFromSpec.hasSelected, true);
+    assert.equal(hostFromSpec.selectedCard, null, 'Spectator must not see hidden selectedCard before reveal');
+    assert.equal(hostFromSpec.hand.length, 0);
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
+}
+
+// ============================================================
+// STOCKPILE TESTS
+// ============================================================
+function testStockpileRulesSplitBankruptAndBots2to5P() {
+  // Verify deck size = 78 & Split/Bankrupt/Dividend mechanics
+  const g = createStockpileGame(makeLobby(3), { investorPowers: true, botDifficulty: 'hard' });
+  assert.equal(g.totalRounds, 6);
+  assert.equal(g.piles.length, 3);
+  // Test Split via BOOM card (>10 doubles shares & resets $6)
+  g.prices.amber = 9;
+  g.players[0].holdings.amber = 3;
+  g.players[0].investorId = 'split_king';
+  const cashBefore = g.players[0].cash;
+  g.players[0].actionCards = [{ id: 'tb1', kind: 'boom', delta: 2, label: 'BOOM' }];
+  g.phase = 'action';
+  g.actionQueue = [g.players[0].id];
+  applyStockpileAction(g, g.players[0].id, { type: 'play_action_card', cardId: 'tb1', companyId: 'amber' });
+  assert.equal(g.prices.amber, 6, 'Split must reset price to $6k');
+  assert.equal(g.players[0].holdings.amber, 6, 'Split must double shares');
+  assert.equal(g.players[0].cash, cashBefore + 3, 'Split King must gain +$3k bonus');
+
+  // Test Bankruptcy via BUST card (<1 wipes shares & resets $5)
+  g.prices.blue = 2;
+  g.players[0].holdings.blue = 4;
+  g.players[0].actionCards = [{ id: 'tb2', kind: 'bust', delta: -2, label: 'BUST' }];
+  g.phase = 'action';
+  g.actionQueue = [g.players[0].id];
+  applyStockpileAction(g, g.players[0].id, { type: 'play_action_card', cardId: 'tb2', companyId: 'blue' });
+  assert.equal(g.prices.blue, 5, 'Bankrupt must reset price to $5k');
+  assert.equal(g.players[0].holdings.blue, 0, 'Bankrupt must wipe all shares');
+
+  // Privacy check: spectator cannot see private forecast or supplyHand
+  const gPriv = createStockpileGame(makeLobby(3), { investorPowers: true });
+  const spec = sanitizeStockpileStateForPlayer(gPriv, null);
+  assert.equal(spec.players[0].supplyHand.length, 0);
+  assert.equal(spec.players[0].privateForecasts.length, 0);
+  const hiddenCount = SP_COMPANY_ORDER.filter((c) => spec.forecasts[c].hidden).length;
+  assert.ok(hiddenCount >= 4, 'Spectator must not see hidden forecasts');
+
+  // Full bot simulations for 2P, 3P, 4P, 5P
+  for (const pc of [2, 3, 4, 5]) {
+    const sim = createStockpileGame(makeLobby(pc), { investorPowers: pc % 2 === 0, botDifficulty: pc === 5 ? 'master' : 'hard' });
+    let steps = 0;
+    while (sim.phase !== 'gameover' && steps < 1200) {
+      if (sim.phase === 'round_summary') {
+        applyStockpileAction(sim, sim.players[0].id, { type: 'next_round' });
+        steps += 1;
+        continue;
+      }
+      const cur = getStockpileCurrentPlayer(sim);
+      assert.ok(cur, `Stockpile ${pc}P step ${steps}: active player must exist`);
+      const act = computeStockpileBotAction(sim, cur.id);
+      assert.ok(act, `Stockpile ${pc}P step ${steps} phase ${sim.phase}: bot must return action`);
+      applyStockpileAction(sim, cur.id, act);
+      steps += 1;
+    }
+    assert.equal(sim.phase, 'gameover', `${pc}P Stockpile must reach gameover`);
+    assert.ok(sim.winnerIds.length >= 1);
+  }
+}
+
+async function testStockpileLiveApiAndAssets() {
+  const server = createAppServer({ botDelayMs: 5000, serverless: false });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const cfg = await reqJson(baseUrl, 'GET', '/api/config');
+    assert.ok(cfg.STOCKPILE);
+    assert.equal((await fetch(`${baseUrl}/assets/stockpile-banner.svg`)).status, 200);
+    const created = await reqJson(baseUrl, 'POST', '/api/rooms', { name: 'SPHost', color: 'green', gameType: 'stockpile' });
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/bot`, {}, created.token);
+    const spec = await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/spectate`, { name: 'SPWatch' });
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/start`, {}, created.token);
+    const st = await reqJson(baseUrl, 'GET', `/api/rooms/${created.code}/state?token=${spec.token}`);
+    const hostView = st.snapshot.game.players.find((p) => p.id === created.playerId);
+    assert.equal(hostView.supplyHand.length, 0);
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
+}
+
+// ============================================================
+// ACQUIRE TESTS
+// ============================================================
+function testAcquirePricingMergersAndBots2to6P() {
+  // Exact pricing brackets across 3 tiers
+  assert.equal(getAcquireSharePrice('worldwide', 2), 200);
+  assert.equal(getAcquireSharePrice('worldwide', 11), 700);
+  assert.equal(getAcquireSharePrice('worldwide', 41), 1000);
+  assert.equal(getAcquireSharePrice('festival', 2), 300);
+  assert.equal(getAcquireSharePrice('continental', 2), 400);
+  assert.equal(getAcquireSharePrice('tower', 41), 1200);
+  assert.deepEqual(getAcquireBonuses('sackson', 4), { price: 400, majority: 4000, minority: 2000 });
+
+  // Verify dead tile classification when touching 2 safe chains (>=11)
+  const gm = createAcquireGame(makeLobby(3), { botDifficulty: 'hard' });
+  gm.board = {};
+  for (let c = 0; c < 11; c += 1) gm.board[`${c + 1}A`] = 'tower';
+  for (let c = 0; c < 11; c += 1) gm.board[`${c + 1}C`] = 'american';
+  assert.equal(classifyAcquireTile(gm, '1B').kind, 'dead', 'Tile between two safe chains must be dead');
+  assert.equal(canDeclareAcquireEnd(gm), true, 'All active chains >= 11 allows declaring end');
+
+  // Verify full merger flow (2:1 trade + sell + bonus payout)
+  const mg = createAcquireGame(makeLobby(2), { botDifficulty: 'hard' });
+  mg.board = { '1A': 'tower', '2A': 'tower', '3A': 'tower', '5A': 'sackson', '6A': 'sackson' };
+  mg.currentTurnIndex = 0;
+  mg.phase = 'place_tile';
+  mg.players[0].hand = ['4A'];
+  mg.players[0].shares.sackson = 4;
+  mg.players[0].shares.tower = 1;
+  mg.players[1].shares.sackson = 2;
+  const cashP0Before = mg.players[0].cash;
+  applyAcquireAction(mg, mg.players[0].id, { type: 'place_tile', tileId: '4A' });
+  assert.equal(mg.phase, 'merger_decision');
+  // Sackson size=2 price=$200 -> Maj $2000, Min $1000
+  assert.equal(mg.players[0].cash, cashP0Before + 2000, 'Majority holder must get $2000 bonus');
+  applyAcquireAction(mg, mg.players[0].id, { type: 'resolve_merger_stock', sell: 2, tradePairs: 1 });
+  assert.equal(mg.players[0].shares.tower, 2, '2:1 trade must grant 1 survivor share');
+  assert.equal(mg.players[0].cash, cashP0Before + 2000 + 400);
+  applyAcquireAction(mg, mg.players[1].id, { type: 'resolve_merger_stock', sell: 2, tradePairs: 0 });
+  assert.equal(mg.phase, 'buy_stocks');
+  assert.equal(mg.board['5A'], 'tower', 'Defunct tiles must convert to survivor');
+  assert.equal(mg.board['4A'], 'tower', 'Merger tile must convert to survivor');
+
+  // Full bot simulations 2P, 3P, 4P, 6P
+  for (const pc of [2, 3, 4, 6]) {
+    const sim = createAcquireGame(makeLobby(pc), { botDifficulty: pc === 6 ? 'master' : 'hard' });
+    let steps = 0;
+    while (sim.phase !== 'gameover' && steps < 1500) {
+      const cur = getAcquireCurrentPlayer(sim);
+      assert.ok(cur, `Acquire ${pc}P step ${steps}: current player must exist`);
+      const act = computeAcquireBotAction(sim, cur.id);
+      assert.ok(act, `Acquire ${pc}P step ${steps} phase ${sim.phase}: bot must return action`);
+      applyAcquireAction(sim, cur.id, act);
+      steps += 1;
+    }
+    assert.equal(sim.phase, 'gameover', `${pc}P Acquire must reach gameover`);
+    assert.ok(sim.winnerIds.length >= 1);
+  }
+}
+
+async function testAcquireLiveApiAndAssets() {
+  const server = createAppServer({ botDelayMs: 5000, serverless: false });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const cfg = await reqJson(baseUrl, 'GET', '/api/config');
+    assert.ok(cfg.ACQUIRE);
+    assert.equal((await fetch(`${baseUrl}/assets/acquire-banner.svg`)).status, 200);
+    const created = await reqJson(baseUrl, 'POST', '/api/rooms', { name: 'AQHost', color: 'blue', gameType: 'acquire' });
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/bot`, {}, created.token);
+    const spec = await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/spectate`, { name: 'AQWatch' });
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/start`, {}, created.token);
+    const st = await reqJson(baseUrl, 'GET', `/api/rooms/${created.code}/state?token=${spec.token}`);
+    assert.equal(st.snapshot.game.players[0].hand.length, 0, 'Spectator must not see player tiles');
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
+}
+
+// ============================================================
+// CHINATOWN TESTS
+// ============================================================
+function testChinatownGeometryIncomeTradesAndBots3to5P() {
+  assert.equal(CT_LOTS.length, 85, 'Chinatown must have 85 lots');
+  const totalShops = CT_SHOP_ORDER.reduce((s, k) => s + CT_SHOPS[k].copies, 0);
+  assert.equal(totalShops, 90, 'Chinatown must have 90 shop tiles');
+  // Verify zero cross-block neighbors
+  for (const lot of CT_LOTS) {
+    for (const nid of lot.neighbors) {
+      assert.equal(CT_LOT_MAP[nid].block, lot.block, `Lot ${lot.id} must not border across street to lot ${nid}`);
+    }
+  }
+  // Exact income payouts
+  assert.equal(getShopClusterIncome('photo', 1), 10);
+  assert.equal(getShopClusterIncome('photo', 2), 20);
+  assert.equal(getShopClusterIncome('photo', 3), 50);
+  assert.equal(getShopClusterIncome('tea', 3), 40);
+  assert.equal(getShopClusterIncome('tea', 4), 80);
+  assert.equal(getShopClusterIncome('factory', 5), 110);
+  assert.equal(getShopClusterIncome('restaurant', 6), 140);
+
+  // Enforce no cross-street clustering & maxSize cap & atomic trade swap
+  const g = createChinatownGame(makeLobby(3), { botDifficulty: 'hard' });
+  g.phase = 'trade_build';
+  g.lotOwners = { 1: 'p1', 2: 'p1', 3: 'p1', 4: 'p1', 16: 'p1', 17: 'p1' };
+  g.lotShops = {
+    1: { id: 'x1', type: 'photo' },
+    2: { id: 'x2', type: 'photo' },
+    3: { id: 'x3', type: 'photo' },
+    16: { id: 'x4', type: 'dimsum' },
+    17: { id: 'x5', type: 'dimsum' },
+  };
+  assert.equal(canPlaceShopOnLot(g, 'p1', 4, 'photo'), false, 'Cannot exceed maxSize=3 for photo');
+  // Income = 50 (photo 3/3) + 10 (dimsum Block A) + 10 (dimsum Block B) = 70
+  assert.equal(computePlayerAnnualIncome(g, 'p1'), 70);
+
+  // Atomic trade test
+  g.lotOwners[10] = 'p2';
+  applyChinatownAction(g, 'p1', {
+    type: 'propose_trade',
+    toId: 'p2',
+    giveCash: 15,
+    giveLotIds: [],
+    giveShopIds: [],
+    wantCash: 0,
+    wantLotIds: [10],
+    wantShopIds: [],
+  });
+  const trId = g.pendingTrades[0].id;
+  applyChinatownAction(g, 'p2', { type: 'respond_trade', tradeId: trId, accept: true });
+  assert.equal(g.lotOwners[10], 'p1');
+  assert.equal(g.players[0].cash, 35);
+  assert.equal(g.players[1].cash, 65);
+
+  // Privacy check
+  const gP = createChinatownGame(makeLobby(3));
+  assert.equal(sanitizeChinatownStateForPlayer(gP, null).players[0].dealtLots.length, 0);
+
+  // Full 6-year bot simulations for 3P, 4P, 5P
+  for (const pc of [3, 4, 5]) {
+    const sim = createChinatownGame(makeLobby(pc), { botDifficulty: 'hard' });
+    let steps = 0;
+    while (sim.phase !== 'gameover' && steps < 1800) {
+      if (sim.phase === 'year_summary') {
+        applyChinatownAction(sim, sim.players[0].id, { type: 'next_year' });
+        steps += 1;
+        continue;
+      }
+      let acted = false;
+      for (const p of sim.players) {
+        const act = computeChinatownBotAction(sim, p.id);
+        if (act) {
+          applyChinatownAction(sim, p.id, act);
+          acted = true;
+          break;
+        }
+      }
+      assert.ok(acted, `Chinatown ${pc}P step ${steps} phase ${sim.phase}: at least one bot must act`);
+      steps += 1;
+    }
+    assert.equal(sim.phase, 'gameover', `${pc}P Chinatown must finish all 6 years`);
+    assert.ok(sim.winnerIds.length >= 1);
+  }
+}
+
+async function testChinatownLiveApiAndAssets() {
+  const server = createAppServer({ botDelayMs: 5000, serverless: false });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const cfg = await reqJson(baseUrl, 'GET', '/api/config');
+    assert.ok(cfg.CHINATOWN);
+    assert.equal((await fetch(`${baseUrl}/assets/chinatown-banner.svg`)).status, 200);
+    const created = await reqJson(baseUrl, 'POST', '/api/rooms', { name: 'CTHost', color: 'red', gameType: 'chinatown' });
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/bot`, {}, created.token);
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/bot`, {}, created.token);
+    const spec = await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/spectate`, { name: 'CTWatch' });
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/start`, {}, created.token);
+    const st = await reqJson(baseUrl, 'GET', `/api/rooms/${created.code}/state?token=${spec.token}`);
+    assert.equal(st.snapshot.game.players[0].dealtLots.length, 0, 'Spectator must not see dealt lots');
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
+}
+
+// ============================================================
+// BOHNANZA TESTS
+// ============================================================
+function testBohnanzaProtectionTradesAndBots2to5P() {
+  const totalCards = BH_BEAN_ORDER.reduce((s, bt) => s + BH_BEANS[bt].copies, 0);
+  assert.equal(totalCards, 104, 'Bohnanza must have exactly 104 cards');
+  assert.equal(getBeanPayout('blue', 10), 4);
+  assert.equal(getBeanPayout('garden', 2), 2);
+  assert.equal(getBeanPayout('garden', 3), 3);
+
+  // Bean Protection rule check
+  const g = createBohnanzaGame(makeLobby(3), { botDifficulty: 'hard' });
+  assert.equal(g.players[0].fields.length, 3, '3P Bohnanza starts with 3 fields');
+  g.players[0].fields = [
+    { beanType: 'blue', count: 3 },
+    { beanType: 'garden', count: 1 },
+    { beanType: null, count: 0 },
+  ];
+  assert.equal(canHarvestField(g.players[0], 0), true);
+  assert.equal(canHarvestField(g.players[0], 1), false, 'Bean Protection forbids harvesting 1-bean field while another has >=2');
+  assert.throws(() => applyBohnanzaAction(g, 'p1', { type: 'harvest_field', fieldIdx: 1 }), /คุ้มครองต้นถั่ว/);
+
+  // 1-way donation moves card into plantingQueue, NEVER back into hand
+  g.phase = 'trade_donate';
+  g.currentTurnIndex = 0;
+  g.market = [{ id: 'mk1', type: 'soy' }];
+  const p2HandBefore = g.players[1].hand.length;
+  applyBohnanzaAction(g, 'p1', {
+    type: 'propose_trade',
+    toId: 'p2',
+    giveMarketIndices: [0],
+    giveHandIndices: [],
+    wantMarketIndices: [],
+    wantHandIndices: [],
+  });
+  const btrId = g.pendingTrades[0].id;
+  applyBohnanzaAction(g, 'p2', { type: 'respond_trade', tradeId: btrId, accept: true });
+  assert.equal(g.players[1].hand.length, p2HandBefore, 'Traded bean must never enter hand');
+  assert.equal(g.players[1].plantingQueue.length, 1, 'Traded bean must go to plantingQueue');
+
+  // 3rd field purchase in 4P
+  const g4 = createBohnanzaGame(makeLobby(4));
+  assert.equal(g4.players[0].fields.length, 2);
+  g4.players[0].coins = 3;
+  applyBohnanzaAction(g4, 'p1', { type: 'buy_third_field' });
+  assert.equal(g4.players[0].fields.length, 3);
+  assert.equal(g4.players[0].coins, 0);
+
+  // Privacy check
+  assert.equal(sanitizeBohnanzaStateForPlayer(g4, null).players[0].hand.length, 0);
+
+  // Full bot simulations for 2P, 3P, 4P, 5P
+  for (const pc of [2, 3, 4, 5]) {
+    const sim = createBohnanzaGame(makeLobby(pc), { botDifficulty: 'hard' });
+    let steps = 0;
+    while (sim.phase !== 'gameover' && steps < 3000) {
+      let acted = false;
+      for (const p of sim.players) {
+        const act = computeBohnanzaBotAction(sim, p.id);
+        if (act) {
+          applyBohnanzaAction(sim, p.id, act);
+          acted = true;
+          break;
+        }
+      }
+      assert.ok(acted, `Bohnanza ${pc}P step ${steps} phase ${sim.phase}: bot must act`);
+      steps += 1;
+    }
+    assert.equal(sim.phase, 'gameover', `${pc}P Bohnanza must reach gameover`);
+    assert.ok(sim.winnerIds.length >= 1);
+  }
+}
+
+async function testBohnanzaLiveApiAndAssets() {
+  const server = createAppServer({ botDelayMs: 5000, serverless: false });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const cfg = await reqJson(baseUrl, 'GET', '/api/config');
+    assert.ok(cfg.BOHNANZA);
+    assert.equal((await fetch(`${baseUrl}/assets/bohnanza-banner.svg`)).status, 200);
+    const created = await reqJson(baseUrl, 'POST', '/api/rooms', { name: 'BHHost', color: 'gold', gameType: 'bohnanza' });
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/bot`, {}, created.token);
+    const spec = await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/spectate`, { name: 'BHWatch' });
+    await reqJson(baseUrl, 'POST', `/api/rooms/${created.code}/start`, {}, created.token);
+    const st = await reqJson(baseUrl, 'GET', `/api/rooms/${created.code}/state?token=${spec.token}`);
+    assert.equal(st.snapshot.game.players[0].hand.length, 0, 'Spectator must not see player hands');
   } finally {
     server.closeAllConnections();
     await new Promise((r) => server.close(r));

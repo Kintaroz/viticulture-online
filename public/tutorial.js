@@ -47,7 +47,643 @@ function renderGuideTab(gameType, ctx) {
   if (gameType === 'manila') return renderManilaGuide();
   if (gameType === 'shark') return renderSharkGuide();
   if (gameType === 'architects') return renderArchitectsGuide();
+  if (gameType === 'seasalt') return renderSeaSaltGuide();
+  if (gameType === 'ttr') return renderTtrGuide();
+  if (gameType === 'splendor') return renderSplendorGuide();
+  if (gameType === 'scout') return renderScoutGuide();
+  if (gameType === 'sixnimmt') return renderSixNimmtGuide();
+  if (gameType === 'stockpile') return renderStockpileGuide();
+  if (gameType === 'acquire') return renderAcquireGuide();
+  if (gameType === 'chinatown') return renderChinatownGuide();
+  if (gameType === 'bohnanza') return renderBohnanzaGuide();
   return renderViticultureGuide();
+}
+
+function renderStockpileGuide() {
+  return `
+    <div class="tut-section">
+      <div class="tut-goal-card tone-azul">
+        <div class="tut-goal-icon">📈</div>
+        <div>
+          <h4>${L('เป้าหมาย & การชนะเกม Stockpile (คู่มือฉบับสมบูรณ์)', '股票内幕 (Stockpile) 完整规则手册')}</h4>
+          <p>${L(
+            'รับบทนักลงทุนตลาดหุ้นที่ใช้ <strong>ข้อมูลวงใน (Insider Info)</strong> ปั่นราคา ประมูลกองหุ้น และชิงขายหนีหุ้นล้มละลาย เล่นจบตามจำนวนรอบที่กำหนด → ขายหุ้นทั้งหมด + แจก<strong>โบนัสผู้ถือหุ้นใหญ่ (+$10k/บริษัท)</strong> — <strong>ใครมีทรัพย์สินรวม (เงินสด + มูลค่าหุ้น + โบนัส) สูงที่สุดเป็นผู้ชนะ!</strong> หากเท่ากันตัดสินจาก: (1) เงินสดก่อนขายหุ้น → (2) จำนวนใบหุ้นที่ถือทั้งหมด',
+            '化身华尔街内幕操盘手，利用<strong>秘密预测</strong>竞拍股堆、抢分红拆股、躲避破产！完成规定轮数后清算所有持股并颁发<strong>最大股东奖金（+$10k/家）</strong>——<strong>总资产最高者胜！</strong>平局依次比较：(1) 清算前现金 → (2) 总持股数。'
+          )}</p>
+        </div>
+      </div>
+
+      <h4 class="tut-heading">⚙️ ${L('1. การจัดโต๊ะเริ่มต้นตามจำนวนผู้เล่น', '1. 开局配置表')}</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.84rem;margin-bottom:10px">
+        <thead><tr style="background:rgba(15,23,42,0.12);text-align:left">
+          <th style="padding:6px">${L('จำนวนผู้เล่น', '玩家人数')}</th>
+          <th style="padding:6px;text-align:center">${L('จำนวนรอบ', '总轮数')}</th>
+          <th style="padding:6px;text-align:center">${L('จำนวนกองหุ้น/รอบ', '每轮股堆数')}</th>
+          <th style="padding:6px;text-align:center">${L('ข่าวสาธารณะ/รอบ', '公开预测数')}</th>
+          <th style="padding:6px;text-align:center">${L('เงินสดเริ่มต้น', '起始资金')}</th>
+        </tr></thead>
+        <tbody>
+          <tr><td style="padding:5px">2 ${L('คน', '人')}</td><td style="text-align:center">6</td><td style="text-align:center">3</td><td style="text-align:center">2</td><td style="text-align:center">$20k + 1 ${L('หุ้น', '股')}</td></tr>
+          <tr><td style="padding:5px">3 ${L('คน', '人')}</td><td style="text-align:center">6</td><td style="text-align:center">3</td><td style="text-align:center">2</td><td style="text-align:center">$20k + 1 ${L('หุ้น', '股')}</td></tr>
+          <tr><td style="padding:5px">4 ${L('คน', '人')}</td><td style="text-align:center">5</td><td style="text-align:center">4</td><td style="text-align:center">2</td><td style="text-align:center">$20k + 1 ${L('หุ้น', '股')}</td></tr>
+          <tr><td style="padding:5px">5 ${L('คน', '人')}</td><td style="text-align:center">4</td><td style="text-align:center">5</td><td style="text-align:center">1</td><td style="text-align:center">$20k + 1 ${L('หุ้น', '股')}</td></tr>
+        </tbody>
+      </table>
+
+      <h4 class="tut-heading">🏢 ${L('2. หุ้น 6 บริษัท & กองการ์ดตลาด 78 ใบ', '2. 六大公司与 78 张市场牌库')}</h4>
+      <ul class="tut-ul">
+        <li>${L('<strong>6 บริษัท (ทุกตัวเริ่มราคา $5k):</strong> 🏦 A-Bank • 💻 BlueChip Tech • 🛢️ Crimson Oil • 🚂 Emerald Rail • 💊 Royal Pharma • 🚗 Silver Motors (บริษัทละ 10 หุ้น = 60 ใบ)', '<strong>6 家公司（起始价均为 $5k）：</strong>🏦 A-Bank • 💻 BlueChip • 🛢️ Crimson • 🚂 Emerald • 💊 Royal • 🚗 Silver（每家 10 股，共 60 张）')}</li>
+        <li>${L('<strong>การ์ดพิเศษ 18 ใบ:</strong> ค่าธรรมเนียม <code>-$1k</code> (4 ใบ), ค่าธรรมเนียม <code>-$2k</code> (4 ใบ), ข่าวดี <code>BOOM +2</code> (5 ใบ), ข่าวร้าย <code>BUST -2</code> (5 ใบ)', '<strong>特殊事件牌 18 张：</strong>手续费 <code>-$1k</code>×4、<code>-$2k</code>×4、利好 <code>BOOM +2</code>×5、利空 <code>BUST -2</code>×5')}</li>
+        <li>${L('<strong>การ์ดพยากรณ์ (Forecast 14 ใบ):</strong> <code>+4, +3, +3, +2, +2, +1, -1, -2, -2, -3, -3, -4, DIV, DIV</code> — สุ่มให้บริษัทละ 1 ใบทุกรอบ', '<strong>预测牌池（14 张）：</strong><code>+4, +3, +3, +2, +2, +1, -1, -2, -2, -3, -3, -4, DIV, DIV</code>')}</li>
+      </ul>
+
+      <h4 class="tut-heading">🔄 ${L('3. ลำดับการเล่น 5 ขั้นตอนในแต่ละรอบ', '3. 每轮 5 大阶段详解')}</h4>
+      <ol class="tut-ul">
+        <li><strong>${L('ขั้นที่ 1 — จัดกอง (Supply, พร้อมกันทุกคน):', '阶段 1 — 放置筹码 (Supply, 同步进行)：')}</strong> ${L('แต่ละกองเริ่มต้นมีการ์ดหงาย 1 ใบ ทุกคนจั่วการ์ดตลาดลับ 2 ใบ → เลือกวาง <strong>หงาย 1 ใบ</strong> (ทุกคนเห็น) + <strong>คว่ำ 1 ใบ</strong> (เฉพาะคุณที่จำได้) ลงกองใดก็ได้ (ลงกองเดียวกันก็ได้!)', '每堆初始明置 1 张；全员暗抽 2 张，选 1 张<strong>明置</strong> + 1 张<strong>暗置</strong>放入任意股堆（可放同一堆）！')}</li>
+        <li><strong>${L('ขั้นที่ 2 — ประมูลกองหุ้น (Demand):', '阶段 2 — 竞拍股堆 (Demand)：')}</strong> ${L('ผลัดกันวางเดิมพันบนกองหุ้น • กองว่างวางเริ่ม <code>$0k</code> ได้ • กองที่มีคนจับจองอยู่ต้องเสนอ<strong>สูงกว่าเดิมอย่างน้อย $1k</strong> เพื่อแย่ง → เจ้าของเก่าที่โดนปาดหน้าจะถูกเด้งกลับเข้าคิวเพื่อไปประมูลกองอื่น! ห้ามวางเกินเงินสดในมือ เมื่อทุกคนมีกองครบ จ่ายเงินและเก็บการ์ดทั้งหมด (ค่าธรรมเนียมหักทันทีต่ำสุดเหลือ $0k)', '轮流竞拍：空堆可 <code>$0k</code> 起拍；抢夺他人占用的股堆须<strong>严格加价</strong>，被顶掉的玩家重新排队竞拍！全员定格后扣款领牌。')}</li>
+        <li><strong>${L('ขั้นที่ 3 — ข่าวด่วน (Action):', '阶段 3 — 突发事件 (Action)：')}</strong> ${L('ใครได้การ์ด <code>BOOM (+2)</code> หรือ <code>BUST (-2)</code> ต้องใช้ทันทีกับบริษัทใดก็ได้ (สามารถทำให้หุ้นแตกพาร์หรือล้มละลายกลางรอบได้!)', '持有 <code>BOOM (+2)</code> / <code>BUST (-2)</code> 者须对任意公司立即打出，可当场触发拆股或破产！')}</li>
+        <li><strong>${L('ขั้นที่ 4 — ขายหุ้น (Selling):', '阶段 4 — 出售股票 (Selling)：')}</strong> ${L('ผลัดกันเลือกขายหุ้นกี่ใบก็ได้ตามราคาปัจจุบันเพื่อรับเงินสดก่อนเปิดข่าว (หรือถือต่อเพื่อรอรับปันผล/แตกพาร์)', '按当前股价自由抛售任意数量股票换取现金，或继续持有博取利好/分红！')}</li>
+        <li><strong>${L('ขั้นที่ 5 — เปิดข่าวพยากรณ์ทั้ง 6 บริษัท:', '阶段 5 — 揭晓全部 6 家预测：')}</strong>
+          <br/>• <strong>DIV (ปันผล):</strong> ${L('รับ <strong>$2k ต่อหุ้น</strong> (เจ้าสัวปันผลได้ $3k/หุ้น!)', '每股派发 <strong>$2k</strong>（分红男爵每股 $3k）')}
+          <br/>• <strong>💥 แตกพาร์ (SPLIT! ราคา > 10):</strong> ${L('หุ้นของทุกคนในบริษัทนั้น<strong>เพิ่มเป็น 2 เท่า!</strong> แล้วรีเซ็ตราคาลงมาที่ <strong>$6k</strong>', '所有持有该股的玩家<strong>股数翻倍 (×2)！</strong>股价重置回 <strong>$6k</strong>')}
+          <br/>• <strong>💀 ล้มละลาย (BANKRUPT! ราคา < 1):</strong> ${L('หุ้นของทุกคนในบริษัทนั้น<strong>ถูกล้างเป็น 0 ทันที!</strong> แล้วรีเซ็ตราคาขึ้นมาที่ <strong>$5k</strong>', '所有持有该股的玩家<strong>股票全部清零！</strong>股价重置回 <strong>$5k</strong>')}
+        </li>
+      </ol>
+
+      <h4 class="tut-heading">🎩 ${L('4. พลังการ์ดนักลงทุนทั้ง 6 คน (Investor Powers)', '4. 六位投资者专属技能')}</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.82rem;margin-bottom:8px">
+        <tbody>
+          <tr><td style="padding:4px"><strong>🕵️ ${L('เจ้าพ่อวงใน (Insider)', '内幕大亨')}</strong></td><td style="padding:4px">${L('ต้นรอบแอบดูข่าวลับเพิ่มอีก 1 บริษัท (ถ้าเห็นครบแล้วรับ +$1k)', '每轮多偷看 1 家隐藏预测（全公开则 +$1k）')}</td></tr>
+          <tr><td style="padding:4px"><strong>💰 ${L('เจ้าสัวปันผล (Baron)', '分红男爵')}</strong></td><td style="padding:4px">${L('รับเงินปันผลเพิ่ม +$1k/หุ้น ทุกครั้งที่บริษัทจ่าย DIV', '每次公司派发 DIV，每股多得 +$1k')}</td></tr>
+          <tr><td style="padding:4px"><strong>🏷️ ${L('นักล่าของถูก (Bargain)', '抄底猎手')}</strong></td><td style="padding:4px">${L('จ่ายค่าประมูลลดลง -$1k เมื่อชนะกองที่ประมูล ≥ $2k', '中标价 ≥ $2k 时实付立减 $1k')}</td></tr>
+          <tr><td style="padding:4px"><strong>⚡ ${L('พ่อค้าหุ้นไว (Fast Trader)', '快手操盘')}</strong></td><td style="padding:4px">${L('รับโบนัส +$1k รอบละ 1 ครั้ง ถ้าขายหุ้น ≥1 ใบในช่วง Selling', '出售阶段卖股 ≥1 股，额外获 +$1k')}</td></tr>
+          <tr><td style="padding:4px"><strong>🎩 ${L('มหาเศรษฐีเริ่มต้น (Tycoon)', '现金巨富')}</strong></td><td style="padding:4px">${L('เริ่มเกมด้วยเงินสด $23k (มากกว่าคนอื่น $3k)', '开局持有 $23k 现金（多 $3k）')}</td></tr>
+          <tr><td style="padding:4px"><strong>👑 ${L('ราชาแตกพาร์ (Split King)', '拆股之王')}</strong></td><td style="padding:4px">${L('รับโบนัส +$3k ทุกครั้งที่หุ้นที่คุณถืออยู่เกิดการแตกพาร์', '持有的股票每次触发拆股额外 +$3k')}</td></tr>
+        </tbody>
+      </table>
+
+      <div class="tut-diagram-card">
+        <svg class="tut-diagram-svg" viewBox="0 0 640 160" xmlns="http://www.w3.org/2000/svg">
+          <rect width="640" height="160" rx="10" fill="#0b1f18"/>
+          <text x="320" y="24" text-anchor="middle" fill="#fde68a" font-size="14" font-weight="800">${L('ผังราคาหุ้น: แตกพาร์ (SPLIT ×2) vs ล้มละลาย (BANKRUPT)', '股价轨示意：拆股 (×2) 与破产清零')}</text>
+          <rect x="18" y="46" width="52" height="44" rx="6" fill="#991b1b" stroke="#f87171" stroke-width="2"/>
+          <text x="44" y="66" text-anchor="middle" fill="#fecaca" font-size="11" font-weight="800">💀0</text>
+          <text x="44" y="81" text-anchor="middle" fill="#fee2e2" font-size="9">Reset→$5</text>
+          ${Array.from({ length: 10 }, (_, i) => {
+            const x = 76 + i * 48;
+            const hi = i === 1 ? '#dc2626' : i === 8 ? '#16a34a' : i === 4 ? '#2563eb' : '#1e293b';
+            return `<rect x="${x}" y="46" width="43" height="44" rx="6" fill="${hi}" stroke="#475569"/>
+              <text x="${x + 21.5}" y="73" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="800">$${i + 1}</text>`;
+          }).join('')}
+          <rect x="560" y="46" width="62" height="44" rx="6" fill="#166534" stroke="#4ade80" stroke-width="2"/>
+          <text x="591" y="66" text-anchor="middle" fill="#bbf7d0" font-size="11" font-weight="800">💥11+</text>
+          <text x="591" y="81" text-anchor="middle" fill="#dcfce7" font-size="9">×2 → $6</text>
+          <path d="M145 100 Q95 130 44 100" fill="none" stroke="#f87171" stroke-width="3" marker-end="url(#spArr)"/>
+          <text x="95" y="138" text-anchor="middle" fill="#fca5a5" font-size="11" font-weight="700">$2 − 3 → ล้างพอร์ตเป็น 0!</text>
+          <path d="M480 100 Q535 130 590 100" fill="none" stroke="#4ade80" stroke-width="3"/>
+          <text x="535" y="138" text-anchor="middle" fill="#86efac" font-size="11" font-weight="700">$9 + 3 → หุ้น ×2 รีเซ็ต $6!</text>
+        </svg>
+        <div class="tut-diagram-cap">${L('ภาพที่ 1: กฎราคาทะลุ 10 (แตกพาร์ ×2) และต่ำกว่า 1 (ล้มละลายล้างหุ้น)', '图 1：超过 10 拆股翻倍与跌破 1 破产清零')}</div>
+      </div>
+
+      <div class="tut-diagram-card">
+        <svg class="tut-diagram-svg" viewBox="0 0 640 135" xmlns="http://www.w3.org/2000/svg">
+          <rect width="640" height="135" rx="10" fill="#111827"/>
+          <text x="320" y="24" text-anchor="middle" fill="#fde68a" font-size="13" font-weight="800">${L('การจัดกอง (หงาย + คว่ำลับ) และคิวแย่งประมูล', '明暗放堆与竞拍顶出队列')}</text>
+          <rect x="28" y="38" width="165" height="80" rx="8" fill="#064e3b" stroke="#4ade80" stroke-width="2"/>
+          <text x="110" y="56" text-anchor="middle" fill="#bbf7d0" font-size="11" font-weight="800">${L('กอง 1: หุ้นดี + กับดัก', '第 1 堆：明好暗雷')}</text>
+          <rect x="42" y="64" width="136" height="22" rx="4" fill="#f8fafc"/><text x="110" y="79" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="800">▲ 💻 BlueChip ($6k)</text>
+          <rect x="42" y="90" width="136" height="22" rx="4" fill="#fef3c7" stroke="#ca8a04" stroke-dasharray="4 2"/><text x="110" y="105" text-anchor="middle" fill="#78350f" font-size="10" font-weight="800">🂠 💸 -$2k (คุณแอบวาง)</text>
+          <rect x="235" y="38" width="165" height="80" rx="8" fill="#1e293b" stroke="#facc15" stroke-width="2"/>
+          <text x="317" y="56" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="800">${L('กอง 2: เกทับแล้ว!', '第 2 堆：被加价抢走')}</text>
+          <text x="317" y="80" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="800">A: $2k → B: $3k!</text>
+          <text x="317" y="102" text-anchor="middle" fill="#fca5a5" font-size="10" font-weight="700">A กลับเข้าคิวไปเลือกกองอื่น</text>
+          <rect x="442" y="38" width="170" height="80" rx="8" fill="#172554" stroke="#38bdf8" stroke-width="2"/>
+          <text x="527" y="56" text-anchor="middle" fill="#bae6fd" font-size="11" font-weight="800">${L('กอง 3: กองว่าง ($0k)', '第 3 堆：空堆 ($0k)')}</text>
+          <text x="527" y="84" text-anchor="middle" fill="#e0f2fe" font-size="11" font-weight="700">จำนวนกอง ≥ ผู้เล่นเสมอ</text>
+          <text x="527" y="104" text-anchor="middle" fill="#86efac" font-size="10" font-weight="700">✅ การันตีได้คนละ 1 กอง</text>
+        </svg>
+        <div class="tut-diagram-cap">${L('ภาพที่ 2: การซ่อนกับดักค่าธรรมเนียมและการเด้งกลับเข้าคิวเมื่อถูกเกทับ', '图 2：暗藏手续费与竞拍被顶出后的重排机制')}</div>
+      </div>
+
+      <div class="tut-diagram-card">
+        <svg class="tut-diagram-svg" viewBox="0 0 640 84" xmlns="http://www.w3.org/2000/svg">
+          <rect width="640" height="84" rx="10" fill="#1c1917"/>
+          ${[
+            ['1. Supply', L('วางหงาย+คว่ำ', '明暗放牌'), '#059669'],
+            ['2. Demand', L('ประมูลแย่งกอง', '竞拍股堆'), '#d97706'],
+            ['3. Action', 'BOOM / BUST', '#dc2626'],
+            ['4. Selling', L('ขายหุ้นรับเงิน', '抛售变现'), '#2563eb'],
+            ['5. Forecast', L('เปิดข่าว/ปันผล', '揭晓结算'), '#9333ea'],
+          ].map(([t1, t2, col], i) => {
+            const x = 14 + i * 124;
+            return `<rect x="${x}" y="16" width="112" height="52" rx="8" fill="${col}"/>
+              <text x="${x + 56}" y="38" text-anchor="middle" fill="#fff" font-size="11" font-weight="900">${t1}</text>
+              <text x="${x + 56}" y="55" text-anchor="middle" fill="#fef9c3" font-size="9.5" font-weight="700">${t2}</text>
+              ${i < 4 ? `<text x="${x + 118}" y="46" text-anchor="middle" fill="#fde68a" font-size="14" font-weight="900">›</text>` : ''}`;
+          }).join('')}
+        </svg>
+        <div class="tut-diagram-cap">${L('ภาพที่ 3: ลำดับ 5 ขั้นตอนใน 1 รอบของ Stockpile', '图 3：Stockpile 单轮 5 阶段流程图')}</div>
+      </div>
+
+      <h4 class="tut-heading">💡 ${L('5. เคล็ดลับเซียน Stockpile', '5. 华尔街高手策略')}</h4>
+      <ul class="tut-ul">
+        <li>${L('<strong>ซ่อนของดีในกองเน่า ซ่อนกับดักในกองสวย:</strong> หากได้ค่าธรรมเนียม -$2k ลองเอาไปวางคว่ำในกองที่มีหุ้นที่คู่แข่งอยากได้ ส่วนถ้าได้หุ้นดีที่รู้ว่ากำลัง +4 ลองซ่อนคว่ำในกองขยะแล้วช้อนซื้อที่ $0k!', '<strong>明修栈道暗渡陈仓：</strong>把手续费 -$2k 暗藏进热门股堆坑对手；把已知暴涨股暗放进冷门堆低价抄底！')}</li>
+        <li>${L('<strong>จับตาโบนัสผู้ถือหุ้นใหญ่ +$10k:</strong> ตอนจบเกมถ้าถือหุ้นเสมอเป็นอันดับ 1 จะต้องหาร $10k (ปัดเศษลงเป็นหลักพัน เช่น 2 คนได้คนละ $5k, 3 คนได้คนละ $3k)', '<strong>盯紧 +$10k 最大股东奖：</strong>平分时向下取整至千位（2 人各 $5k，3 人各 $3k）！')}</li>
+      </ul>
+      <div class="tut-faq-box">
+        <h5>❓ ${L('คำถามพบบ่อย (Edge-Case FAQ)', '常见边界问题解答')}</h5>
+        <p><strong>Q1:</strong> ${L('ถ้าเงินสดเหลือ $0 แล้วเปิดกองเจอค่าธรรมเนียม -$2k จะติดลบไหม? — <strong>ไม่ติดลบ!</strong> หักต่ำสุดเหลือ $0k เท่านั้น', '现金为 $0 遇到 -$2k 手续费会变负数吗？—— <strong>不会！</strong>最低扣至 $0k。')}</p>
+        <p><strong>Q2:</strong> ${L('ถ้าใช้ BOOM +2 จนแตกพาร์ช่วง Action แล้วข่าวพยากรณ์ยังบวกต่ออีกได้ไหม? — <strong>ได้!</strong> รีเซ็ตราคาที่ $6k ก่อน แล้วค่อยบวกข่าวพยากรณ์ท้ายรอบตามปกติ', '行动阶段用 BOOM 触发拆股后，预测牌还会结算吗？—— <strong>会！</strong>重置到 $6k 后正常叠加预测。')}</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderAcquireGuide() {
+  return `
+    <div class="tut-section">
+      <div class="tut-goal-card tone-azul">
+        <div class="tut-goal-icon">🏨</div>
+        <div>
+          <h4>${L('เป้าหมาย & การชนะเกม Acquire (คู่มือฉบับสมบูรณ์)', '并购大亨 (Acquire) 完整规则手册')}</h4>
+          <p>${L(
+            'สร้างอาณาจักรโรงแรมบนผังเมือง <strong>9×12 (108 แผ่น: 1A–12I)</strong> ก่อตั้ง 7 เครือโรงแรม ซื้อหุ้นเก็งกำไร และจุดชนวน<strong>ควบรวมกิจการ (Merger)</strong> เพื่อกอบโกยโบนัสผู้ถือหุ้นใหญ่/รอง! เมื่อจบเกม ทุกคนได้รับโบนัสจากทุกเครือที่เปิดอยู่ + ขายหุ้นทั้งหมดตามราคาตลาด (หุ้นเครือที่ยังไม่เปิดมีค่า <strong>$0</strong>) — <strong>ใครมีเงินสดรวมมากที่สุดชนะ!</strong>',
+            '在 <strong>9×12 城市棋盘（108 地块：1A–12I）</strong>创立并扩张 7 大酒店连锁，通过<strong>商业并购</strong>赚取大/二股东奖金并换股套利！终局时清算所有在场连锁（未开张股份价值 <strong>$0</strong>），<strong>现金最多者胜！</strong>'
+          )}</p>
+        </div>
+      </div>
+
+      <h4 class="tut-heading">💰 ${L('1. ตารางราคาหุ้น & โบนัสผู้ถือหุ้นใหญ่/รองครบทั้ง 3 ระดับ', '1. 完整股价与大/二股东奖金表（3 大等级 × 9 档规模）')}</h4>
+      <div style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;font-size:0.78rem;margin-bottom:10px">
+        <thead><tr style="background:rgba(15,23,42,0.14);text-align:center">
+          <th style="padding:5px;text-align:left">${L('ระดับ / เครือ', '等级 / 连锁')}</th>
+          <th style="padding:4px">2</th><th style="padding:4px">3</th><th style="padding:4px">4</th><th style="padding:4px">5</th><th style="padding:4px">6–10</th><th style="padding:4px">11–20 🛡️</th><th style="padding:4px">21–30</th><th style="padding:4px">31–40</th><th style="padding:4px">41+ 🏁</th>
+        </tr></thead>
+        <tbody>
+          <tr><td style="padding:4px"><strong>Tier 1:</strong> Worldwide, Sackson</td><td>$200</td><td>$300</td><td>$400</td><td>$500</td><td>$600</td><td>$700</td><td>$800</td><td>$900</td><td>$1,000</td></tr>
+          <tr><td style="padding:4px"><strong>Tier 2:</strong> Festival, Imperial, American</td><td>$300</td><td>$400</td><td>$500</td><td>$600</td><td>$700</td><td>$800</td><td>$900</td><td>$1,000</td><td>$1,100</td></tr>
+          <tr><td style="padding:4px"><strong>Tier 3:</strong> Continental, Tower</td><td>$400</td><td>$500</td><td>$600</td><td>$700</td><td>$800</td><td>$900</td><td>$1,000</td><td>$1,100</td><td>$1,200</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p style="font-size:0.8rem;margin-bottom:8px">${L('<strong>สูตรโบนัส:</strong> ผู้ถือหุ้นใหญ่ (Majority) = <strong>10 × ราคาหุ้น</strong> • ผู้ถือหุ้นรอง (Minority) = <strong>5 × ราคาหุ้น</strong>', '<strong>奖金公式：</strong>大股东 = <strong>10×股价</strong> • 二股东 = <strong>5×股价</strong>')}</p>
+      <ul class="tut-ul">
+        <li>${L('<strong>ถือคนเดียว:</strong> รับเหมาทั้งใหญ่และรอง = <strong>15 × ราคาหุ้น</strong>', '<strong>独享股权：</strong>包揽全部 = <strong>15×股价</strong>')}</li>
+        <li>${L('<strong>เสมอที่ 1 (k คน):</strong> นำ (15 × ราคา) หาร k แล้ว<strong>ปัดขึ้นเป็นหลัก $100</strong> — ไม่มีรางวัลที่ 2', '<strong>并列第一 (k 人)：</strong>(15×股价)/k <strong>向上取整至百元</strong>，无二股东奖')}</li>
+        <li>${L('<strong>ที่ 1 เดี่ยว + เสมอที่ 2 (m คน):</strong> ที่ 1 รับ 10× • ที่ 2 นำ (5 × ราคา) หาร m <strong>ปัดขึ้นเป็นหลัก $100</strong>', '<strong>单第一 + 并列第二 (m 人)：</strong>第一得 10×；第二各得 (5×股价)/m 向上取整至百元')}</li>
+      </ul>
+
+      <h4 class="tut-heading">🔄 ${L('2. ลำดับการเล่นใน 1 ตา (เริ่ม $6,000 + แผ่นในมือ 6 แผ่น)', '2. 单回合流程（起始 $6,000 + 6 张手牌）')}</h4>
+      <ol class="tut-ul">
+        <li><strong>${L('วางแผ่นพื้นที่ 1 แผ่น:', '放置 1 个地块：')}</strong>
+          <br/>• <strong>อิสระ (Independent):</strong> ไม่ติดแผ่นอื่น วางเป็นตึกเทาเฉยๆ
+          <br/>• <strong>ก่อตั้งเครือ (Found):</strong> ติดตึกอิสระ ≥1 ช่อง (ต้องมีเครือว่าง) → เลือกชื่อเครือและรับ<strong>หุ้นผู้ก่อตั้งฟรี 1 หุ้น!</strong>
+          <br/>• <strong>ขยายเครือ (Grow):</strong> ติดเครือเดียว → รวมทุกช่องเข้าเครือทันที
+          <br/>• <strong>ควบรวม (Merge):</strong> ติด ≥2 เครือ (ห้ามติดเครือปลอดภัย ≥2 แห่ง!) → เกิดการกลืนกิจการ!
+        </li>
+        <li><strong>${L('ซื้อหุ้นได้สูงสุด 3 หุ้น/ตา:', '购买最多 3 股：')}</strong> ${L('ซื้อได้เฉพาะเครือที่เปิดอยู่ (ขนาด ≥2) คละเครือกันได้ และรวมเงินไม่เกินเงินสดในมือ (คลังมีเครือละ 25 หุ้น)', '可跨连锁混买已开张的股票（每家银行 25 股）')}</li>
+        <li><strong>${L('จั่วคืนให้ครบ 6 แผ่น:', '补至 6 张手牌：')}</strong> ${L('แผ่นตาย (Dead Tile — เชื่อม 2 เครือที่ปลอดภัย ≥11 ช่อง) จะถูกทิ้งและจั่วใหม่อัตโนมัติ!', '死地（连接两家 ≥11 格安全连锁）将自动弃掉重抽！')}</li>
+      </ol>
+
+      <h4 class="tut-heading">⚔️ ${L('3. ขั้นตอนการควบรวมกิจการ (Merger Resolution)', '3. 商业并购 3 步结算')}</h4>
+      <ol class="tut-ul">
+        <li>${L('<strong>เครือที่ใหญ่กว่าอยู่รอด:</strong> หากขนาดเท่ากัน เจ้าของตาเลือกเองว่าใครรอด (และเลือกได้หากเครือรองขนาดเท่ากัน)', '<strong>大吞小：</strong>规模相同由当前玩家选择保留哪一家。')}</li>
+        <li>${L('<strong>จ่ายโบนัสก่อนเปลี่ยนสี:</strong> คำนวณโบนัส Majority/Minority จาก<strong>ขนาดและราคาก่อนควบรวม</strong>', '<strong>按并购前价格发奖金：</strong>立即向被兼并公司股东发放 10×/5× 奖金。')}</li>
+        <li>${L('<strong>จัดการหุ้นที่ถูกกลืน (ทีละคนตามเข็มนาฬิกา):</strong> เลือกผสมได้อิสระระหว่าง <strong>ขายรับเงินสด</strong> • <strong>แลก 2:1 เป็นหุ้นเครือที่รอด</strong> (ถ้าคลังพอ) • <strong>เก็บไว้</strong> (เผื่อเปิดเครือเดิมกลับมาใหม่ได้ในอนาคต!)', '<strong>处置被并股票：</strong>按顺时针自由组合 <strong>按现价卖出</strong> • <strong>2:1 换为保留公司股</strong> • <strong>继续保留</strong>（待重开）。')}</li>
+      </ol>
+
+      <div class="tut-diagram-card">
+        <svg class="tut-diagram-svg" viewBox="0 0 640 150" xmlns="http://www.w3.org/2000/svg">
+          <rect width="640" height="150" rx="10" fill="#0f172a"/>
+          <text x="320" y="23" text-anchor="middle" fill="#fde68a" font-size="13" font-weight="800">${L('4 รูปแบบการวางแผ่นพื้นที่บนกระดาน Acquire', '4 种地块放置效果')}</text>
+          <g transform="translate(18,36)">
+            <rect width="142" height="100" rx="8" fill="#1e293b" stroke="#64748b"/>
+            <text x="71" y="20" text-anchor="middle" fill="#e2e8f0" font-size="10.5" font-weight="800">1. ${L('อิสระ', '独立地块')}</text>
+            <rect x="52" y="42" width="38" height="32" rx="5" fill="#475569" stroke="#cbd5e1"/><text x="71" y="62" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">5D</text>
+            <text x="71" y="90" text-anchor="middle" fill="#94a3b8" font-size="9.5">${L('ไม่ติดใคร', '不相邻')}</text>
+          </g>
+          <g transform="translate(172,36)">
+            <rect width="142" height="100" rx="8" fill="#14532d" stroke="#4ade80"/>
+            <text x="71" y="20" text-anchor="middle" fill="#bbf7d0" font-size="10.5" font-weight="800">2. ${L('ก่อตั้งเครือใหม่', '创立连锁')}</text>
+            <rect x="30" y="42" width="38" height="32" rx="5" fill="#475569"/><text x="49" y="62" text-anchor="middle" fill="#fff" font-size="10" font-weight="800">3B</text>
+            <rect x="74" y="42" width="38" height="32" rx="5" fill="#facc15" stroke="#fff"/><text x="93" y="62" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="900">4B</text>
+            <text x="71" y="90" text-anchor="middle" fill="#86efac" font-size="9.5" font-weight="800">🎁 ${L('ฟรีหุ้นผู้ก่อตั้ง 1 ใบ!', '赠 1 创始股!')}</text>
+          </g>
+          <g transform="translate(326,36)">
+            <rect width="142" height="100" rx="8" fill="#1e3a8a" stroke="#60a5fa"/>
+            <text x="71" y="20" text-anchor="middle" fill="#bfdbfe" font-size="10.5" font-weight="800">3. ${L('ขยายเครือ', '扩张连锁')}</text>
+            <rect x="24" y="42" width="30" height="32" rx="5" fill="#2563eb"/><text x="39" y="62" text-anchor="middle" fill="#fff" font-size="11" font-weight="900">A</text>
+            <rect x="57" y="42" width="30" height="32" rx="5" fill="#2563eb"/><text x="72" y="62" text-anchor="middle" fill="#fff" font-size="11" font-weight="900">A</text>
+            <rect x="90" y="42" width="30" height="32" rx="5" fill="#facc15"/><text x="105" y="62" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="900">+1</text>
+            <text x="71" y="90" text-anchor="middle" fill="#bae6fd" font-size="9.5">${L('ขนาด+ราคาหุ้นขึ้น!', '规模与股价上升')}</text>
+          </g>
+          <g transform="translate(480,36)">
+            <rect width="142" height="100" rx="8" fill="#450a0a" stroke="#f87171"/>
+            <text x="71" y="20" text-anchor="middle" fill="#fecaca" font-size="10.5" font-weight="800">4. ☠️ Dead Tile</text>
+            <rect x="18" y="42" width="32" height="32" rx="5" fill="#9333ea" stroke="#fde047" stroke-width="2"/><text x="34" y="62" text-anchor="middle" fill="#fff" font-size="9" font-weight="800">🛡11</text>
+            <rect x="55" y="42" width="32" height="32" rx="5" fill="#7f1d1d" stroke="#ef4444" stroke-dasharray="3 2"/><text x="71" y="62" text-anchor="middle" fill="#fecaca" font-size="11" font-weight="900">✕</text>
+            <rect x="92" y="42" width="32" height="32" rx="5" fill="#0891b2" stroke="#fde047" stroke-width="2"/><text x="108" y="62" text-anchor="middle" fill="#fff" font-size="9" font-weight="800">🛡11</text>
+            <text x="71" y="90" text-anchor="middle" fill="#fca5a5" font-size="9">${L('ทิ้งจั่วใหม่อัตโนมัติ', '自动弃牌重抽')}</text>
+          </g>
+        </svg>
+        <div class="tut-diagram-cap">${L('ภาพที่ 1: แผนภาพประเภทการวางแผ่นพื้นที่และแผ่นตาย (Dead Tile)', '图 1：4 种放置结果与死地判定')}</div>
+      </div>
+
+      <div class="tut-diagram-card">
+        <svg class="tut-diagram-svg" viewBox="0 0 640 120" xmlns="http://www.w3.org/2000/svg">
+          <rect width="640" height="120" rx="10" fill="#1e293b"/>
+          <text x="320" y="22" text-anchor="middle" fill="#fde68a" font-size="13" font-weight="800">${L('ลำดับการควบรวมกิจการ (Merger): เครือใหญ่กลืนเครือเล็ก', '并购 3 步流程：大连锁吞并小连锁')}</text>
+          <rect x="18" y="36" width="175" height="68" rx="8" fill="#4c1d95" stroke="#c084fc"/>
+          <text x="105" y="56" text-anchor="middle" fill="#f3e8ff" font-size="11" font-weight="900">1. Tower(6) ⚔️ Sackson(3)</text>
+          <text x="105" y="75" text-anchor="middle" fill="#e9d5ff" font-size="10">${L('Tower ใหญ่กว่า → อยู่รอด!', 'Tower 更大 → 保留!')}</text>
+          <text x="105" y="92" text-anchor="middle" fill="#fde68a" font-size="9.5">${L('เท่ากัน = เจ้าของตาเลือกเอง', '相等由当前玩家选')}</text>
+          <text x="208" y="75" text-anchor="middle" fill="#fde68a" font-size="20" font-weight="900">›</text>
+          <rect x="222" y="36" width="185" height="68" rx="8" fill="#78350f" stroke="#facc15"/>
+          <text x="314" y="56" text-anchor="middle" fill="#fef3c7" font-size="11" font-weight="900">2. ${L('จ่ายโบนัส Sackson', '先发 Sackson 奖金')}</text>
+          <text x="314" y="75" text-anchor="middle" fill="#fde68a" font-size="10">Maj 10×$300 = $3,000</text>
+          <text x="314" y="92" text-anchor="middle" fill="#fde68a" font-size="10">Min 5×$300 = $1,500</text>
+          <text x="422" y="75" text-anchor="middle" fill="#fde68a" font-size="20" font-weight="900">›</text>
+          <rect x="436" y="36" width="186" height="68" rx="8" fill="#14532d" stroke="#4ade80"/>
+          <text x="529" y="56" text-anchor="middle" fill="#bbf7d0" font-size="11" font-weight="900">3. ${L('จัดการหุ้นทีละคน', '顺时针处置股票')}</text>
+          <text x="529" y="75" text-anchor="middle" fill="#dcfce7" font-size="10">${L('ขาย ($300) / แลก 2:1 / เก็บ', '卖出 / 2:1 换股 / 保留')}</text>
+          <text x="529" y="92" text-anchor="middle" fill="#86efac" font-size="9.5">${L('แล้วแปลงสีทุกช่องเป็น Tower!', '随后全格转为 Tower!')}</text>
+        </svg>
+        <div class="tut-diagram-cap">${L('ภาพที่ 2: ขั้นตอนควบรวม — จ่ายโบนัสก่อนแล้วค่อยแปลงสีตึก', '图 2：先发奖金后处置股票并转色')}</div>
+      </div>
+
+      <div class="tut-diagram-card">
+        <svg class="tut-diagram-svg" viewBox="0 0 640 120" xmlns="http://www.w3.org/2000/svg">
+          <rect width="640" height="120" rx="10" fill="#0f172a"/>
+          <text x="320" y="22" text-anchor="middle" fill="#fde68a" font-size="12.5" font-weight="800">${L('เปรียบเทียบราคาหุ้นทั้ง 3 ระดับ (ขนาด 2 ช่อง → 41+ ช่อง)', '三大等级股价对比（2 格 → 41+ 格）')}</text>
+          <text x="24" y="50" fill="#fcd34d" font-size="11" font-weight="800">Tier 1 (W, S)</text>
+          <rect x="135" y="38" width="90" height="16" rx="4" fill="#d97706"/><text x="232" y="50" fill="#fef3c7" font-size="10" font-weight="700">$200</text>
+          <rect x="285" y="38" width="270" height="16" rx="4" fill="#f59e0b"/><text x="562" y="50" fill="#fde68a" font-size="10" font-weight="800">$1,000</text>
+          <text x="24" y="76" fill="#93c5fd" font-size="11" font-weight="800">Tier 2 (F, I, A)</text>
+          <rect x="135" y="64" width="110" height="16" rx="4" fill="#2563eb"/><text x="252" y="76" fill="#dbeafe" font-size="10" font-weight="700">$300</text>
+          <rect x="285" y="64" width="295" height="16" rx="4" fill="#3b82f6"/><text x="586" y="76" fill="#bfdbfe" font-size="10" font-weight="800">$1,100</text>
+          <text x="24" y="102" fill="#d8b4fe" font-size="11" font-weight="800">Tier 3 (C, T)</text>
+          <rect x="135" y="90" width="130" height="16" rx="4" fill="#9333ea"/><text x="272" y="102" fill="#f3e8ff" font-size="10" font-weight="700">$400</text>
+          <rect x="285" y="90" width="320" height="16" rx="4" fill="#a855f7"/><text x="610" y="102" fill="#e9d5ff" font-size="10" font-weight="800">$1.2k</text>
+        </svg>
+        <div class="tut-diagram-cap">${L('ภาพที่ 3: Continental & Tower แพงกว่า Tier 1 เสมอ +$200/หุ้น (โบนัสใหญ่ต่างกัน +$2,000!)', '图 3：Tier 3 每股贵 $200，大股东奖差 $2,000！')}</div>
+      </div>
+
+      <h4 class="tut-heading">🏁 ${L('4. เงื่อนไขประกาศจบเกม', '4. 终局触发条件')}</h4>
+      <p style="font-size:0.84rem">${L('ผู้เล่นเจ้าของตาสามารถกด<strong>ประกาศจบเกม</strong>ได้ในช่วงซื้อหุ้น (หลังซื้อเสร็จ) เมื่อเกิดอย่างใดอย่างหนึ่ง: <strong>(1) มีเครือใดเครือหนึ่งใหญ่ถึง 41+ ช่อง</strong> หรือ <strong>(2) ทุกเครือที่เปิดอยู่บนกระดานมีขนาด ≥11 ช่อง (ปลอดภัยหมดแล้ว!)</strong>', '当满足任一条件时，当前玩家可在买股阶段结束时宣布终局：<strong>(1) 任意连锁达 41+ 格</strong> 或 <strong>(2) 所有已开张连锁均达 ≥11 格（全员安全）</strong>。')}</p>
+      <div class="tut-faq-box">
+        <h5>❓ ${L('คำถามพบบ่อย (Edge-Case FAQ)', '常见边界问题解答')}</h5>
+        <p><strong>Q1:</strong> ${L('ถ้าเครือทั้ง 7 แห่งเปิดครบหมดแล้ว แต่ในมือมีแผ่นที่จะก่อตั้งเครือที่ 8? — วางไม่ได้ชั่วคราว (<code>temp_unplayable</code>) หากไม่มีแผ่นอื่นที่วางได้เลยให้กดข้ามไปซื้อหุ้นได้', '7 家连锁全开张，手牌会触发第 8 家怎么办？—— 暂不可放，若无其他合法牌可跳过至买股。')}</p>
+        <p><strong>Q2:</strong> ${L('หุ้นของเครือที่ถูกควบรวมแต่เรา "เก็บไว้" มีค่าเท่าไหร่? — ถ้าเครือถูกเปิดใหม่จะกลับมามีค่าเต็ม! แต่ถ้าจบเกมแล้วยังปิดอยู่จะเหลือ <strong>$0</strong>', '兼并时保留的旧股票终局值钱吗？—— 若被重开则恢复价值，若终局仍未开张则为 <strong>$0</strong>。')}</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderChinatownGuide() {
+  return `
+    <div class="tut-section">
+      <div class="tut-goal-card tone-azul">
+        <div class="tut-goal-icon">🏮</div>
+        <div>
+          <h4>${L('เป้าหมาย & การชนะเกม Chinatown (คู่มือฉบับสมบูรณ์)', '唐人街 (Chinatown) 完整规则手册')}</h4>
+          <p>${L(
+            'สร้างอาณาจักรการค้าในเยาวราชตลอด <strong>6 ปี</strong> ด้วยการ<strong>เจรจาต่อรองอย่างเสรี</strong> — แลกเปลี่ยนโฉนดที่ดิน ไทล์ร้านค้า และเงินสดได้แทบทุกเงื่อนไข! จบปีที่ 6 รับรายได้รอบสุดท้าย <strong>ใครมีเงินสดมากที่สุดเป็นผู้ชนะ</strong> (เท่ากันตัดสินที่จำนวนแปลงที่ดินที่ถือครอง)',
+            '在 <strong>6 年</strong>内通过<strong>纯自由谈判</strong>交易地皮、店铺与现金，打造最高收益的连片商铺！第 6 年结算后<strong>现金最多者胜</strong>（平局比持有地块数）。'
+          )}</p>
+        </div>
+      </div>
+
+      <h4 class="tut-heading">📅 ${L('1. ตารางแจกโฉนดที่ดิน & ร้านค้าแต่ละปี (3–5 คน)', '1. 六年发牌配置表（3–5 人）')}</h4>
+      <div style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;font-size:0.8rem;margin-bottom:10px">
+        <thead><tr style="background:rgba(15,23,42,0.14);text-align:center">
+          <th style="padding:5px">${L('จำนวนคน', '人数')}</th>
+          <th>${L('ปี 1', '第1年')}</th><th>${L('ปี 2', '第2年')}</th><th>${L('ปี 3', '第3年')}</th><th>${L('ปี 4', '第4年')}</th><th>${L('ปี 5', '第5年')}</th><th>${L('ปี 6', '第6年')}</th>
+        </tr></thead>
+        <tbody>
+          <tr><td style="padding:5px"><strong>3 ${L('คน', '人')}</strong></td><td style="text-align:center">6→4 / 4🏪</td><td style="text-align:center">5→3 / 4🏪</td><td style="text-align:center">5→3 / 5🏪</td><td style="text-align:center">5→3 / 5🏪</td><td style="text-align:center">5→3 / 6🏪</td><td style="text-align:center">5→3 / 6🏪</td></tr>
+          <tr><td style="padding:5px"><strong>4 ${L('คน', '人')}</strong></td><td style="text-align:center">6→4 / 4🏪</td><td style="text-align:center">5→3 / 3🏪</td><td style="text-align:center">5→3 / 4🏪</td><td style="text-align:center">4→2 / 4🏪</td><td style="text-align:center">4→2 / 4🏪</td><td style="text-align:center">4→2 / 3🏪</td></tr>
+          <tr><td style="padding:5px"><strong>5 ${L('คน', '人')}</strong></td><td style="text-align:center">5→3 / 3🏪</td><td style="text-align:center">4→2 / 3🏪</td><td style="text-align:center">4→2 / 3🏪</td><td style="text-align:center">4→2 / 3🏪</td><td style="text-align:center">3→1 / 3🏪</td><td style="text-align:center">3→1 / 3🏪</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p style="font-size:0.78rem;margin-bottom:8px">${L('<em>หมายเหตุ:</em> "6→4 / 4🏪" หมายถึงแจกโฉนด 6 ใบ เลือกเก็บ 4 ใบ (คืนกอง 2 ใบ) และแจกร้านค้า 4 ร้าน • ทุกคนเริ่มทุน <strong>$50k</strong>', '<em>说明：</em>“6→4 / 4🏪”指发 6 块地皮选留 4 块（余 2 块洗回牌库），再发 4 块店铺；开局资金 <strong>$50k</strong>。')}</p>
+
+      <h4 class="tut-heading">💰 ${L('2. ตารางรายได้ประจำปี & 12 ชนิดร้านค้า (90 ไทล์)', '2. 年度收入与 12 种店铺表（共 90 块）')}</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.8rem;margin-bottom:10px">
+        <thead><tr style="background:rgba(15,23,42,0.14);text-align:center">
+          <th style="padding:5px">${L('ขนาดกลุ่มร้าน', '连片规模')}</th>
+          <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th>
+        </tr></thead>
+        <tbody>
+          <tr><td style="padding:4px"><strong>${L('ยังไม่ครบชุด (Incomplete)', '未满组收入')}</strong></td><td style="text-align:center">$10k</td><td style="text-align:center">$20k</td><td style="text-align:center">$40k</td><td style="text-align:center">$60k</td><td style="text-align:center">$80k</td><td style="text-align:center">—</td></tr>
+          <tr style="background:rgba(34,197,94,0.14);font-weight:800"><td style="padding:4px"><strong>★ ${L('ครบชุด (Complete!)', '满组奖励！')}</strong></td><td style="text-align:center">—</td><td style="text-align:center">—</td><td style="text-align:center">$50k</td><td style="text-align:center">$80k</td><td style="text-align:center">$110k</td><td style="text-align:center">$140k</td></tr>
+        </tbody>
+      </table>
+      <ul class="tut-ul">
+        <li><strong>${L('ครบชุด 3 ช่อง (ชนิดละ 6 ใบ):', '满组 3 格（各 6 块）：')}</strong> 📷 ${L('ร้านถ่ายรูป', '照相馆')} • 💍 ${L('ร้านเพชร', '珠宝行')} • 🐠 ${L('ปลาสวยงาม', '热带鱼店')}</li>
+        <li><strong>${L('ครบชุด 4 ช่อง (ชนิดละ 7 ใบ):', '满组 4 格（各 7 块）：')}</strong> 💐 ${L('ร้านดอกไม้', '花店')} • 🍵 ${L('โรงน้ำชา', '茶庄')} • 🥡 ${L('อาหารกล่อง', '外卖店')}</li>
+        <li><strong>${L('ครบชุด 5 ช่อง (ชนิดละ 8 ใบ):', '满组 5 格（各 8 块）：')}</strong> 🧵 ${L('โรงงาน', '制衣厂')} • 🧺 ${L('ซักรีด', '洗衣店')} • 🏺 ${L('ของเก่า', '古董店')}</li>
+        <li><strong>${L('ครบชุด 6 ช่อง (ชนิดละ 9 ใบ):', '满组 6 格（各 9 块）：')}</strong> 🦞 ${L('ซีฟู้ด', '海鲜楼')} • 🥟 ${L('ติ่มซำ', '点心轩')} • 🏮 ${L('ภัตตาคาร', '大酒楼')}</li>
+      </ul>
+
+      <div class="tut-diagram-card">
+        <svg class="tut-diagram-svg" viewBox="0 0 640 155" xmlns="http://www.w3.org/2000/svg">
+          <rect width="640" height="155" rx="10" fill="#1c1917"/>
+          <text x="320" y="22" text-anchor="middle" fill="#fde68a" font-size="13" font-weight="800">${L('นับติดกันเฉพาะในบล็อกเดียวกัน — ข้ามถนนไม่นับ!', '仅同街区算相邻 — 隔街不算！')}</text>
+          <rect x="28" y="34" width="240" height="106" rx="8" fill="#292524" stroke="#4ade80" stroke-width="2"/>
+          <text x="148" y="52" text-anchor="middle" fill="#bbf7d0" font-size="11" font-weight="800">Block A — ✅ ${L('ติดกันครบ 4/4 ($80k!)', '同街区满组 4/4 ($80k!)')}</text>
+          <rect x="44" y="62" width="48" height="44" rx="6" fill="#14532d" stroke="#fde047" stroke-width="2"/><text x="68" y="88" text-anchor="middle" font-size="18">🍵</text>
+          <rect x="98" y="62" width="48" height="44" rx="6" fill="#14532d" stroke="#fde047" stroke-width="2"/><text x="122" y="88" text-anchor="middle" font-size="18">🍵</text>
+          <rect x="152" y="62" width="48" height="44" rx="6" fill="#14532d" stroke="#fde047" stroke-width="2"/><text x="176" y="88" text-anchor="middle" font-size="18">🍵</text>
+          <rect x="206" y="62" width="48" height="44" rx="6" fill="#14532d" stroke="#fde047" stroke-width="2"/><text x="230" y="88" text-anchor="middle" font-size="18">🍵</text>
+          <text x="240" y="128" text-anchor="end" fill="#86efac" font-size="10" font-weight="800">#16 🥟 ($10k)</text>
+          <rect x="284" y="34" width="60" height="106" fill="#44403c"/>
+          <line x1="314" y1="38" x2="314" y2="136" stroke="#fde047" stroke-width="2" stroke-dasharray="6 6"/>
+          <text x="314" y="90" text-anchor="middle" fill="#fef3c7" font-size="10" font-weight="800" transform="rotate(-90 314 90)">MOTT ST 🚫</text>
+          <rect x="360" y="34" width="252" height="106" rx="8" fill="#292524" stroke="#f87171" stroke-width="2"/>
+          <text x="486" y="52" text-anchor="middle" fill="#fecaca" font-size="11" font-weight="800">Block B — ❌ ${L('ข้ามถนน แยกคิด 1+1 = $20k!', '隔街分开算 1+1 = $20k!')}</text>
+          <rect x="378" y="68" width="54" height="46" rx="6" fill="#7f1d1d" stroke="#f87171" stroke-width="2"/><text x="405" y="90" text-anchor="middle" font-size="17">🥟</text><text x="405" y="106" text-anchor="middle" fill="#fecaca" font-size="9">#17 $10k</text>
+          <text x="515" y="92" text-anchor="middle" fill="#fca5a5" font-size="11" font-weight="700">${L('แนวทแยงก็ไม่นับเช่นกัน!', '斜角同样不算相邻！')}</text>
+        </svg>
+        <div class="tut-diagram-cap">${L('ภาพที่ 1: เปรียบเทียบกลุ่มร้านในบล็อกเดียวกัน vs ข้ามถนน', '图 1：同街区连片与隔街切断对比')}</div>
+      </div>
+
+      <div class="tut-diagram-card">
+        <svg class="tut-diagram-svg" viewBox="0 0 640 135" xmlns="http://www.w3.org/2000/svg">
+          <rect width="640" height="135" rx="10" fill="#1f0a0a"/>
+          <text x="320" y="22" text-anchor="middle" fill="#fde68a" font-size="13" font-weight="800">${L('รายได้ต่อปี: ร้านไม่ครบชุด vs ร้านครบชุด (★ Bonus Jump!)', '年度收入对比：未满组 vs 满组大奖')}</text>
+          ${[
+            ['1', 10, '#64748b'],
+            ['2', 20, '#64748b'],
+            ['3', 40, '#94a3b8'],
+            ['3★', 50, '#16a34a'],
+            ['4', 60, '#94a3b8'],
+            ['4★', 80, '#22c55e'],
+            ['5★', 110, '#eab308'],
+            ['6★', 140, '#ef4444'],
+          ].map(([lbl, val, col], i) => {
+            const x = 32 + i * 74;
+            const h = Math.round((val / 140) * 70);
+            return `<rect x="${x}" y="${106 - h}" width="48" height="${h}" rx="5" fill="${col}"/>
+              <text x="${x + 24}" y="${101 - h}" text-anchor="middle" fill="#fef9c3" font-size="10" font-weight="800">$${val}k</text>
+              <text x="${x + 24}" y="122" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="800">${lbl}</text>`;
+          }).join('')}
+        </svg>
+        <div class="tut-diagram-cap">${L('ภาพที่ 2: กระโดดรายได้สูงมากเมื่อปิดเชนครบชุด (4★ = $80k/ปี, 6★ = $140k/ปี!)', '图 2：满组收入暴涨（4★=$80k，6★=$140k！）')}</div>
+      </div>
+
+      <div class="tut-diagram-card">
+        <svg class="tut-diagram-svg" viewBox="0 0 640 94" xmlns="http://www.w3.org/2000/svg">
+          <rect width="640" height="94" rx="10" fill="#450a0a" stroke="#facc15"/>
+          <text x="320" y="24" text-anchor="middle" fill="#fde047" font-size="13" font-weight="900">${L('สูตรทองเจรจา: มูลค่าดีล = รายได้เพิ่มต่อปี × จำนวนปีที่เหลือ', '谈判黄金公式：总价值 = 年增收益 × 剩余年数')}</text>
+          <rect x="28" y="38" width="175" height="42" rx="8" fill="#7f1d1d"/><text x="115" y="64" text-anchor="middle" fill="#fef3c7" font-size="12" font-weight="800">3→4: +$40k / ${L('ปี', '年')}</text>
+          <text x="220" y="64" text-anchor="middle" fill="#fde047" font-size="18" font-weight="900">×</text>
+          <rect x="236" y="38" width="145" height="42" rx="8" fill="#78350f"/><text x="308" y="64" text-anchor="middle" fill="#fef3c7" font-size="12" font-weight="800">4 ${L('ปี (Y3–Y6)', '年 (Y3–Y6)')}</text>
+          <text x="398" y="64" text-anchor="middle" fill="#fde047" font-size="18" font-weight="900">=</text>
+          <rect x="415" y="38" width="198" height="42" rx="8" fill="#14532d" stroke="#4ade80"/><text x="514" y="64" text-anchor="middle" fill="#bbf7d0" font-size="12" font-weight="900">$160k (${L('เสนอ $60–80k!', '出价 $60–80k!')})</text>
+        </svg>
+        <div class="tut-diagram-cap">${L('ภาพที่ 3: ตัวอย่างคิดราคาวิน-วินในการขอซื้อที่ดินแปลงปิดเชน', '图 3：双赢报价计算示例')}</div>
+      </div>
+
+      <h4 class="tut-heading">🗺️ ${L('3. กฎสำคัญของแผนที่ 6 บล็อก (85 แปลง) & การเจรจา', '3. 6 街区地图 (85 地块) 与交易铁律')}</h4>
+      <ul class="tut-ul">
+        <li>${L('<strong>นับติดกันเฉพาะแนวตั้ง/นอนในบล็อกเดียวกันเท่านั้น!</strong> ถนนคั่นระหว่าง Block A–F ไม่นับว่าติดกัน (แนวทแยงก็ไม่นับ!)', '<strong>仅同街区上下左右相邻算连片！</strong>隔街或斜角均不算相邻。')}</li>
+        <li>${L('<strong>ห้ามสร้างเกินขนาดครบชุด:</strong> เช่น ร้านดอกไม้ (เต็ม 4) ห้ามวางให้ติดกันกลายเป็น 5 ร้าน', '<strong>禁止超上限拼接：</strong>例如满组 4 格的花店绝不能拼成 5 格。')}</li>
+        <li>${L('<strong>ร้านที่วางไปแล้วห้ามย้ายเอง:</strong> แต่สามารถโอนขายพร้อมที่ดินได้ในการเจรจา! • ร้านค้าที่ยังไม่ได้วางเก็บไว้ถือต่อปีหน้าได้', '<strong>已开业的店铺不可拆迁</strong>，但可随地皮整体转让给他人！未建店铺可留至下一年。')}</li>
+        <li>${L('<strong>เคล็ดลับคิดราคาดีล:</strong> นับ <em>รายได้เพิ่มต่อปี × จำนวนปีที่เหลือ</em>! เช่น ที่ดินแปลงเดียวที่ช่วยปิดร้าน 4 ช่องจาก 3→4 (+$40k/ปี) ถ้าเหลืออีก 4 ปี มูลค่าสูงสุดอยู่ที่ <strong>$160k</strong> — แบ่งครึ่งซื้อขายที่ $60k–$80k วิน-วินทั้งคู่!', '<strong>经典估值公式：</strong><code>年增收益 × 剩余年数</code>！例如助你从 3 变 4（+$40k/年），剩余 4 年总价值 $160k，出价 $60k–$80k 即为双赢！')}</li>
+      </ul>
+      <div class="tut-faq-box">
+        <h5>❓ ${L('คำถามพบบ่อย (Edge-Case FAQ)', '常见边界问题解答')}</h5>
+        <p><strong>Q1:</strong> ${L('ถ้ากด "พร้อมรับรายได้สิ้นปี" แล้วมีเพื่อนส่งข้อเสนอมา? — ข้อเสนอเก่าจะถูกยกเลิกอัตโนมัติเมื่อกดพร้อม และหากยอมรับดีลใหม่ระบบจะปลดล็อกสถานะพร้อมให้วางร้านต่อได้ทันที', '点就绪后还能交易吗？—— 新成交会自动解除双方就绪，方便立刻开店！')}</p>
+        <p><strong>Q2:</strong> ${L('ร้านที่ยังไม่ได้วางจะหายเมื่อจบปีไหม? — <strong>ไม่หาย!</strong> เก็บถือข้ามปีและใช้เป็นของแลกเปลี่ยนในปีถัดไปได้', '未建店铺年末会作废吗？—— <strong>不会！</strong>保留到下一年继续使用或交易。')}</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderBohnanzaGuide() {
+  return `
+    <div class="tut-section">
+      <div class="tut-goal-card tone-azul">
+        <div class="tut-goal-icon">🫘</div>
+        <div>
+          <h4>${L('เป้าหมาย & กฎเหล็ก Bohnanza (คู่มือฉบับสมบูรณ์)', '种豆得豆 (Bohnanza) 完整规则手册')}</h4>
+          <p>${L(
+            'ปลูกถั่วสายพันธุ์เดียวกันในแปลงให้ครบตาม <strong>Beanometer</strong> เพื่อเก็บเกี่ยวเป็น<strong>เหรียญทอง (🪙)</strong> — กฎเหล็กที่ทำให้เกมนี้สนุกสุดๆ คือ <strong>🔒 ห้ามสลับลำดับไพ่ในมือเด็ดขาด!</strong> เกมจบเมื่อกองจั่วหมดครบ <strong>3 รอบ</strong> (2 คน = 2 รอบ) แล้วเก็บเกี่ยวทุกแปลง <strong>ใครมีเหรียญทองมากที่สุดชนะ!</strong> (เท่ากันตัดสินจากจำนวนไพ่ในมือ)',
+            '在每块豆田集中种植同种豆子，对照<strong>豆表 (Beanometer)</strong> 收割换取金币！核心铁律是<strong>🔒 严禁重排手牌顺序！</strong>牌库抽完 <strong>3 轮</strong>（2 人局 2 轮）后全部收割，<strong>金币最多者胜！</strong>'
+          )}</p>
+        </div>
+      </div>
+
+      <h4 class="tut-heading">📊 ${L('1. ตาราง Beanometer ครบทั้ง 8 สายพันธุ์ (104 ใบ)', '1. 全部 8 种豆子与 Beanometer 收益表（104 张）')}</h4>
+      <table style="width:100%;border-collapse:collapse;font-size:0.8rem;margin-bottom:10px">
+        <thead><tr style="background:rgba(15,23,42,0.14);text-align:center">
+          <th style="padding:5px;text-align:left">${L('ชนิดถั่ว', '豆类')}</th>
+          <th>${L('จำนวนในกอง', '牌库总数')}</th>
+          <th>1 🪙</th><th>2 🪙</th><th>3 🪙</th><th>4 🪙</th>
+        </tr></thead>
+        <tbody>
+          <tr><td style="padding:4px">🫐 ${L('ถั่วฟ้า (Blue)', '蓝豆')}</td><td style="text-align:center">20</td><td style="text-align:center">4</td><td style="text-align:center">6</td><td style="text-align:center">8</td><td style="text-align:center">10</td></tr>
+          <tr><td style="padding:4px">🌶️ ${L('ถั่วพริก (Chili)', '红椒豆')}</td><td style="text-align:center">18</td><td style="text-align:center">3</td><td style="text-align:center">6</td><td style="text-align:center">8</td><td style="text-align:center">9</td></tr>
+          <tr><td style="padding:4px">🤢 ${L('ถั่วเหม็น (Stink)', '臭豆')}</td><td style="text-align:center">16</td><td style="text-align:center">3</td><td style="text-align:center">5</td><td style="text-align:center">7</td><td style="text-align:center">8</td></tr>
+          <tr><td style="padding:4px">🫛 ${L('ถั่วเขียว (Green)', '绿豆')}</td><td style="text-align:center">14</td><td style="text-align:center">3</td><td style="text-align:center">5</td><td style="text-align:center">6</td><td style="text-align:center">7</td></tr>
+          <tr><td style="padding:4px">🫘 ${L('ถั่วเหลือง (Soy)', '大豆')}</td><td style="text-align:center">12</td><td style="text-align:center">2</td><td style="text-align:center">4</td><td style="text-align:center">6</td><td style="text-align:center">7</td></tr>
+          <tr><td style="padding:4px">👁️ ${L('ถั่วตาดำ (Black-Eyed)', '黑眼豆')}</td><td style="text-align:center">10</td><td style="text-align:center">2</td><td style="text-align:center">4</td><td style="text-align:center">5</td><td style="text-align:center">6</td></tr>
+          <tr><td style="padding:4px">🍒 ${L('ถั่วแดง (Red)', '红豆')}</td><td style="text-align:center">8</td><td style="text-align:center">2</td><td style="text-align:center">3</td><td style="text-align:center">4</td><td style="text-align:center">5</td></tr>
+          <tr><td style="padding:4px">🌻 ${L('ถั่วสวน (Garden)', '花园豆')}</td><td style="text-align:center">6</td><td style="text-align:center">—</td><td style="text-align:center">2</td><td style="text-align:center">3</td><td style="text-align:center">—</td></tr>
+        </tbody>
+      </table>
+
+      <h4 class="tut-heading">⚙️ ${L('2. การตั้งต้น & 4 ขั้นตอนในตาของคุณ', '2. 开局配置与 4 阶段回合流程')}</h4>
+      <ul class="tut-ul">
+        <li>${L('<strong>แปลงปลูกเริ่มต้น:</strong> ห้อง <strong>3 คนได้ 3 แปลงเลย!</strong> • ห้อง 2/4/5 คนได้ 2 แปลง (ซื้อแปลงที่ 3 เพิ่มได้ครั้งเดียวในราคา <strong>3 เหรียญทอง</strong>)', '<strong>初始豆田：</strong>3 人局自带 3 块田；2/4/5 人局 2 块田（可随时花 <strong>3 金币</strong>永久解锁第 3 块）')}</li>
+        <li><strong>${L('Phase 1 — ปลูกไพ่หน้าสุด (ซ้ายสุด):', '阶段 1 — 种植最左端手牌：')}</strong> ${L('<strong>บังคับ</strong>ปลูกไพ่ใบที่ 1 (ซ้ายสุด) ลงแปลง → จากนั้น<em>เลือกได้</em>ว่าจะปลูกใบถัดไปอีก 1 ใบ หรือกดเปิดตลาดเลย!', '<strong>必须</strong>先种下第 1 张牌，之后可选再种第 2 张或直接翻开集市。')}</li>
+        <li><strong>${L('Phase 2 — เปิดตลาด 2 ใบ & เจรจา/แจกฟรี:', '阶段 2 — 翻开 2 张集市牌并交易/赠送：')}</strong> ${L('เปิดไพ่ 2 ใบลงตลาดกลาง • ทุกคนเสนอแลกเปลี่ยนหรือ<strong>ให้ฟรี (Donation)</strong> กับ<strong>เจ้าของตาเท่านั้น</strong> (ให้จากมือใบไหนก็ได้เพื่อล้างไพ่ขวางลำดับในมือ!)', '只允许与当前回合玩家交易或免费赠送！你可以借机甩掉卡在手牌中间不想要的废豆！')}</li>
+        <li><strong>${L('Phase 3 — ปลูกถั่วที่ได้รับทั้งหมด:', '阶段 3 — 种植所有交易/获赠豆：')}</strong> ${L('การ์ดที่แลกมาหรือเหลือในตลาดกลางจะ<strong>เข้าคิวปลูกทันที (ห้ามเก็บเข้ามือ!)</strong> ทุกคนต้องปลูกให้ครบ (หากจำเป็นต้องเก็บเกี่ยวแปลงเก่าเพื่อเคลียร์พื้นที่ได้)', '所有交易/获赠/剩在集市的豆子必须<strong>立刻种入田地（不得放回手牌！）</strong>')}</li>
+        <li><strong>${L('Phase 4 — จั่ว 3 ใบเข้าท้ายมือ:', '阶段 4 — 摸 3 张置于手牌最右端：')}</strong> ${L('ระบบจั่วต่อท้ายมือให้ตามลำดับอัตโนมัติ (ตรวจสอบการหมดกองทุกใบ!)', '系统自动把 3 张新牌插到最右端，每摸 1 张均判定是否耗尽牌库！')}</li>
+      </ul>
+
+      <h4 class="tut-heading">🛡️ ${L('3. กฎคุ้มครองต้นถั่ว (Bean Protection Rule)', '3. 豆田保护规则（最易出错！）')}</h4>
+      <p style="font-size:0.84rem">${L('<strong>ห้ามเก็บเกี่ยวแปลงที่มีเพียง 1 ต้น หากคุณมีแปลงอื่นที่มีตั้งแต่ 2 ต้นขึ้นไป!</strong> (ต้องเลือกเก็บเกี่ยวแปลงที่มี ≥2 ต้นก่อนเท่านั้น — แต่ถ้าทุกแปลงมีแค่ 1 ต้นเท่ากันหมด จะเก็บเกี่ยวแปลงไหนก็ได้!)', '<strong>只要你还有 ≥2 株的豆田，就绝对禁止收割只有 1 株的豆田！</strong>（若所有豆田均只有 1 株，则可任选收割。）')}</p>
+
+      <div class="tut-diagram-card">
+        <svg class="tut-diagram-svg" viewBox="0 0 640 132" xmlns="http://www.w3.org/2000/svg">
+          <rect width="640" height="132" rx="10" fill="#1a2e05"/>
+          <text x="320" y="22" text-anchor="middle" fill="#fde047" font-size="13" font-weight="900">${L('กฎเหล็กลำดับไพ่ในมือ: 🔒 ห้ามสลับที่เด็ดขาด!', '手牌顺序铁律：🔒 严禁重排！')}</text>
+          ${[
+            ['1st บังคับ!', '🫐', '#dbeafe', '#facc15', '1e3a8a'],
+            ['2nd (เลือก)', '🌶️', '#fee2e2', '#dc2626', '991b1b'],
+            ['3rd', '🫛', '#dcfce7', '#16a34a', '14532d'],
+            ['4th', '🌻', '#cffafe', '#0891b2', '164e63'],
+          ].map(([lbl, ico, bg, bd, fg], i) => {
+            const x = 32 + i * 110;
+            return `<rect x="${x}" y="38" width="90" height="72" rx="9" fill="${bg}" stroke="${bd}" stroke-width="${i === 0 ? 4 : 2}"/>
+              <text x="${x + 45}" y="54" text-anchor="middle" fill="#${fg}" font-size="9.5" font-weight="900">${lbl}</text>
+              <text x="${x + 45}" y="86" text-anchor="middle" font-size="28">${ico}</text>
+              ${i < 3 ? `<text x="${x + 100}" y="78" text-anchor="middle" fill="#fef08a" font-size="16" font-weight="900">›</text>` : ''}`;
+          }).join('')}
+          <rect x="478" y="42" width="136" height="64" rx="8" fill="#365314" stroke="#a3e635" stroke-dasharray="5 3"/>
+          <text x="546" y="69" text-anchor="middle" fill="#ecfccb" font-size="11" font-weight="800">← ${L('จั่ว 3 ใบต่อท้าย!', '摸3张插最右!')}</text>
+          <text x="546" y="90" text-anchor="middle" fill="#fde047" font-size="10" font-weight="700">Phase 4</text>
+        </svg>
+        <div class="tut-diagram-cap">${L('ภาพที่ 1: ปลูกจากซ้ายสุดเสมอ และไพ่จั่วใหม่จะต่อท้ายด้านขวาเท่านั้น', '图 1：永远从最左侧种起，新摸牌加到最右端')}</div>
+      </div>
+
+      <div class="tut-diagram-card">
+        <svg class="tut-diagram-svg" viewBox="0 0 640 120" xmlns="http://www.w3.org/2000/svg">
+          <rect width="640" height="120" rx="10" fill="#291202"/>
+          <text x="320" y="22" text-anchor="middle" fill="#fde047" font-size="13" font-weight="800">${L('กฎคุ้มครองต้นถั่ว (Bean Protection Rule)', '豆田保护规则直观图解')}</text>
+          <rect x="28" y="34" width="180" height="72" rx="9" fill="#14532d" stroke="#4ade80" stroke-width="2"/>
+          <text x="118" y="56" text-anchor="middle" fill="#bbf7d0" font-size="11" font-weight="800">Field 1: 🫐 × 3 ต้น</text>
+          <text x="118" y="84" text-anchor="middle" fill="#4ade80" font-size="12" font-weight="900">✅ ${L('เก็บเกี่ยวได้!', '可收割!')}</text>
+          <rect x="228" y="34" width="180" height="72" rx="9" fill="#7f1d1d" stroke="#f87171" stroke-width="2"/>
+          <text x="318" y="56" text-anchor="middle" fill="#fecaca" font-size="11" font-weight="800">Field 2: 🌻 × 1 ต้น</text>
+          <text x="318" y="84" text-anchor="middle" fill="#fca5a5" font-size="12" font-weight="900">🔒 ${L('ห้ามเก็บ! (มีแปลง ≥2)', '禁止! (另田≥2)')}</text>
+          <rect x="428" y="34" width="184" height="72" rx="9" fill="#1e3a8a" stroke="#60a5fa" stroke-width="2"/>
+          <text x="520" y="54" text-anchor="middle" fill="#dbeafe" font-size="10.5" font-weight="800">${L('กรณีพิเศษ: ทุกแปลงมี 1 ต้น', '特例：全田均为 1 株')}</text>
+          <text x="520" y="72" text-anchor="middle" fill="#93c5fd" font-size="10">[1 ต้น] + [1 ต้น]</text>
+          <text x="520" y="92" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="900">✅ ${L('เลือกเก็บแปลงไหนก็ได้!', '可任选收割!')}</text>
+        </svg>
+        <div class="tut-diagram-cap">${L('ภาพที่ 2: ห้ามขุดแปลงที่มีแค่ 1 ต้นตราบใดที่มีแปลงอื่น ≥2 ต้นอยู่', '图 2：存在 ≥2 株田时不得铲除单株田')}</div>
+      </div>
+
+      <div class="tut-diagram-card">
+        <svg class="tut-diagram-svg" viewBox="0 0 640 94" xmlns="http://www.w3.org/2000/svg">
+          <rect width="640" height="94" rx="10" fill="#1c1917"/>
+          <rect x="20" y="20" width="175" height="54" rx="8" fill="#ca8a04"/><text x="107" y="44" text-anchor="middle" fill="#fff" font-size="11" font-weight="900">🛒 ${L('ตลาด 2 ใบ + มือ', '集市 2 张 + 手牌')}</text><text x="107" y="61" text-anchor="middle" fill="#fef9c3" font-size="9.5">${L('แลกหรือแจกฟรี', '交换或赠送')}</text>
+          <text x="215" y="53" text-anchor="middle" fill="#fde047" font-size="18" font-weight="900">›</text>
+          <rect x="234" y="20" width="175" height="54" rx="8" fill="#15803d"/><text x="321" y="44" text-anchor="middle" fill="#fff" font-size="11" font-weight="900">🌿 Planting Queue</text><text x="321" y="61" text-anchor="middle" fill="#dcfce7" font-size="9.5">${L('บังคับปลูกทันที!', '立刻种入豆田!')}</text>
+          <text x="428" y="53" text-anchor="middle" fill="#f87171" font-size="18" font-weight="900">✕</text>
+          <rect x="446" y="20" width="174" height="54" rx="8" fill="#7f1d1d" stroke="#f87171"/><text x="533" y="44" text-anchor="middle" fill="#fecaca" font-size="11" font-weight="900">🚫 ${L('ห้ามกลับเข้ามือ!', '绝不放回手牌!')}</text><text x="533" y="61" text-anchor="middle" fill="#fee2e2" font-size="9.5">${L('รักษาลำดับมือเดิม', '维持手牌顺序')}</text>
+        </svg>
+        <div class="tut-diagram-cap">${L('ภาพที่ 3: ถั่วที่ได้รับจากการแลกเปลี่ยน/แจกฟรีจะเข้าคิวปลูกเสมอ', '图 3：交易与获赠豆全部进入种植队列')}</div>
+      </div>
+
+      <h4 class="tut-heading">💡 ${L('4. กลยุทธ์เด็ดฉบับพ่อค้าถั่ว', '4. 种豆高手秘籍')}</h4>
+      <ul class="tut-ul">
+        <li>${L('<strong>การให้ฟรี (Donate) คืออาวุธลับ:</strong> อย่ารอแต่จะแลกคุ้ม! หากมีถั่วฟ้า/พริกขวางอยู่หน้าไพ่ถั่วสวนในมือ แจกฟรีให้คู่แข่งตอนตาเขาแล้วล้างมือให้ไพ่ดีเลื่อนขึ้นมาปลูกได้เลย!', '<strong>学会慷慨赠送：</strong>趁对手回合把卡在手牌里妨碍连击的杂豆白送出去，相当于免费帮自己“理牌”！')}</li>
+        <li>${L('<strong>ควรซื้อแปลงที่ 3 หรือไม่?</strong> ห้อง 4–5 คนซื้อตั้งแต่ต้นเกมคุ้มมาก (3 เหรียญคืนทุนไว) แต่ถ้ารอบกองเข้าสู่รอบที่ 3 แล้ว อย่าซื้อเด็ดขาดเพราะเกมใกล้จบ!', '<strong>何时买第 3 块田？</strong>开局早买极划算；但到了第 3 轮牌库末尾千万别再花 3 金币买田！')}</li>
+      </ul>
+      <div class="tut-faq-box">
+        <h5>❓ ${L('คำถามพบบ่อย (Edge-Case FAQ)', '常见边界问题解答')}</h5>
+        <p><strong>Q1:</strong> ${L('ถ้าจบเกมแล้วเหรียญทองเท่ากัน? — ตัดสินจาก <strong>จำนวนไพ่ที่เหลือในมือมากที่สุด</strong>', '金币平分怎么办？—— 比较<strong>剩余手牌数最多者胜</strong>！')}</p>
+        <p><strong>Q2:</strong> ${L('2 คนจบเมื่อกองหมดกี่รอบ? — <strong>2 รอบ</strong> (ส่วน 3–5 คนจบเมื่อกองหมด <strong>3 รอบ</strong>) โดยตรวจสอบทุกครั้งที่จั่วทีละใบ!', '2 人局牌库抽完几轮结束？—— <strong>2 轮</strong>（3–5 人局 <strong>3 轮</strong>）。')}</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderSixNimmtGuide() {
+  return `
+    <div class="tut-section">
+      <div class="tut-goal-card tone-azul">
+        <div class="tut-goal-icon">🐂</div>
+        <div>
+          <h4>${L('เป้าหมาย & วิธีจบเกม 6 Nimmt! (วัว 6 หัว)', '谁是牛头王 (6 Nimmt!) 目标与规则')}</h4>
+          <p>${L(
+            'หลีกเลี่ยงการกินหัววัว! จบเกมเมื่อมีคนสะสมครบ <strong>66 หัววัว</strong> ขึ้นไป — <strong>คนที่มีหัววัวรวมน้อยที่สุดเป็นผู้ชนะ!</strong>',
+            '尽量少吃牛头！任一玩家累计满 <strong>66 头牛</strong> 时终局 —— <strong>牛头最少者获胜！</strong>'
+          )}</p>
+        </div>
+      </div>
+      <div class="tut-cards-grid">
+        <div class="tut-mini-card"><h5>🤫 ${L('1. ลงไพ่ลับพร้อมกัน', '1. 同步暗选出牌')}</h5><p>${L('ทุกคนเลือก 1 ใบพร้อมกัน แล้วเปิดเรียงจากเลขน้อยที่สุดไปหามากที่สุด', '全员同步选 1 张，亮牌后按数字从小到大结算。')}</p></div>
+        <div class="tut-mini-card"><h5>📐 ${L('2. ต่อแถวใกล้ที่สุด', '2. 接在最接近行尾')}</h5><p>${L('ไพ่จะไปต่อแถวที่เลขท้ายน้อยกว่าและใกล้กับเลขของไพ่มากที่สุด', '只能放在末尾小于自身且差距最小的一行。')}</p></div>
+        <div class="tut-mini-card"><h5>💥 ${L('3. ใบที่ 6 กินยกแถว!', '3. 第 6 张吃整行！')}</h5><p>${L('แถวมีได้แค่ 5 ใบ ใครลงใบที่ 6 กินหัววัวทั้ง 5 ใบก่อนหน้านั้นทันที!', '每行最多 5 张，放成第 6 张须收走前 5 张！')}</p></div>
+      </div>
+    </div>
+  `;
+}
+
+function renderScoutGuide() {
+  return `
+    <div class="tut-section">
+      <div class="tut-goal-card tone-azul">
+        <div class="tut-goal-icon">🎪</div>
+        <div>
+          <h4>${L('เป้าหมาย & วิธีเล่น SCOUT', 'SCOUT 杂技团巡演规则')}</h4>
+          <p>${L(
+            'แข่งทั้งหมดเท่าจำนวนผู้เล่น (<strong>2–5 รอบ</strong>) กฎเหล็กคือ <strong>ห้ามจัดเรียงลำดับไพ่ในมือเอง!</strong> ปล่อยคอมโบ Show ที่ใหญ่กว่าโต๊ะเพื่อกินไพ่บนโต๊ะ (+1 แต้ม/ใบ) หรือ Scout ไพ่ริมโต๊ะมาเสียบปั้นตอง/เรียงยาว',
+            '总共进行等于玩家人数（<strong>2–5 轮</strong>）。铁律是<strong>禁止手动重排手牌！</strong>通过更强的 Show 吃掉台面得分，或 Scout 对手的边牌插入手牌造长连击！'
+          )}</p>
+        </div>
+      </div>
+      <div class="tut-cards-grid">
+        <div class="tut-mini-card"><h5>🔄 ${L('1. Flip กลับด้านตอนต้นรอบ', '1. 开局翻转决定')}</h5><p>${L('เลือกได้ 1 ครั้งตอนเริ่มรอบว่าใช้ด้านเดิม หรือกลับหัวทั้งมือพร้อมกัน', '开局可二选一：保持原朝向，或将整副手牌上下颠倒。')}</p></div>
+        <div class="tut-mini-card"><h5>📊 ${L('2. อันดับความใหญ่ Show', '2. Show 大小比较')}</h5><p>${L('จำนวนใบมากชนะ > เท่ากัน เลขซ้ำ (Set) ชนะเลขเรียง (Run) > เลขมากชนะ', '张数多 > 豹子压顺子 > 点数高！')}</p></div>
+        <div class="tut-mini-card"><h5>🔭 ${L('3. Scout & Show', '3. Scout & Show')}</h5><p>${L('ดูดขอบซ้าย/ขวาเสียบตรงไหนก็ได้! 3–5 คนมีโทเคน Scout แล้ว Show ต่อรอบละ 1 ครั้ง', '从边缘抽牌插任意位置！3–5 人局每轮可用一次连招！')}</p></div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSplendorGuide() {
+  return `
+    <div class="tut-section">
+      <div class="tut-goal-card tone-azul">
+        <div class="tut-goal-icon">💎</div>
+        <div>
+          <h4>${L('เป้าหมาย & วิธีจบเกม Splendor', '璀璨宝石 (Splendor) 目标与规则')}</h4>
+          <p>${L(
+            'สร้างเครือข่ายเหมืองและร้านค้าอัญมณีให้ถึง <strong>15 คะแนน (VP)</strong> แล้วเล่นให้จบครบทุกคนในรอบนั้น (จำนวนตาเท่ากันทุกคน) ผู้มีแต้มสูงสุดเป็นผู้ชนะ (หากเท่ากัน ใครซื้อการ์ดน้อยใบกว่าชนะ!)',
+            '打造宝石供应链并率先到达 <strong>15 分</strong>！触发后完成本轮（保证全员行动次数一致），总分最高者胜（平分时购买发展卡少者胜）！'
+          )}</p>
+        </div>
+      </div>
+      <div class="tut-cards-grid">
+        <div class="tut-mini-card"><h5>🪙 ${L('1. หยิบอัญมณี (≤10 เม็ด)', '1. 拿取宝石（上限 10 颗）')}</h5><p>${L('แตะอัญมณี 3 สีต่างกัน หรือแตะสีเดิมซ้ำ 2 ครั้งเมื่อกองนั้นมี ≥ 4 เม็ด', '点选 3 种异色宝石，或连点两次同色拿 2 颗（银行需 ≥4）。')}</p></div>
+        <div class="tut-mini-card"><h5>🛍️ ${L('2. ซื้อการ์ด & ส่วนลดถาวร', '2. 买卡与永久折扣')}</h5><p>${L('การ์ดที่ซื้อแล้วลดค่าสีเดิมให้ฟรีทุกตาถัดไป ส่วนทอง ⭐ ใช้แทนสีใดก็ได้', '已购卡牌提供永久折扣，⭐ 黄金可替代任意颜色。')}</p></div>
+        <div class="tut-mini-card"><h5>🔒 ${L('3. จอง & 👑 ขุนนาง', '3. 预留与贵族')}</h5><p>${L('จองการ์ดรับทอง 1 เม็ด (ถือจองได้ 3 ใบ) • สะสมสีครบขุนนางมาหา +3 VP ทันที', '预留可领 1 黄金（最多留 3 张）；满足条件立刻吸引贵族 +3 分！')}</p></div>
+      </div>
+    </div>
+  `;
+}
+
+function renderTtrGuide() {
+  return `
+    <div class="tut-section">
+      <div class="tut-goal-card tone-azul">
+        <div class="tut-goal-icon">🚂</div>
+        <div>
+          <h4>${L('เป้าหมาย & วิธีจบเกม Ticket to Ride (USA)', '车票之旅 (Ticket to Ride) 目标与规则')}</h4>
+          <p>${L(
+            'สร้างทางรถไฟเชื่อมเมืองตาม <strong>ตั๋วภารกิจลับ</strong> ด้วยขบวนรถ <strong>45 คัน</strong> เมื่อมีคนเหลือรถไฟ <strong>≤ 2 คัน</strong> จะเล่นต่ออีก 1 รอบสุดท้าย แล้วบวกแต้มตั๋วสำเร็จ หักตั๋วขาด และมอบ <strong>+10 VP เส้นทางต่อเนื่องยาวสุด!</strong>',
+            '使用 <strong>45 节车厢</strong>修路完成<strong>秘密车票</strong>！当有人剩余车厢 <strong>≤ 2 节</strong>时触发最终轮，结算车票奖惩并授予<strong>最长连续铁路 +10 分！</strong>'
+          )}</p>
+        </div>
+      </div>
+      <div class="tut-cards-grid">
+        <div class="tut-mini-card"><h5>🎴 ${L('1. จั่วการ์ดรถไฟ', '1. 摸车厢牌')}</h5><p>${L('หยิบ 2 ใบ (กองคว่ำหรือตลาด 5 ใบ) — หยิบหัวจักร 🚂 ที่หงายอยู่ใช้ครบ 2 สิทธิ์ทันที', '摸 2 张（暗库或明牌 5 张）；拿明牌彩色机车 🚂 消耗全部 2 次机会。')}</p></div>
+        <div class="tut-mini-card"><h5>🛤️ ${L('2. วางราง 1–6 คัน', '2. 修建 1–6 节铁路')}</h5><p>${L('ความยาว 1–6 ได้ 1 / 2 / 4 / 7 / 10 / 15 แต้ม! รางคู่ในห้อง 2–3 คนยึดได้เส้นเดียว', '1–6 节得 1/2/4/7/10/15 分！2–3 人局双轨仅开放其中一条。')}</p></div>
+        <div class="tut-mini-card"><h5>🎫 ${L('3. ตั๋ว & ทางยาวสุด', '3. 车票与最长路径')}</h5><p>${L('แตะตั๋วทางขวาเพื่อไฮไลต์เมืองต้นทาง-ปลายทางบนแผนที่ได้ตลอดเวลา!', '随时点击右侧车票，即可在地图上高亮起终点城市！')}</p></div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSeaSaltGuide() {
+  return `
+    <div class="tut-section">
+      <div class="tut-goal-card tone-azul">
+        <div class="tut-goal-icon">🦀</div>
+        <div>
+          <h4>${L('เป้าหมาย & วิธีจบเกม Sea Salt & Paper (+ Extra Salt)', '海盐与纸牌 (+ Extra Salt) 目标与胜负规则')}</h4>
+          <p>${L(
+            'ผลัดกันจั่วไพ่และลงคู่โอริกามิเพื่อสะสมแต้มให้ถึงเป้าหมาย (<strong>2 คน = 40 แต้ม • 3 คน = 35 แต้ม • 4 คน = 30 แต้ม</strong>) หรือสะสมการ์ด <strong>นางเงือกครบ 4 ใบเพื่อชนะเกมทันที!</strong>',
+            '轮流摸牌并打出折纸对子累积分数（<strong>2人 40 分 / 3人 35 分 / 4人 30 分</strong>），或者集齐 <strong>4 张美人鱼直接获胜！</strong>'
+          )}</p>
+        </div>
+      </div>
+      <div class="tut-cards-grid">
+        <div class="tut-mini-card"><h5>📥 ${L('1. เลือกวิธีจั่ว 1 แบบ', '1. 抽牌二选一')}</h5><p>${L('จั่วบนกอง 2 ใบแล้วเลือกเก็บ 1 ทิ้งลงกองหงาย 1 (ต้องทิ้งกองที่ว่างถ้ามี) หรือหยิบใบบนสุดของกองทิ้งซ้าย/ขวา', '从牌库摸 2 张留 1 弃 1（若有空弃牌堆须放入空堆），或拿取左/右弃牌堆顶 1 张。')}</p></div>
+        <div class="tut-mini-card"><h5>✨ ${L('2. คู่ Duo & ภาคเสริม ★', '2. 打出对子与扩展牌 ★')}</h5><p>${L('ลงคู่ปู/เรือ/ปลา/ฉลาม+นักว่ายน้ำ (1 แต้ม + ความสามารถ) หรือแนบ <strong>ปลาดาว (★)</strong> เป็น Trio 3 แต้ม (ยกเลิกความสามารถ)', '打出蟹/船/鱼/鲨鱼+泳者对子（1 分+效果），或搭<strong>海星 (★)</strong>打成 3 分三星组合。')}</p></div>
+        <div class="tut-mini-card"><h5>✋ ${L('3. STOP vs ⚡ LAST CHANCE', '3. STOP 与 LAST CHANCE')}</h5><p>${L('เมื่อมี ≥ 7 แต้ม ประกาศ <strong>STOP</strong> เพื่อรับแต้มทันที หรือท้า <strong>LAST CHANCE</strong> เพื่อคว้าโบนัสสีเพิ่มถ้าคะแนนไม่แพ้ใคร!', '满 7 分可叫 <strong>STOP</strong> 直接计分，或叫 <strong>LAST CHANCE</strong> 押注全桌最高来赢取颜色奖励分！')}</p></div>
+      </div>
+    </div>
+  `;
 }
 
 function renderArchitectsGuide() {
@@ -468,7 +1104,172 @@ function renderExamplesTab(gameType, ctx) {
   if (gameType === 'manila') return renderManilaExamples();
   if (gameType === 'shark') return renderSharkExamples();
   if (gameType === 'architects') return renderArchitectsExamples();
+  if (gameType === 'seasalt') return renderSeaSaltExamples();
+  if (gameType === 'ttr') return renderTtrExamples();
+  if (gameType === 'splendor') return renderSplendorExamples();
+  if (gameType === 'scout') return renderScoutExamples();
+  if (gameType === 'sixnimmt') return renderSixNimmtExamples();
+  if (gameType === 'stockpile') return renderStockpileExamples();
+  if (gameType === 'acquire') return renderAcquireExamples();
+  if (gameType === 'chinatown') return renderChinatownExamples();
+  if (gameType === 'bohnanza') return renderBohnanzaExamples();
   return renderViticultureExamples();
+}
+
+function renderStockpileExamples() {
+  return `
+    <div class="tut-section">
+      <div class="tut-example-intro">${L('3 สถานการณ์คำนวณจริงใน Stockpile:', '《股票内幕》3 个实战计算示例：')}</div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge spring">💥 ${L('ตัวอย่าง 1: หุ้นแตกพาร์ (SPLIT!) ทำกำไรทะลุฟ้า', '示例 1：拆股 (SPLIT!) 翻倍暴利')}</span></div>
+        <p>${L('คุณถือ BlueChip <strong>3 หุ้น</strong> ราคาอยู่ที่ <strong>$8k</strong> (มูลค่า $24k) ข่าวลับบอกว่า BlueChip <strong>+3</strong> → ตอนเปิดข่าว 8+3 = 11 (>10)! หุ้นของคุณเบิ้ลเป็น <strong>6 หุ้น</strong> และราคาตั้งต้นที่ <strong>$6k</strong> → มูลค่ากลายเป็น <strong>$36k (+$12k ทันที!)</strong> แถมได้ลุ้นโบนัสผู้ถือหุ้นใหญ่ +$10k อีกด้วย', '持有 3 股 BlueChip（现价 $8k = $24k），内幕得知 <strong>+3</strong>！结算 8+3=11(>10) 触发拆股：变成 <strong>6 股 × $6k = $36k</strong>，净赚 $12k！')} </p>
+      </div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge winter">💀 ${L('ตัวอย่าง 2: หนีหุ้นล้มละลายก่อนเปิดข่าว', '示例 2：破产前果断清仓止损')}</span></div>
+        <p>${L('Crimson Oil ราคา <strong>$3k</strong> คุณถือ 4 หุ้น (มูลค่า $12k) ข่าวลับของคุณคือ <strong>-3</strong> → ถ้ารอเปิดข่าว 3-3 = 0 (&lt;1) หุ้นทั้ง 4 ใบจะหายวับเหลือ <strong>$0!</strong> ดังนั้นช่วง Selling ต้อง<strong>ขายทิ้งทั้ง 4 ใบรับ $12k</strong> ทันที!', 'Crimson Oil 现价 $3k（持有 4 股 = $12k），秘密得知 <strong>-3</strong>！若不卖将跌破 1 清零！果断在出售阶段全卖保住 $12k。')} </p>
+      </div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge summer">🔨 ${L('ตัวอย่าง 3: ประมูลกอง + กับดักค่าธรรมเนียม', '示例 3：竞拍陷阱与估值')}</span></div>
+        <p>${L('กอง 1 มีหุ้น Royal ($6k, ข่าว +2 = $8k) + การ์ดคว่ำที่คุณวางไว้เองเป็นค่าธรรมเนียม -$2k → มูลค่าจริงสำหรับคุณคือ $8k - $2k = <strong>$6k</strong> หากคู่แข่งไล่ราคาไปถึง $7k ให้ปล่อยไปเลยแล้วไปช้อนกองอื่นราคาถูก!', '股堆 1 明置 Royal（预期 $8k），暗置是你自己放的手续费 -$2k，真实价值仅 $6k。对手出到 $7k 就果断放手坑他！')} </p>
+      </div>
+    </div>
+  `;
+}
+
+function renderAcquireExamples() {
+  return `
+    <div class="tut-section">
+      <div class="tut-example-intro">${L('3 สถานการณ์คำนวณจริงใน Acquire:', '《并购大亨》3 个经典并购计算：')}</div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge spring">⚔️ ${L('ตัวอย่าง 1: โบนัสเสมออันดับ 1 (ปัดขึ้นหลัก $100)', '示例 1：并列大股东奖金（向上取整）')}</span></div>
+        <p>${L('Sackson (Tier 1) มี 4 ช่อง ราคา <strong>$400</strong> → ใหญ่ $4,000 + รอง $2,000 = <strong>$6,000</strong> หากมี 3 คนถือเท่ากันเป็นอันดับ 1 → 6,000 ÷ 3 = คนละ <strong>$2,000</strong> • แต่ถ้าสมมุติราคา $500 ($7,500) หาร 2 = $3,750 จะปัดขึ้นเป็นคนละ <strong>$3,800!</strong>', 'Sackson 4 格 ($400)，总奖金 $6,000，3 人并列第一各得 $2,000；若 $500（总 $7,500）2 人平分 $3,750，向上取整各得 <strong>$3,800</strong>！')} </p>
+      </div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge summer">🔄 ${L('ตัวอย่าง 2: เลือกระหว่างขาย vs แลก 2:1', '示例 2：卖出 vs 2:1 换股决策')}</span></div>
+        <p>${L('Worldwide ราคาถูกกลืน <strong>$300</strong> (ขาย 2 หุ้นได้ $600) แต่เครือใหญ่ที่รอดคือ Tower (Tier 3) ที่จะโตเป็นราคา <strong>$800</strong> → การ<strong>แลก 2:1</strong> เสีย 2 หุ้น Worldwide ($600) ได้ 1 หุ้น Tower ($800) <strong>กำไรทันที +$200 ต่อคู่!</strong>', '被并的 Worldwide 值 $300（2 股=$600），而存活的 Tower 值 $800，此时 <strong>2:1 换股</strong>净赚 +$200/对！')} </p>
+      </div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge winter">🛡️ ${L('ตัวอย่าง 3: เครือปลอดภัย 11 ช่อง & Dead Tile', '示例 3：安全连锁与死地判定')}</span></div>
+        <p>${L('เมื่อ Tower และ American ต่างใหญ่ถึง <strong>11 ช่อง</strong> แผ่นที่เชื่อมระหว่าง 2 เครือนี้จะกลายเป็น <strong>Dead Tile</strong> ทันที — ห้ามวางเด็ดขาด และระบบจะทิ้งจั่วใหม่ให้อัตโนมัติ!', '一旦两家连锁均达到 ≥11 格，任何同时相邻它们的地块立即沦为死地，系统会自动替换重抽！')} </p>
+      </div>
+    </div>
+  `;
+}
+
+function renderChinatownExamples() {
+  return `
+    <div class="tut-section">
+      <div class="tut-example-intro">${L('2 การคำนวณมูลค่าดีลใน Chinatown:', '《唐人街》2 个谈判估值实战示例：')}</div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge spring">🤝 ${L('ตัวอย่าง 1: ซื้อที่ดินแปลงเดียวปิดเชนรับเพิ่ม +$40k/ปี', '示例 1：买下关键格凑满 4 连店铺')}</span></div>
+        <p>${L('คุณมีโรงน้ำชา (เต็ม 4) ติดกัน 3 แปลง (รายได้ <strong>$40k/ปี</strong>) เพื่อนถือแปลงว่างติดกันอยู่ ถ้าได้แปลงนั้นมาเปิดร้านที่ 4 จะได้ <strong>$80k/ปี</strong> (+$40k/ปี) • ถ้าตอนนี้อยู่<strong>ปีที่ 3</strong> (เหลือ 4 ปี: ปี 3, 4, 5, 6) รายได้ส่วนเพิ่มรวมคือ <strong>$160k!</strong> เสนอซื้อที่ดินด้วยเงิน <strong>$60k–$80k</strong> คุ้มสุดๆ ทั้งสองฝ่าย!', '已有 3 格茶庄（$40k/年），再凑 1 格即满 4 格（$80k/年，年增 $40k）。第 3 年还剩 4 年收租 = <strong>总增值 $160k</strong>！花 $60k–$80k 买下绝对血赚！')} </p>
+      </div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge winter">🚫 ${L('ตัวอย่าง 2: ข้ามถนนไม่นับติดกัน!', '示例 2：隔街不算相邻！')}</span></div>
+        <p>${L('ติ่มซำแปลง #16 (อยู่ขอบขวา Block A) กับติ่มซำแปลง #17 (อยู่ขอบซ้าย Block B) แม้จะอยู่ใกล้กันบนจอ แต่มีถนนคั่น → ระบบแยกคิดเป็น 1+1 = <strong>$10k + $10k = $20k</strong> (ไม่ใช่ $40k!) เช็กหมายเลข Block ให้ดีก่อนตกลงดีล!', 'Block A 的 #16 与 Block B 的 #17 被街道隔开，只能算各自 1 格（共 $20k），谈判前务必确认属同一街区！')} </p>
+      </div>
+    </div>
+  `;
+}
+
+function renderBohnanzaExamples() {
+  return `
+    <div class="tut-section">
+      <div class="tut-example-intro">${L('3 จังหวะสำคัญใน Bohnanza:', '《种豆得豆》3 个核心策略示例：')}</div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge spring">🛡️ ${L('ตัวอย่าง 1: กฎคุ้มครองต้นถั่ว (Bean Protection)', '示例 1：豆田保护规则实战')}</span></div>
+        <p>${L('แปลง 1 มีถั่วฟ้า <strong>4 ต้น</strong> (กำลังได้ 1🪙) • แปลง 2 มีถั่วสวน <strong>1 ต้น</strong> — คุณ<strong>ไม่สามารถ</strong>เก็บเกี่ยวแปลง 2 ทิ้งเพื่อเอาพื้นที่ได้ เพราะยังมีแปลง 1 ที่มี ≥2 ต้น! ต้องเก็บเกี่ยวแปลง 1 (+1🪙) ก่อนครับ!', '田 1 有 4 株蓝豆（≥2），田 2 有 1 株花园豆。此时<strong>禁止</strong>铲掉田 2，只能先收割田 1 领 1 金币！')} </p>
+      </div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge summer">🎁 ${L('ตัวอย่าง 2: ให้ฟรีเพื่อเคลียร์ไพ่ขวางมือ', '示例 2：白送杂豆变相“理牌”')}</span></div>
+        <p>${L('ในมือเรียง <code>[ถั่วเขียว, ถั่วฟ้า, ถั่วสวน, ถั่วสวน]</code> แต่แปลงคุณปลูกแดงกับเหลืองอยู่ — ตอนตาเพื่อนเปิดตลาด ลอง<strong>เสนอแจกถั่วเขียว+ถั่วฟ้าให้เพื่อนฟรีๆ</strong> เพื่อดึงถั่วสวน 2 ใบมาอยู่หน้าสุดตาหน้า!', '手牌顺序为 [绿, 蓝, 花园, 花园]，趁对手回合把前两张杂豆白送掉，下回合立刻连种两张高价花园豆！')} </p>
+      </div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge winter">🌻 ${L('ตัวอย่าง 3: ถั่วสวน (Garden Bean) มีแค่ 6 ใบแต่แรงมาก!', '示例 3：稀有花园豆高回报')}</span></div>
+        <p>${L('ถั่วสวนเก็บแค่ <strong>2 ต้น ได้ถึง 2🪙</strong> และ <strong>3 ต้น ได้ถึง 3🪙</strong> (คุ้มที่สุดในเกมเมื่อเทียบต่อใบ!) อย่าเผลอเก็บตอนมีต้นเดียวเด็ดขาด', '花园豆仅 6 张，2 株=2 金币、3 株=3 金币，单位收益全游戏最高！')} </p>
+      </div>
+    </div>
+  `;
+}
+
+function renderSixNimmtExamples() {
+  return `
+    <div class="tut-section">
+      <div class="tut-example-intro">${L('2 จังหวะหักเหลี่ยมใน 6 Nimmt!:', '《谁是牛头王》2 个关键博弈情景：')}</div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge spring">⚡ ${L('ตัวอย่าง 1: เล่นเลขต่ำกว่าทุกแถวเพื่อชิงกินแถว 1 หัววัว!', '示例 1：主动小牌收走仅 1 牛头的安全行！')}</span></div>
+        <p>${L('แถว 1–4 ใกล้เต็มหมดแล้วมีแถวหนึ่งมีแค่ 1 หัววัว เล่นเลข 2 เพื่อบังคับตัวเองกินแถวเล็กแค่ 1 หัว แทนที่จะโดนยัดใบที่ 6 เสีย 12 หัว!', '见桌面将满行，故意出最小牌主动吃 1 个牛头并洗掉危险长行，躲过吃 12 头牛惨剧！')}</p>
+      </div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge winter">🐂 ${L('ตัวอย่าง 2: ระวังไพ่เลข 55 (7 หัววัว!)', '示例 2：警惕王牌 55（7 个牛头！）')}</span></div>
+        <p>${L('เลข 55 มีถึง 7 หัววัว และเลขเบิ้ล 11, 22, 33... มี 5 หัววัว อย่าให้ใบใหญ่พวกนี้ตกค้างอยู่ในแถวยาวเด็ดขาด!', '数字 55 独占 7 头牛，双数 11/22/33... 有 5 头牛，千万避开含有它们的 5 张满行！')}</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderScoutExamples() {
+  return `
+    <div class="tut-section">
+      <div class="tut-example-intro">${L('2 เทคนิคเด่นใน SCOUT:', '《SCOUT》2 个核心技巧：')}</div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge spring">💥 ${L('ตัวอย่าง 1: เลขซ้ำ (Set) ชนะเลขเรียง (Run) ที่จำนวนเท่ากัน', '示例 1：同张数下豹子压过顺子')}</span></div>
+        <p>${L('บนโต๊ะมีเรียง 3 ใบ (7-8-9) คุณสามารถลงตองเล็กอย่าง 2-2-2 ทับชนะได้เลยเพราะ <strong>เลขซ้ำชนะเลขเรียงเสมอ!</strong>', '桌面为顺子 7-8-9 时，直接打出 2-2-2 豹子即可压过！')}</p>
+      </div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge winter">⚡ ${L('ตัวอย่าง 2: Scout เชื่อมกลางมือแล้ว Show!', '示例 2：Scout 衔接两段并反手 Show！')}</span></div>
+        <p>${L('ในมือมี 5 และ 7 ห่างกันอยู่ ดูดเลข 6 จากโต๊ะมาเสียบคั่นกลางกลายเป็น 5-6-7 แล้วเปิด Scout & Show กินโต๊ะกลับทันที!', '手里 5 与 7 中间隔开时，Scout 台面边缘的 6 插在中间凑成 5-6-7 立刻反打！')}</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderSplendorExamples() {
+  return `
+    <div class="tut-section">
+      <div class="tut-example-intro">${L('2 เทคนิคเด่นใน Splendor:', '《璀璨宝石》2 大核心进阶技巧：')}</div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge spring">📉 ${L('ตัวอย่าง 1: ส่วนลดถาวรซ้อนกันซื้อระดับ 3 ฟรี!', '示例 1：永久折扣滚雪球白嫖 3 级卡')}</span></div>
+        <p>${L('มีโบนัสสีฟ้า 4 + เขียว 3 ทำให้การ์ดระดับ 2/3 ราคาถูกลงมหาศาล จ่ายจริงเพียงไม่กี่เม็ดก็คว้า +4 หรือ +5 VP ได้!', '积累永久颜色减免后，后期高分大卡只需寥寥数颗宝石即可拿下！')}</p>
+      </div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge winter">🔒 ${L('ตัวอย่าง 2: จองตัดหน้า + คว้าทอง Wild', '示例 2：关键预留防截胡+拿黄金')}</span></div>
+        <p>${L('เห็นคู่แข่งเก็บสีตรงการ์ด 4–5 VP ที่โต๊ะ รีบกด 🔒 จองไว้เองพร้อมรับ ⭐ ทอง 1 เม็ด!', '发现对手即将买下桌面高分卡，立刻点 🔒 预留卡位顺带拿 ⭐ 黄金！')}</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderTtrExamples() {
+  return `
+    <div class="tut-section">
+      <div class="tut-example-intro">${L('2 เทคนิคสำคัญใน Ticket to Ride:', '《车票之旅》2 个核心技巧：')}</div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge spring">🔥 ${L('ตัวอย่าง 1: รีบสร้างเส้นทางยาว 5–6 คัน (10 / 15 แต้ม)', '示例 1：抢建 5–6 节长线（10 / 15 分）')}</span></div>
+        <p>${L('เส้นทางยาว 6 คันได้ถึง 15 VP (เฉลี่ย 2.5 แต้ม/คัน) แถมช่วยดึงความยาว Longest Path ขึ้นนำด้วย!', '6 节线路值 15 分（每节 2.5 分！），且能大幅拉开最长连续铁路优势。')}</p>
+      </div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge winter">🚂 ${L('ตัวอย่าง 2: กฎล้างตลาดหัวจักร 3 ใบ', '示例 2：3 张明牌机车洗牌规则')}</span></div>
+        <p>${L('เมื่อบนตลาดมีหัวจักร 🚂 หงายครบ 3 ใบ ระบบจะล้างทั้ง 5 ใบแล้วเปิดใหม่ให้อัตโนมัติ!', '每当桌面同时出现 3 张明牌机车 🚂，系统自动弃掉全部 5 张重发！')}</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderSeaSaltExamples() {
+  return `
+    <div class="tut-section">
+      <div class="tut-example-intro">${L('3 จังหวะสำคัญใน Sea Salt & Paper (+ Extra Salt):', '掌握《海盐与纸牌》的 3 个关键实战时机：')}</div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge spring">⛵ ${L('ตัวอย่าง 1: คอมโบเรือ + เรือ เล่นต่อเนื่อง', '示例 1：双船连动爆发')}</span></div>
+        <p>${L('ลงคู่เรือใบ (Boat + Boat) เพื่อจอง 1 แต้ม + ได้สิทธิ์เล่นเพิ่มอีก 1 เทิร์นทันที ทำให้เร่งถึง 7 แต้มไวกว่าคู่แข่ง!', '打出帆船对子锁定 1 分并立刻多行动一回合，加速冲到 7 分叫停！')}</p>
+      </div>
+      <div class="tut-example-card">
+        <div class="tut-example-hdr"><span class="tut-step-badge winter">🌟 ${L('ตัวอย่าง 2: ปลาดาว (★) เปลี่ยนคู่เป็น 3 แต้ม', '示例 2：海星 (★) 升级 3 分 Trio')}</span></div>
+        <p>${L('หากคู่ปูไม่มีไพ่ดีในกองทิ้ง หรือกลัวจั่วไม่คุ้ม แนบ <strong>ปลาดาว</strong> ลงพร้อมคู่ใดก็ได้เพื่อรับ <strong>3 แต้ม</strong> ทันที (แต่เอฟเฟกต์คู่จะไม่ทำงาน)', '若弃牌堆没有好牌可翻找，直接用<strong>海星</strong>配任意对子变成 <strong>3 分 Trio</strong>（取消原对子效果）。')}</p>
+      </div>
+    </div>
+  `;
 }
 
 function renderArchitectsExamples() {
@@ -807,7 +1608,471 @@ function getDrills(gameType) {
   if (gameType === 'manila') return getManilaDrills();
   if (gameType === 'shark') return getSharkDrills();
   if (gameType === 'architects') return getArchitectsDrills();
+  if (gameType === 'seasalt') return getSeaSaltDrills();
+  if (gameType === 'ttr') return getTtrDrills();
+  if (gameType === 'splendor') return getSplendorDrills();
+  if (gameType === 'scout') return getScoutDrills();
+  if (gameType === 'sixnimmt') return getSixNimmtDrills();
+  if (gameType === 'stockpile') return getStockpileDrills();
+  if (gameType === 'acquire') return getAcquireDrills();
+  if (gameType === 'chinatown') return getChinatownDrills();
+  if (gameType === 'bohnanza') return getBohnanzaDrills();
   return getViticultureDrills();
+}
+
+function makeMcDrill(id, title, prompt, options, correctKey, okMsg, badMsg) {
+  return {
+    id,
+    title,
+    prompt,
+    renderWidget(st) {
+      return `<div class="tut-choice-stack">${options
+        .map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.k ? (o.k === correctKey ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.k}">${o.label}</button>`)
+        .join('')}</div>`;
+    },
+    evaluate(ch) {
+      return ch === correctKey ? { ok: true, msg: okMsg } : { ok: false, msg: badMsg };
+    },
+  };
+}
+
+function getStockpileDrills() {
+  return [
+    makeMcDrill('sp1', L('ภารกิจ 1/5: หุ้นแตกพาร์ (SPLIT!)', '练习 1/5：拆股计算'),
+      L('คุณถือ A-Bank <strong>3 หุ้น</strong> ราคา <strong>$9k</strong> และพยากรณ์ออก <strong>+3</strong> ตอนเปิดข่าวจะเกิดอะไรขึ้น?', '持有 3 股 A-Bank（现价 $9k），预测为 <strong>+3</strong>，结算后结果是？'),
+      [{ k: 'a', label: L('ได้ 6 หุ้น ราคาใหม่ $6k (รวม $36k)', '变为 6 股，新价 $6k（总值 $36k）') }, { k: 'b', label: L('ได้ 3 หุ้น ราคา $10k ตัน (รวม $30k)', '保持 3 股，封顶 $10k（总值 $30k）') }],
+      'a', L('✅ ถูกต้อง! 9+3=12 (>10) แตกพาร์หุ้น ×2 และรีเซ็ตราคาที่ $6k!', '✅ 正确！超过 10 触发拆股翻倍并重置回 $6k！'), L('❌ เมื่อราคาเกิน 10 จะเกิด Split หุ้น ×2 แล้วรีเซ็ตที่ $6k ครับ', '❌ 超过 10 会拆股翻倍并重置回 $6k！')),
+    makeMcDrill('sp2', L('ภารกิจ 2/5: หุ้นล้มละลาย (BANKRUPT)', '练习 2/5：破产机制'),
+      L('หุ้นราคา <strong>$2k</strong> คุณถืออยู่ 5 ใบ รู้ข่าวลับว่าออก <strong>-3</strong> — ควรทำอย่างไรในช่วงขายหุ้น?', '股价 $2k 持有 5 股，秘密得知 <strong>-3</strong>，出售阶段应？'),
+      [{ k: 'sell', label: L('ขายหมดทั้ง 5 ใบรับ $10k ก่อนถูกล้างพอร์ต!', '全卖换回 $10k，躲避破产清零！') }, { k: 'hold', label: L('ถือไว้ รอราคาลงแค่ $1k', '继续持有，最多跌到 $1k') }],
+      'sell', L('✅ ฉลาดมาก! 2-3=-1 (<1) ล้มละลายล้างหุ้นทิ้งทั้งหมดเหลือ 0!', '✅ 正确！跌破 1 将清零所有持股！'), L('❌ หากถือต่อ 2-3 < 1 หุ้นทั้ง 5 ใบจะกลายเป็น 0 ทันที!', '❌ 跌破 1 会破产清零！')),
+    makeMcDrill('sp3', L('ภารกิจ 3/5: การประมูลแย่งกอง', '练习 3/5：竞拍被顶出'),
+      L('คุณเสนอ $2k บนกอง 1 แล้วเพื่อนมาเสนอ $3k แย่งกอง 1 ไป — คุณจะเป็นอย่างไร?', '你在第 1 堆出价 $2k 后被对手 $3k 顶掉，你会？'),
+      [{ k: 'requeue', label: L('ถูกเด้งกลับเข้าคิวเพื่อไปประมูลกองอื่นหรือเกทับคืน', '重新回到竞拍队列，可选其他堆或继续加价') }, { k: 'out', label: L('อดได้การ์ดรอบนี้เลย', '本轮直接空手而归') }],
+      'requeue', L('✅ ถูกต้อง! กองหุ้นมี ≥ จำนวนผู้เล่นเสมอ ทุกคนการันตีได้อย่างน้อย 1 กอง!', '✅ 正确！股堆数 ≥ 玩家数，人人必得一堆！'), L('❌ ไม่หลุดครับ! จะถูกดันกลับเข้าคิวประมูลต่อทันที', '❌ 会重新进入队列继续竞拍！')),
+    makeMcDrill('sp4', L('ภารกิจ 4/5: ปันผล DIV + เจ้าสัวปันผล', '练习 4/5：分红与男爵技能'),
+      L('หากคุณมีพลัง <strong>เจ้าสัวปันผล (Baron)</strong> และถือ 4 หุ้นตอนบริษัทจ่าย <strong>DIV</strong> จะได้เงินเท่าไหร่?', '拥有<strong>分红男爵</strong>技能且持有 4 股，公司派发 DIV 得多少钱？'),
+      [{ k: '8', label: '$8k ($2k/หุ้น)' }, { k: '12', label: '$12k ($3k/หุ้น)' }],
+      '12', L('✅ แม่นเป๊ะ! ปกติ $2k + พลัง Baron $1k = $3k × 4 = $12k!', '✅ 正确！基础 $2k + 技能 $1k = $3k/股，共 $12k！'), L('❌ Baron ได้เพิ่มอีก +$1k ต่อหุ้นครับ (รวม $12k)', '❌ 男爵每股多得 +$1k，共 $12k！')),
+    makeMcDrill('sp5', L('ภารกิจ 5/5: โบนัสผู้ถือหุ้นใหญ่', '练习 5/5：最大股东奖金'),
+      L('ตอนจบเกมมี 2 คนถือหุ้นเท่ากันสูงสุดใน A-Bank จะแบ่งโบนัส <strong>+$10k</strong> อย่างไร?', '终局 2 人并列 A-Bank 最大股东，+$10k 如何分配？'),
+      [{ k: '5', label: L('แบ่งคนละ $5k', '每人平分 $5k') }, { k: '10', label: L('ได้คนละ $10k เต็ม', '每人各得 $10k') }],
+      '5', L('✅ ถูกต้อง! หารเท่ากันปัดเศษลงเป็นหลักพัน ($10k ÷ 2 = $5k)', '✅ 正确！平分并向下取整至千位！'), L('❌ ต้องนำ $10k มาหารจำนวนคนที่เสมอกันครับ (คนละ $5k)', '❌ 需要平分 $10k（各 $5k）！')),
+  ];
+}
+
+function getAcquireDrills() {
+  return [
+    makeMcDrill('aq1', L('ภารกิจ 1/5: ก่อตั้งเครือโรงแรม', '练习 1/5：创立新连锁'),
+      L('เมื่อคุณวางแผ่นติดกับตึกอิสระเพื่อ<strong>ก่อตั้งเครือโรงแรมใหม่</strong> จะได้สิทธิ์พิเศษอะไรทันที?', '创立一家新连锁酒店时，创立者立刻获得什么？'),
+      [{ k: 'free', label: L('รับหุ้นผู้ก่อตั้งฟรี 1 หุ้น (ถ้าคลังยังไม่หมด)', '免费获赠 1 股创始股（若银行有余股）') }, { k: 'cash', label: L('รับเงินสดฟรี $1,000', '免费得 $1,000 现金') }],
+      'free', L('✅ ถูกต้อง! 1 หุ้นฟรีสำคัญมากเพราะอาจทำให้เป็น Majority ตอนถูกควบรวม!', '✅ 正确！这 1 张免费创始股极其关键！'), L('❌ รับเป็นหุ้นของเครือที่ก่อตั้งฟรี 1 หุ้นครับ', '❌ 获得的是 1 股免费创始股！')),
+    makeMcDrill('aq2', L('ภารกิจ 2/5: ขนาดปลอดภัย (Safe Chain)', '练习 2/5：安全连锁规模'),
+      L('เครือโรงแรมต้องมีอย่างน้อยกี่ช่องจึงจะ<strong>ปลอดภัย (ห้ามถูกควบรวม)</strong>?', '连锁酒店至少达到多少格才成为安全连锁？'),
+      [{ k: '9', label: '9' }, { k: '11', label: '11' }, { k: '15', label: '15' }],
+      '11', L('✅ ถูกต้อง! ≥11 ช่องมีโล่ 🛡️ ปลอดภัยถาวรจนจบเกม!', '✅ 正确！≥11 格永远安全！'), L('❌ คำตอบที่ถูกคือ 11 ช่องครับ', '❌ 正确答案是 11 格！')),
+    makeMcDrill('aq3', L('ภารกิจ 3/5: ซื้อหุ้นต่อตา', '练习 3/5：单回合限购'),
+      L('ในช่วง Buy Stocks ของ 1 ตา คุณซื้อหุ้นรวมได้สูงสุดกี่หุ้น?', '每回合买股阶段最多可买几股？'),
+      [{ k: '3', label: L('3 หุ้น (คละเครือได้)', '3 股（可跨连锁混买）') }, { k: '5', label: L('5 หุ้น', '5 股') }],
+      '3', L('✅ ถูกต้อง! ซื้อได้สูงสุด 3 หุ้นต่อตาเท่านั้น', '✅ 正确！每回合最多 3 股！'), L('❌ กติกา Acquire จำกัดแค่ 3 หุ้นต่อตาครับ', '❌ 每回合上限为 3 股！')),
+    makeMcDrill('aq4', L('ภารกิจ 4/5: แลกหุ้นควบรวม', '练习 4/5：并购换股比例'),
+      L('เมื่อเครือที่คุณถือหุ้นถูกควบรวม อัตราแลกเป็นหุ้นเครือที่อยู่รอดคือเท่าไหร่?', '被兼并公司的股票按什么比例换为保留公司股？'),
+      [{ k: '2to1', label: L('2 หุ้นเก่า → 1 หุ้นใหม่', '2 旧股换 1 新股') }, { k: '1to1', label: L('1 หุ้นเก่า → 1 หุ้นใหม่', '1 旧股换 1 新股') }],
+      '2to1', L('✅ แม่นยำ! แลก 2:1 (ต้องมีหุ้นในธนาคารพอด้วย)', '✅ 正确！2:1 换股！'), L('❌ อัตราแลกคือ 2:1 ครับ', '❌ 比例为 2:1！')),
+    makeMcDrill('aq5', L('ภารกิจ 5/5: ประกาศจบเกม', '练习 5/5：宣布终局'),
+      L('เงื่อนไขใดที่ทำให้คุณกดประกาศจบเกม Acquire ได้ทันที?', '满足哪项条件可以宣布结束 Acquire？'),
+      [{ k: 'end', label: L('มีเครือถึง 41 ช่อง หรือทุกเครือที่เปิดอยู่ ≥11 ช่อง', '任意连锁达 41 格，或所有在场连锁均 ≥11 格') }, { k: 'half', label: L('แผ่นในถุงเหลือครึ่งเดียว', '牌袋剩一半') }],
+      'end', L('✅ ถูกต้องครบถ้วน!', '✅ 完全正确！'), L('❌ ต้องมีเครือ ≥41 ช่อง หรือทุกเครือที่เปิดอยู่ปลอดภัย ≥11 ช่องหมดแล้วครับ', '❌ 需达 41 格或所有在场连锁全部安全！')),
+  ];
+}
+
+function getChinatownDrills() {
+  return [
+    makeMcDrill('ct1', L('ภารกิจ 1/5: ถนนคั่นนับติดกันไหม?', '练习 1/5：隔街相邻判定'),
+      L('แปลง #16 (Block A) กับแปลง #17 (Block B) มีถนนคั่นกลาง หากเปิดร้านติ่มซำทั้ง 2 แปลงจะได้รายได้เท่าไหร่?', '隔着街道的两块相邻点心轩，年收入是多少？'),
+      [{ k: '20', label: '$20k ($10k + $10k)' }, { k: '40', label: '$40k' }],
+      '20', L('✅ แม่นเป๊ะ! ข้ามถนนไม่นับติดกัน ต้องอยู่บล็อกเดียวกันเท่านั้น!', '✅ 正确！隔街不算连片，分开各算 $10k！'), L('❌ ถนนคั่นบล็อกไม่นับติดกันครับ ได้ $10k + $10k = $20k', '❌ 隔街不算相邻，仅 $20k！')),
+    makeMcDrill('ct2', L('ภารกิจ 2/5: รายได้เชนครบ 4 ช่อง', '练习 2/5：满组 4 格收入'),
+      L('โรงน้ำชา (เต็ม 4 ช่อง) ถ้าต่อครบ 4 ช่องติดกันในบล็อกเดียวจะทำเงินปีละเท่าไหร่?', '茶庄（满组 4 格）凑齐 4 格连片，年收入多少？'),
+      [{ k: '60', label: '$60k' }, { k: '80', label: '$80k' }],
+      '80', L('✅ ถูกต้อง! เชนครบ 4 ช่องจ่าย $80k/ปี (ถ้าไม่ครบ 3 ช่องได้ $40k/ปี)!', '✅ 正确！满组 4 格每年 $80k（未满 3 格为 $40k）！'), L('❌ เชนครบ 4 ช่องได้ $80k/ปี ครับ', '❌ 满组 4 格是 $80k！')),
+    makeMcDrill('ct3', L('ภารกิจ 3/5: รายได้เชนครบ 6 ช่อง', '练习 3/5：满组 6 格收入'),
+      L('ภัตตาคาร (เต็ม 6 ช่อง) ต่อครบ 6 ช่องทำรายได้เท่าไหร่ต่อปี?', '大酒楼（满组 6 格）满组年收入是多少？'),
+      [{ k: '110', label: '$110k' }, { k: '140', label: '$140k' }],
+      '140', L('✅ ถูกต้อง! 3→$50k, 4→$80k, 5→$110k, 6→$140k!', '✅ 正确！6 格满组高达 $140k/年！'), L('❌ ครบ 5 ช่องได้ $110k แต่ครบ 6 ช่องได้ $140k ครับ', '❌ 6 格满组是 $140k！')),
+    makeMcDrill('ct4', L('ภารกิจ 4/5: มูลค่าของดีล', '练习 4/5：交易估值'),
+      L('ถ้าที่ดินแปลงหนึ่งช่วยให้คุณได้รายได้เพิ่ม +$20k/ปี และยังเหลืออีก 3 ปี มูลค่ารวมของมันต่อคุณคือ?', '某地块让你每年多赚 $20k，且还剩 3 年收租，总增值多少？'),
+      [{ k: '20', label: '$20k' }, { k: '60', label: '$60k' }],
+      '60', L('✅ เยี่ยม! $20k × 3 ปี = $60k — ซื้อที่ $25k–$35k กำไรเน้นๆ!', '✅ 正确！$20k × 3 = $60k！'), L('❌ ต้องคูณจำนวนปีที่เหลือด้วยครับ ($20k × 3 = $60k)', '❌ 须乘以剩余年数：$60k！')),
+    makeMcDrill('ct5', L('ภารกิจ 5/5: สร้างเกิน maxSize', '练习 5/5：超限检查'),
+      L('คุณต่อร้านเพชร (max 3) ครบ 3 ช่องแล้ว จะเอาร้านเพชรใบที่ 4 มาวางติดเพิ่มอีกได้ไหม?', '珠宝行（满组 3）已连 3 格，能否再紧邻放第 4 块珠宝行？'),
+      [{ k: 'no', label: L('ไม่ได้! ห้ามเกินขนาดครบชุดของร้านนั้น', '不能！不得超过该店铺最大连片上限') }, { k: 'yes', label: L('ได้ แล้วจะได้ $80k', '可以，算 4 格赚 $80k') }],
+      'no', L('✅ ถูกต้อง! ต้องแยกไปเปิดอีกบล็อกหรือเว้นไม่ให้ติดกันครับ', '✅ 正确！必须隔开另起炉灶！'), L('❌ ห้ามวางติดกันเกินขนาด maxSize เด็ดขาดครับ', '❌ 严禁超出店铺上限！')),
+  ];
+}
+
+function getBohnanzaDrills() {
+  return [
+    makeMcDrill('bh1', L('ภารกิจ 1/5: กฎลำดับไพ่ในมือ', '练习 1/5：手牌顺序铁律'),
+      L('ตอนเริ่มตา Phase 1 คุณต้องปลูกไพ่ใบไหนก่อน?', '回合开始 Phase 1 必须先种哪一张手牌？'),
+      [{ k: 'first', label: L('ไพ่ซ้ายสุด (1st — ใบที่อยู่นานที่สุด)', '最左端第 1 张（最早拿到的那张）') }, { k: 'any', label: L('เลือกใบไหนก็ได้ในมือ', '手牌中任选一张') }],
+      'first', L('✅ ถูกต้อง! ห้ามสลับลำดับไพ่ในมือและต้องปลูกซ้ายสุดเสมอ!', '✅ 正确！必须种最左侧第一张！'), L('❌ Bohnanza ห้ามสลับมือและบังคับปลูกซ้ายสุดก่อนครับ', '❌ 只能先种最左端第 1 张！')),
+    makeMcDrill('bh2', L('ภารกิจ 2/5: กฎคุ้มครองต้นถั่ว', '练习 2/5：豆田保护规则'),
+      L('แปลง 1 มีถั่วเขียว 3 ต้น • แปลง 2 มีถั่วพริก 1 ต้น — คุณจะเก็บเกี่ยวแปลงไหนได้?', '田 1 有 3 株绿豆，田 2 有 1 株红椒豆，能收割哪块？'),
+      [{ k: 'f1', label: L('เก็บได้เฉพาะแปลง 1 เท่านั้น', '只能收割田 1') }, { k: 'f2', label: L('เก็บแปลง 2 ทิ้งได้เลย', '可以直接铲掉田 2') }],
+      'f1', L('✅ แม่นเป๊ะ! ตราบใดที่มีแปลง ≥2 ต้น ห้ามแตะแปลง 1 ต้น!', '✅ 正确！存在 ≥2 株田时禁止收割单株田！'), L('❌ ผิดกฎ Bean Protection! ห้ามเก็บแปลง 1 ต้นเมื่อมีแปลง ≥2 ต้นอยู่ครับ', '❌ 违反豆田保护规则！')),
+    makeMcDrill('bh3', L('ภารกิจ 3/5: ถั่วที่แลกมาไปอยู่ที่ไหน?', '练习 3/5：交易豆去向'),
+      L('เมื่อคุณแลกเปลี่ยนหรือรับถั่วแจกฟรีในช่วงตลาดกลาง ถั่วนั้นจะถูกส่งไปที่ไหน?', '交易或获赠得到的豆子应该放在哪里？'),
+      [{ k: 'queue', label: L('เข้าคิวปลูกทันที (ห้ามเก็บเข้ามือ!)', '直接进入种植队列（绝不进手牌！）') }, { k: 'hand', label: L('เก็บไว้ท้ายมือเหมือนไพ่จั่ว', '插到手牌最右端') }],
+      'queue', L('✅ ถูกต้อง! เฉพาะไพ่จั่ว Phase 4 เท่านั้นที่เข้าท้ายมือ!', '✅ 正确！只有摸牌才进手牌！'), L('❌ ไพ่ที่ได้จากการแลก/ให้ฟรีต้องปลูกใน Phase 3 ห้ามเก็บเข้ามือครับ', '❌ 交易豆必须直接种植，不可入手！')),
+    makeMcDrill('bh4', L('ภารกิจ 4/5: ถั่วสวน (Garden Bean)', '练习 4/5：花园豆收益'),
+      L('ถั่วสวนเพียง 2 ต้น เก็บเกี่ยวแล้วได้กี่เหรียญทอง?', '2 株花园豆可收割多少金币？'),
+      [{ k: '1', label: '1 🪙' }, { k: '2', label: '2 🪙' }],
+      '2', L('✅ ถูกต้อง! 2 ต้น = 2🪙, 3 ต้น = 3🪙 (คุ้มที่สุดในเกม!)', '✅ 正确！2 株直接换 2 金币！'), L('❌ ถั่วสวน 2 ต้นได้ถึง 2 เหรียญทองครับ!', '❌ 花园豆 2 株就是 2 金币！')),
+    makeMcDrill('bh5', L('ภารกิจ 5/5: กฎการให้ฟรี (Donate)', '练习 5/5：免费赠送策略'),
+      L('ทำไมผู้เล่นเก่งๆ ถึงชอบแจกถั่วให้เจ้าของตาฟรีๆ ใน Bohnanza?', '为什么高手经常在别人回合免费送豆子？'),
+      [{ k: 'clear', label: L('เพื่อล้างไพ่ขยะที่ขวางอยู่หน้ามือให้ไพ่ชุดดีเลื่อนขึ้นมา!', '清掉卡在手牌前排的杂豆，变相“理牌”！') }, { k: 'rule', label: L('เพราะกติกาบังคับต้องแจกฟรีทุกรอบ', '因为规则强制每轮必送') }],
+      'clear', L('✅ เซียนมาก! การแจกฟรีคือวิธีจัดเรียงมือแบบถูกกติกาในเกมนี้!', '✅ 完全掌握精髓！免费赠送就是合法理牌！'), L('❌ ไม่ได้บังคับ แต่เป็นการล้างไพ่ขวางมือที่ทรงพลังมากครับ', '❌ 是为了清除挡路杂豆！')),
+  ];
+}
+
+function getSixNimmtDrills() {
+  return [
+    {
+      id: 'sn1',
+      title: L('ภารกิจ 1/4: กฎต่อท้ายแถว', '练习 1/4：接行判断'),
+      prompt: L('4 แถวมีเลขท้ายเป็น <strong>12, 24, 38, 60</strong> — ถ้าคุณเปิดเลข <strong>41</strong> จะลงต่อแถวไหน?', '四行末尾分别为 <strong>12、24、38、60</strong> —— 亮出 <strong>41</strong> 会放在哪一行？'),
+      renderWidget(st) {
+        return `<div class="tut-choice-stack">${['24', '38', '60'].map((n) => `<button type="button" class="tut-sim-btn ${String(st.picked) === n ? (n === '38' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${n}">${L('แถวที่ลงท้าย', '末尾')} ${n}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === '38'
+          ? { ok: true, msg: L('✅ ถูกต้อง! 38 น้อยกว่า 41 และใกล้ 41 มากที่สุด!', '✅ 正确！38 小于 41 且最接近！') }
+          : { ok: false, msg: L('❌ ต้องเลือกแถวที่น้อยกว่า 41 แต่ใกล้ที่สุด ซึ่งคือ 38 ครับ', '❌ 必须接在小于且最接近 41 的 38 后面！') };
+      },
+    },
+    {
+      id: 'sn2',
+      title: L('ภารกิจ 2/4: กฎเลขต่ำกว่าทุกแถว', '练习 2/4：小于所有行规则'),
+      prompt: L('4 แถวลงท้ายด้วย <strong>20, 35, 50, 72</strong> และคุณเปิดเลข <strong>9</strong> — จะเกิดอะไรขึ้น?', '四行末尾为 <strong>20、35、50、72</strong>，你亮出了 <strong>9</strong> —— 会发生什么？'),
+      renderWidget(st) {
+        const opts = [
+          { k: 'choose', label: L('ต้องเลือกกินเอง 1 แถวใดก็ได้ แล้ววางเลข 9 เป็นหัวแถวใหม่', '任选一行收走全部牛头，并用 9 作为该行新起点') },
+          { k: 'top', label: L('วางต่อท้ายแถว 20 โดยไม่กินใคร', '直接放到 20 后面不扣分') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.k ? (o.k === 'choose' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.k}">${o.label}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'choose'
+          ? { ok: true, msg: L('✅ ถูกต้อง! เมื่อต่ำกว่าทุกแถว ต้องเลือกกินเอง 1 แถว (มักเลือกแถวที่หัววัวน้อยที่สุด!)', '✅ 正确！低于所有行尾时必须自选吃掉一行（选牛头最少的！）。') }
+          : { ok: false, msg: L('❌ วางต่อท้ายเลขที่ใหญ่กว่าไม่ได้ครับ ต้องเลือกกิน 1 แถวแทน!', '❌ 不能接在比自己大的牌后面，须自选吃掉一行！') };
+      },
+    },
+    {
+      id: 'sn3',
+      title: L('ภารกิจ 3/4: มูลค่าหัววัวของเลข 55', '练习 3/4：55 号牌牛头数'),
+      prompt: L('ไพ่เลข <strong>55</strong> (ที่เป็นทั้งเลขเบิ้ล 11 และลงท้าย 5) มีกี่หัววัว?', '<strong>55 号牌</strong>（既是 11 倍数又是 5 倍数）上面有几个牛头？'),
+      renderWidget(st) {
+        return `<div class="tut-choice-stack">${['5', '7', '10'].map((n) => `<button type="button" class="tut-sim-btn ${String(st.picked) === n ? (n === '7' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${n}">${n} 🐂</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === '7'
+          ? { ok: true, msg: L('✅ ถูกต้อง! 55 เป็นไพ่ใบเดียวที่มีถึง 7 หัววัว!', '✅ 正确！55 号牌整张共有 7 个牛头！') }
+          : { ok: false, msg: L('❌ เลข 55 มีถึง 7 หัววัวครับ!', '❌ 55 号牌有 7 个牛头！') };
+      },
+    },
+    {
+      id: 'sn4',
+      title: L('ภารกิจ 4/4: เกณฑ์ตัดสินผู้ชนะ', '练习 4/4：终局胜负条件'),
+      prompt: L('เมื่อมีคนกินสะสมครบ <strong>66 หัววัว</strong> จบเกม — ใครจะเป็นผู้ชนะ?', '有人累计达到 <strong>66 头牛</strong>结束游戏时 —— 谁获胜？'),
+      renderWidget(st) {
+        const opts = [
+          { k: 'lowest', label: L('ผู้เล่นที่กินหัววัวรวม น้อยที่สุด!', '累计牛头总数 最少的玩家！') },
+          { k: 'highest', label: L('ผู้เล่นที่กินหัววัวรวม มากที่สุด', '累计牛头总数 最多的玩家') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.k ? (o.k === 'lowest' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.k}">${o.label}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'lowest'
+          ? { ok: true, msg: L('✅ ถูกต้อง! เกมนี้หัววัวคือคะแนนลบ — น้อยสุดชนะ!', '✅ 正确！牛头最少者笑到最后！') }
+          : { ok: false, msg: L('❌ หัววัวยิ่งน้อยยิ่งดีครับ ใครน้อยที่สุดชนะ!', '❌ 牛头越多越亏，最少者获胜！') };
+      },
+    },
+  ];
+}
+
+function getScoutDrills() {
+  return [
+    {
+      id: 'sc1',
+      title: L('ภารกิจ 1/4: เปรียบเทียบชุด Show (3 ใบ)', '练习 1/4：3 张组合大小比较'),
+      prompt: L('บนโต๊ะมีเลขเรียง <strong>7-8-9</strong> (3 ใบ) ชุดใดต่อไปนี้สามารถลงทับชนะได้?', '当前桌面为顺子 <strong>7-8-9</strong>，以下哪组能压过它？'),
+      renderWidget(st) {
+        const opts = [
+          { k: '222', label: '2 - 2 - 2 (Set 3 ใบ)' },
+          { k: '567', label: '5 - 6 - 7 (Run 3 ใบ)' },
+          { k: '89', label: '8 - 9 (Run 2 ใบ)' },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.k ? (o.k === '222' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.k}">${o.label}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === '222'
+          ? { ok: true, msg: L('✅ ถูกต้อง! จำนวน 3 ใบเท่ากัน เลขซ้ำ (2-2-2) ชนะเลขเรียง (7-8-9) เสมอ!', '✅ 正确！同张数下豹子 2-2-2 压过顺子 7-8-9！') }
+          : { ok: false, msg: L('❌ จำนวนเท่ากัน Set (2-2-2) ชนะ Run (7-8-9) ครับ!', '❌ 同为 3 张时豹子 (2-2-2) 大于顺子 (7-8-9)！') };
+      },
+    },
+    {
+      id: 'sc2',
+      title: L('ภารกิจ 2/4: จำนวนใบต่างกัน', '练习 2/4：不同张数大小'),
+      prompt: L('บนโต๊ะมีคู่สูงสุด <strong>10-10</strong> (2 ใบ) จะลง <strong>1-2-3</strong> (3 ใบ) ทับได้หรือไม่?', '桌面为双 <strong>10-10</strong>，能否打出 <strong>1-2-3</strong>？'),
+      renderWidget(st) {
+        const opts = [
+          { k: 'yes', label: L('ได้! เพราะ 3 ใบมากกว่า 2 ใบเสมอ', '可以！因为 3 张永远压过 2 张') },
+          { k: 'no', label: L('ไม่ได้ เพราะ 10 ใหญ่กว่า', '不行，10 点更大') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.k ? (o.k === 'yes' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.k}">${o.label}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'yes'
+          ? { ok: true, msg: L('✅ ถูกต้อง! ความยาวของชุดสำคัญที่สุด — ชุด 3 ใบชนะ 2 ใบทุกกรณี', '✅ 正确！张数多永远大于张数少！') }
+          : { ok: false, msg: L('❌ ชุดที่มีจำนวนใบมากกว่าชนะเสมอครับ (1-2-3 ชนะ 10-10)!', '❌ 只要张数更多就直接获胜！') };
+      },
+    },
+    {
+      id: 'sc3',
+      title: L('ภารกิจ 3/4: กฎเหล็กของไพ่ในมือ', '练习 3/4：手牌排列规定'),
+      prompt: L('หลังจากเริ่มเล่นในรอบนั้นแล้ว ผู้เล่นสามารถสลับลำดับไพ่ที่ถืออยู่ในมือได้ไหม?', '开始打牌后是否能手动重新调整手牌位置？'),
+      renderWidget(st) {
+        const opts = [
+          { k: 'no', label: L('ห้ามสลับโดยเด็ดขาด! (เปลี่ยนได้แค่เลือกตำแหน่งเสียบตอน Scout)', '绝对禁止！仅可通过 Scout 把新牌插入任意位置') },
+          { k: 'yes', label: L('เรียงใหม่ได้ทุกตา', '每回合随时重排') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.k ? (o.k === 'no' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.k}">${o.label}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'no'
+          ? { ok: true, msg: L('✅ ถูกต้อง! นี่คือหัวใจของ SCOUT — ห้ามสลับมือเอง', '✅ 正确！这正是 SCOUT 的灵魂规则！') }
+          : { ok: false, msg: L('❌ ห้ามจัดมือเองครับ ต้องใช้การ Flip ต้นรอบหรือ Scout เสียบแทน!', '❌ 绝对不能重排手牌！') };
+      },
+    },
+    {
+      id: 'sc4',
+      title: L('ภารกิจ 4/4: การหักแต้มไพ่เหลือเมื่อจบรอบ', '练习 4/4：回合结束余牌扣分'),
+      prompt: L('เมื่อจบรอบ ใครที่ <strong>ไม่โดนหัก -1 แต้มต่อไพ่ที่เหลือในมือ</strong>?', '一轮结束时，谁<strong>不受剩余手牌每张 -1 分</strong>的惩罚？'),
+      renderWidget(st) {
+        const opts = [
+          { k: 'winner', label: L('คนที่ชนะรอบนั้น (ลงหมดมือ หรือเป็นเจ้าของโต๊ะที่ไม่มีใครล้มได้)', '本轮胜出者（清空手牌或无人压过的台主）') },
+          { k: 'all', label: L('ไม่หักใครเลยทุกคนได้แค่บวก', '全员都不扣分') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.k ? (o.k === 'winner' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.k}">${o.label}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'winner'
+          ? { ok: true, msg: L('✅ ถูกต้อง! คนที่ชนะรอบไม่เสียแต้มไพ่ในมือ ส่วนคนอื่นโดนใบละ -1', '✅ 正确！轮末胜者免扣余牌分！') }
+          : { ok: false, msg: L('❌ คนที่เหลือไพ่ในมือที่ไม่ใช่ผู้ชนะรอบจะโดนลบใบละ -1 แต้มครับ!', '❌ 除本轮胜者外，手牌每张都要 -1 分！') };
+      },
+    },
+  ];
+}
+
+function getSplendorDrills() {
+  return [
+    {
+      id: 'spl1',
+      title: L('ภารกิจ 1/4: เงื่อนไขหยิบสีซ้ำ 2 เม็ด', '练习 1/4：拿取 2 颗同色条件'),
+      prompt: L('ในกองกลางต้องมีอัญมณีสีนั้นอย่างน้อยกี่เม็ดจึงจะหยิบ <strong>2 เม็ดสีเดียวกัน</strong> ได้?', '银行某种宝石至少剩几颗时才能拿取 <strong>2 颗同色</strong>？'),
+      renderWidget(st) {
+        return `<div class="tut-choice-stack">${['3', '4', '5'].map((n) => `<button type="button" class="tut-sim-btn ${String(st.picked) === n ? (n === '4' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${n}">≥ ${n} ${L('เม็ด', '颗')}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === '4'
+          ? { ok: true, msg: L('✅ ถูกต้อง! ต้องเหลือในคลังอย่างน้อย 4 เม็ดครับ', '✅ 正确！银行至少需剩 4 颗才可双拿！') }
+          : { ok: false, msg: L('❌ ต้องเหลืออย่างน้อย 4 เม็ดจึงหยิบ 2 เม็ดซ้ำได้ครับ', '❌ 必须 ≥ 4 颗才能同色拿 2 颗！') };
+      },
+    },
+    {
+      id: 'spl2',
+      title: L('ภารกิจ 2/4: กฎจำกัดอัญมณีในมือ', '练习 2/4：手牌宝石上限'),
+      prompt: L('เมื่อจบตา คุณถือชิปอัญมณีรวม (รวมทอง ⭐) ได้สูงสุดกี่เม็ด?', '回合结束时手中最多可持有几颗宝石（含黄金）？'),
+      renderWidget(st) {
+        return `<div class="tut-choice-stack">${['8', '10', '12'].map((n) => `<button type="button" class="tut-sim-btn ${String(st.picked) === n ? (n === '10' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${n}">${n} ${L('เม็ด', '颗')}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === '10'
+          ? { ok: true, msg: L('✅ ถูกต้อง! ห้ามเกิน 10 เม็ด ถ้าเกินต้องคืนส่วนเกินกลับคลัง', '✅ 正确！上限 10 颗，超出须退还银行。') }
+          : { ok: false, msg: L('❌ ขีดจำกัดคือ 10 เม็ดครับ', '❌ 上限是 10 颗宝石！') };
+      },
+    },
+    {
+      id: 'spl3',
+      title: L('ภารกิจ 3/4: เงื่อนไขขุนนาง (+3 VP)', '练习 3/4：贵族造访条件'),
+      prompt: L('ป้าย <strong>ขุนนาง (Noble)</strong> นับจากอะไรในการเชิญมาหา?', '满足 <strong>贵族</strong> 条件时是计算哪种数量？'),
+      renderWidget(st) {
+        const opts = [
+          { k: 'cards', label: L('นับเฉพาะโบนัสสีจากการ์ดพัฒนาที่ซื้อไว้ (ไม่ใช้ชิปจ่าย)', '只看已购发展卡上的永久宝石颜色标志（不消耗筹码）') },
+          { k: 'tokens', label: L('ต้องจ่ายชิปอัญมณีซื้อขุนนางเหมือนการ์ดปกติ', '像买卡一样消耗手里宝石筹码') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.k ? (o.k === 'cards' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.k}">${o.label}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'cards'
+          ? { ok: true, msg: L('✅ ถูกต้อง! ขุนนางดูจากโบนัสการ์ดที่ซื้อไว้ และมาหาฟรี +3 VP!', '✅ 正确！贵族仅看发展卡永久颜色，达标免费来访！') }
+          : { ok: false, msg: L('❌ ไม่ต้องจ่ายชิปครับ! นับจากสีบนการ์ดพัฒนาที่คุณซื้อไว้เท่านั้น', '❌ 无需消费宝石！仅看发展卡永久标志数！') };
+      },
+    },
+    {
+      id: 'spl4',
+      title: L('ภารกิจ 4/4: การตัดสินเมื่อคะแนนเท่ากัน', '练习 4/4：平分决胜条件'),
+      prompt: L('ถ้าจบเกมมีสองคนได้ <strong>16 VP เท่ากัน</strong> ใครจะเป็นฝ่ายชนะ?', '终局若两人同为 <strong>16 分</strong>，谁获胜？'),
+      renderWidget(st) {
+        const opts = [
+          { k: 'fewer', label: L('คนที่ซื้อการ์ดพัฒนาน้อยใบกว่า (ใช้ประสิทธิภาพสูงกว่า)', '购买发展卡张数较少者') },
+          { k: 'more', label: L('คนที่ถือชิปทองเยอะกว่า', '剩余黄金筹码更多者') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.k ? (o.k === 'fewer' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.k}">${o.label}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'fewer'
+          ? { ok: true, msg: L('✅ ถูกต้อง! Tiebreaker ของ Splendor คือจำนวนการ์ดที่ซื้อน้อยใบกว่าชนะ!', '✅ 正确！平局看谁购买的发展卡更少！') }
+          : { ok: false, msg: L('❌ ตัดสินจากผู้ที่ซื้อการ์ดพัฒนาน้อยใบกว่าครับ', '❌ 按购买发展卡更少者胜出！') };
+      },
+    },
+  ];
+}
+
+function getTtrDrills() {
+  return [
+    {
+      id: 'ttr1',
+      title: L('ภารกิจ 1/4: แต้มของรางยาว 6 คัน', '练习 1/4：6 节铁路得分'),
+      prompt: L('ถ้าคุณสร้างรางยาว <strong>6 คัน</strong> สำเร็จ จะได้กี่คะแนนทันที?', '成功修建一条 <strong>6 节</strong>长的铁路立即得多少分？'),
+      renderWidget(st) {
+        return `<div class="tut-choice-stack">${['10', '12', '15'].map((n) => `<button type="button" class="tut-sim-btn ${String(st.picked) === n ? (n === '15' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${n}">${n} VP</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === '15'
+          ? { ok: true, msg: L('✅ ถูกต้อง! ตารางคะแนนราง 1/2/3/4/5/6 = 1/2/4/7/10/15 VP', '✅ 正确！1–6 节铁路对应 1/2/4/7/10/15 分！') }
+          : { ok: false, msg: L('❌ ราง 6 คันได้ถึง 15 VP เลยครับ!', '❌ 6 节铁路值 15 分！') };
+      },
+    },
+    {
+      id: 'ttr2',
+      title: L('ภารกิจ 2/4: กฎหยิบหัวจักร (Locomotive)', '练习 2/4：拿取明牌彩色机车'),
+      prompt: L('เมื่อคุณหยิบ <strong>หัวจักร 🚂 ที่หงายอยู่</strong> บนตลาดเป็นใบแรก เทิร์นนี้ทำอะไรต่อได้?', '第一摸拿了<strong>明牌彩色机车 🚂</strong> 后还能干什么？'),
+      renderWidget(st) {
+        const opts = [
+          { k: 'end', label: L('จบเทิร์นทันที (ใช้ครบ 2 สิทธิ์แล้ว)', '立即结束回合（耗尽全部 2 次摸牌机会）') },
+          { k: 'one', label: L('จั่วจากกองคว่ำเพิ่มได้อีก 1 ใบ', '还能从暗库再摸 1 张') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.k ? (o.k === 'end' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.k}">${o.label}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'end'
+          ? { ok: true, msg: L('✅ ถูกต้อง! หัวจักรหงายหน้านับเป็น 2 สิทธิ์ (แต่ถ้าจั่วได้จากกองคว่ำนับ 1 สิทธิ์)', '✅ 正确！拿明牌机车算作 2 张（暗抽摸到只算 1 张）。') }
+          : { ok: false, msg: L('❌ หยิบหัวจักรหงายหน้าจะจบสิทธิ์จั่วทันทีครับ', '❌ 拿取明牌机车会立即结束本次摸牌阶段。') };
+      },
+    },
+    {
+      id: 'ttr3',
+      title: L('ภารกิจ 3/4: กฎรางคู่ในห้อง 2–3 คน', '练习 3/4：2–3 人局双轨规则'),
+      prompt: L('ในห้องเล่น 3 คน เมื่อคู่แข่งวางรางเส้นที่ 1 ของ <strong>Boston ↔ New York</strong> ไปแล้ว คุณสร้างเส้นที่ 2 ได้ไหม?', '在 3 人局中，对手已修了 <strong>Boston ↔ New York</strong> 的其中一条，你还能修另一条吗？'),
+      renderWidget(st) {
+        const opts = [
+          { k: 'no', label: L('ไม่ได้ (เกม 2–3 คนยึดรางคู่ได้แค่เส้นเดียว)', '不能（2–3 人局每组双轨只开放 1 条）') },
+          { k: 'yes', label: L('ได้เสมอ', '可以随时修建') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.k ? (o.k === 'no' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.k}">${o.label}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'no'
+          ? { ok: true, msg: L('✅ ถูกต้อง! รางคู่เปิดทั้ง 2 เส้นเฉพาะห้อง 4–5 คนเท่านั้น', '✅ 正确！仅 4–5 人局双轨才同时开放。') }
+          : { ok: false, msg: L('❌ ห้อง 2–3 คนล็อกรางเส้นที่ 2 ทันทีเพื่อความเข้มข้นครับ', '❌ 2–3 人局会自动封闭另一条双轨！') };
+      },
+    },
+    {
+      id: 'ttr4',
+      title: L('ภารกิจ 4/4: ทริกเกอร์รอบสุดท้าย', '练习 4/4：触发最终轮条件'),
+      prompt: L('เกมจะเข้าสู่ <strong>รอบสุดท้าย</strong> เมื่อผู้เล่นคนหนึ่งเหลือขบวนรถไฟกี่คัน?', '当一名玩家剩余车厢多少节时会触发<strong>最终轮</strong>？'),
+      renderWidget(st) {
+        return `<div class="tut-choice-stack">${['0', '<=2', '5'].map((n) => `<button type="button" class="tut-sim-btn ${String(st.picked) === n ? (n === '<=2' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${n}">${n === '<=2' ? L('2 คันหรือน้อยกว่า (0, 1, 2)', '2 节或更少 (0/1/2)') : `${n} ${L('คัน', '节')}`}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === '<=2'
+          ? { ok: true, msg: L('✅ ถูกต้อง! เหลือ 0–2 คันเมื่อไหร่ ทุกคน (รวมเจ้าตัว) จะได้เล่นเพิ่มอีก 1 ตาแล้วนับคะแนน', '✅ 正确！剩余 0–2 节时所有玩家（包括触发者）再走 1 回合后结束！') }
+          : { ok: false, msg: L('❌ เกมเข้าสู่รอบสุดท้ายตั้งแต่เหลือ ≤ 2 คัน (0, 1 หรือ 2) ครับ', '❌ 剩余 2 节或更少即触发最终轮！') };
+      },
+    },
+  ];
+}
+
+function getSeaSaltDrills() {
+  return [
+    {
+      id: 'ssp1',
+      title: L('ภารกิจ 1/4: เงื่อนไขประกาศจบรอบ', '练习 1/4：宣告结束本轮条件'),
+      prompt: L('ต้องมีแต้มจากไพ่รวมอย่างน้อยกี่คะแนนจึงจะประกาศ <strong>STOP</strong> หรือ <strong>LAST CHANCE</strong> ได้?', '手中与桌面的牌面分至少达到多少分才能宣告 <strong>STOP</strong> 或 <strong>LAST CHANCE</strong>？'),
+      renderWidget(st) {
+        return `<div class="tut-choice-stack">${['5', '7', '10'].map((n) => `<button type="button" class="tut-sim-btn ${String(st.picked) === n ? (n === '7' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${n}">${n} ${L('คะแนน', '分')}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === '7'
+          ? { ok: true, msg: L('✅ ถูกต้อง! ต้องมีอย่างน้อย 7 คะแนนครับ', '✅ 正确！至少需要 7 分才能叫停。') }
+          : { ok: false, msg: L('❌ คำตอบที่ถูกคือ 7 คะแนนครับ!', '❌ 正确答案是 7 分！') };
+      },
+    },
+    {
+      id: 'ssp2',
+      title: L('ภารกิจ 2/4: ความสามารถคู่ปู (Crab + Crab)', '练习 2/4：双蟹对子效果'),
+      prompt: L('เมื่อวางคู่ <strong>ปู + ปู</strong> หน้าโต๊ะ คุณจะได้รับสิทธิ์อะไร?', '打出 <strong>螃蟹 + 螃蟹</strong> 后会触发什么效果？'),
+      renderWidget(st) {
+        const opts = [
+          { k: 'discard', label: L('เปิดดูกองทิ้ง 1 กอง แล้วเลือกหยิบไพ่ใบใดก็ได้ 1 ใบ', '翻找一个弃牌堆并任选 1 张收入手牌') },
+          { k: 'turn', label: L('ได้เล่นเพิ่มอีก 1 เทิร์นทันที', '立即再进行一个回合') },
+          { k: 'steal', label: L('ขโมยไพ่สุ่มจากมือคู่แข่ง', '随机偷取对手 1 张手牌') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.k ? (o.k === 'discard' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.k}">${o.label}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'discard'
+          ? { ok: true, msg: L('✅ ถูกต้อง! คู่ปูให้เลือกหยิบการ์ดจากกองทิ้ง 1 ใบ', '✅ 正确！双蟹可从任一弃牌堆挑一张想要的牌！') }
+          : { ok: false, msg: L('❌ คู่ปูคือเปิดดูกองทิ้งแล้วหยิบ 1 ใบ (เล่นเพิ่มเป็นของคู่เรือ / ขโมยเป็นฉลาม+นักว่ายน้ำ)', '❌ 双蟹的效果是从弃牌堆任选 1 张（加回合是双船，偷牌是鲨鱼+泳者）。') };
+      },
+    },
+    {
+      id: 'ssp3',
+      title: L('ภารกิจ 3/4: ปลาดาว (★ Extra Salt)', '练习 3/4：海星 (★ Extra Salt)'),
+      prompt: L('ถ้าแนบการ์ด <strong>ปลาดาว</strong> ลงพร้อมคู่เรือใบ จะเกิดอะไรขึ้น?', '将<strong>海星</strong>搭配帆船对子一起打出时会发生什么？'),
+      renderWidget(st) {
+        const opts = [
+          { k: 'trio3', label: L('กลายเป็น Trio ได้ 3 แต้มทันที แต่ไม่ได้เล่นเพิ่มอีก 1 เทิร์น', '变成 3 分三星组合，但取消原本额外的 1 回合效果') },
+          { k: 'both', label: L('ได้ทั้ง 3 แต้ม และได้เล่นเพิ่มอีก 1 เทิร์นด้วย', '既拿 3 分又额外多行动 1 回合') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.k ? (o.k === 'trio3' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.k}">${o.label}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'trio3'
+          ? { ok: true, msg: L('✅ ถูกต้อง! ปลาดาวเพิ่มคะแนนเป็น 3 แต้ม แต่จะยกเลิกเอฟเฟกต์ของคู่ที่แนบด้วย', '✅ 正确！海星使总分变为 3 分，但会取消原对子的行动效果！') }
+          : { ok: false, msg: L('❌ ไม่ได้เอฟเฟกต์คู่ครับ — ปลาดาวจะยกเลิกความสามารถของคู่ที่จับด้วยเพื่อแลกเป็น +2 แต้ม (รวม 3)', '❌ 不会触发原对子效果！海星会取消对子效果以换取 3 分。') };
+      },
+    },
+    {
+      id: 'ssp4',
+      title: L('ภารกิจ 4/4: การ์ดนางเงือก (Mermaid)', '练习 4/4：美人鱼特殊规则'),
+      prompt: L('จะเกิดอะไรขึ้นหากคุณสะสมการ์ด <strong>นางเงือกครบ 4 ใบ</strong>?', '当你集齐 <strong>4 张美人鱼</strong> 时会发生什么？'),
+      renderWidget(st) {
+        const opts = [
+          { k: 'win', label: L('ชนะเกมทั้งหมดทันที ไม่ว่าคะแนนรวมจะเท่าไหร่!', '无视当前分数，直接赢得整局比赛！') },
+          { k: 'ten', label: L('ได้โบนัสรอบละ 10 แต้มแล้วเล่นรอบต่อไป', '本轮仅额外加 10 分并继续下一轮') },
+        ];
+        return `<div class="tut-choice-stack">${opts.map((o) => `<button type="button" class="tut-sim-btn ${st.picked === o.k ? (o.k === 'win' ? 'is-correct' : 'is-wrong') : ''}" data-drill-choice="${o.k}">${o.label}</button>`).join('')}</div>`;
+      },
+      evaluate(ch) {
+        return ch === 'win'
+          ? { ok: true, msg: L('✅ ถูกต้อง! 4 นางเงือกคือปาฏิหาริย์ที่ชนะเกมทันที!', '✅ 正确！4 张美人鱼直接获得整局胜利！') }
+          : { ok: false, msg: L('❌ นางเงือก 4 ใบชนะเกมทั้งหมดทันทีโดยไม่ต้องนับแต้มเป้าหมายครับ!', '❌ 集齐 4 张美人鱼直接赢得整场胜利！') };
+      },
+    },
+  ];
 }
 
 function getArchitectsDrills() {
@@ -1661,7 +2926,7 @@ function renderPracticeTab(gameType, state) {
 // MAIN UNIFIED MODAL CONTROLLER
 // ============================================================
 export function openGameGuideModal(gameType, ctx, { initialTab = 'guide' } = {}) {
-  const safeGame = ['azul', 'loveletter', 'manila', 'shark', 'architects'].includes(gameType) ? gameType : 'viticulture';
+  const safeGame = ['azul', 'loveletter', 'manila', 'shark', 'architects', 'seasalt', 'ttr', 'splendor', 'scout', 'sixnimmt', 'stockpile', 'acquire', 'chinatown', 'bohnanza'].includes(gameType) ? gameType : 'viticulture';
   activeGuideState = {
     gameType: safeGame,
     tab: initialTab === 'examples' || initialTab === 'practice' ? initialTab : 'guide',
@@ -1707,6 +2972,15 @@ function renderActiveGuideModal() {
             <button type="button" class="tut-game-pill ${st.gameType === 'manila' ? 'active' : ''}" data-tut-game="manila">${t('gameBadge_manila')}</button>
             <button type="button" class="tut-game-pill ${st.gameType === 'shark' ? 'active' : ''}" data-tut-game="shark">${t('gameBadge_shark')}</button>
             <button type="button" class="tut-game-pill ${st.gameType === 'architects' ? 'active' : ''}" data-tut-game="architects">${t('gameBadge_architects')}</button>
+            <button type="button" class="tut-game-pill ${st.gameType === 'seasalt' ? 'active' : ''}" data-tut-game="seasalt">${t('gameBadge_seasalt')}</button>
+            <button type="button" class="tut-game-pill ${st.gameType === 'ttr' ? 'active' : ''}" data-tut-game="ttr">${t('gameBadge_ttr')}</button>
+            <button type="button" class="tut-game-pill ${st.gameType === 'splendor' ? 'active' : ''}" data-tut-game="splendor">${t('gameBadge_splendor')}</button>
+            <button type="button" class="tut-game-pill ${st.gameType === 'scout' ? 'active' : ''}" data-tut-game="scout">${t('gameBadge_scout')}</button>
+            <button type="button" class="tut-game-pill ${st.gameType === 'sixnimmt' ? 'active' : ''}" data-tut-game="sixnimmt">${t('gameBadge_sixnimmt')}</button>
+            <button type="button" class="tut-game-pill ${st.gameType === 'stockpile' ? 'active' : ''}" data-tut-game="stockpile">${t('gameBadge_stockpile')}</button>
+            <button type="button" class="tut-game-pill ${st.gameType === 'acquire' ? 'active' : ''}" data-tut-game="acquire">${t('gameBadge_acquire')}</button>
+            <button type="button" class="tut-game-pill ${st.gameType === 'chinatown' ? 'active' : ''}" data-tut-game="chinatown">${t('gameBadge_chinatown')}</button>
+            <button type="button" class="tut-game-pill ${st.gameType === 'bohnanza' ? 'active' : ''}" data-tut-game="bohnanza">${t('gameBadge_bohnanza')}</button>
           </div>
           ${renderLangSwitcherHtml('tut-lang', true)}
         </div>
@@ -1960,6 +3234,107 @@ export function getLiveCoachTip(snapshot) {
     return L('⏳ รอคู่แข่งเดินเกม... ระหว่างนี้กดชื่อคู่แข่งเพื่อดูกระดาน ทักษะ และเชลยที่เขามีได้!', '⏳ 等待对手行动……可点击顶部玩家卡随时查看对手的学徒、建筑与俘虏！');
   }
 
+  if (gt === 'seasalt') {
+    if (game.phase === 'gameover') {
+      return L('🏆 จบเกมแล้ว! ดูสรุปแต้มทั้งหมดในรอบสุดท้ายได้ที่หน้าต่างคะแนน', '🏆 对局结束！可在总结弹窗查看最终得分明细！');
+    }
+    if (game.currentTurnPlayerId === self.id) {
+      if (game.phase === 'draw') {
+        return self.jellyfishLocked
+          ? L('🪼 คุณติดพิษแมงกะพรุน: แตะกองจั่วเพื่อหยิบ 1 ใบ (ไม่สามารถลงคู่หรือจั่วเพิ่มได้ในตานี้)', '🪼 你处于水母锁定：本回合只能点击牌库抽 1 张牌！')
+          : L('🌊 ตาคุณจั่ว: เลือกว่าจะ <strong>จั่วกอง 2 เก็บ 1</strong> เพื่อลุ้นไพ่ หรือ <strong>หยิบบนสุดกองทิ้ง</strong> ที่ช่วยเข้าคู่/เก็บสี!', '🌊 抽牌阶段：选择<strong>从牌库摸 2 留 1</strong>，或直接<strong>拿取弃牌堆顶</strong>凑对/攒色！');
+      }
+      if (game.phase === 'draw_keep' || game.phase === 'subaction') {
+        return L('⚡ เลือกการ์ดหรือเป้าหมายในหน้าต่างที่เปิดอยู่เพื่อทำรายการให้เสร็จ', '⚡ 请在当前弹窗中选择目标卡牌或对手完成结算！');
+      }
+      if ((self.liveScore?.cardPoints || 0) >= 7 && !game.lastChanceCallerId) {
+        return L('🎯 แต้มการ์ดถึง 7+ แล้ว! คุณสามารถประกาศ <strong>✋ STOP</strong> เพื่อรับแต้มทันที หรือ <strong>⚡ LAST CHANCE</strong> ลุ้นโบนัสสีเพิ่ม (หรือลงคู่ Duo ต่อ)!', '🎯 牌分已满 7 分！你可以叫 <strong>✋ STOP</strong> 稳拿分数，或叫 <strong>⚡ LAST CHANCE</strong> 冲击颜色奖励！');
+      }
+      return L('✨ ช่วงลงไพ่: แตะเลือกคู่ Duo (หรือ +ปลาดาว เป็น Trio) เพื่อลงหน้าโต๊ะ หรือกด "จบเทิร์น"', '✨ 出牌阶段：点击选定对子（或加海星组 3 张）打出，或点击「结束回合」！');
+    }
+    return L('⏳ รอคู่แข่งเล่น... สังเกตสีและเซ็ตที่คู่แข่งวางบนโต๊ะเพื่อดูว่าเขาใกล้ 7 แต้มหรือยัง', '⏳ 等待对手操作……可观察桌面公开的组合猜测对手分数！');
+  }
+
+  if (gt === 'ttr') {
+    if (game.phase === 'gameover') {
+      return L('🏆 จบเกมแล้ว! เช็กคะแนนตั๋วภารกิจกับโบนัสเส้นทางยาวสุด (+10 VP) ในตารางสรุป', '🏆 对局结束！查看车票分与最长路径 (+10 分) 明细！');
+    }
+    if (game.phase === 'initial_tickets') {
+      return L('🎫 เลือกเก็บตั๋วภารกิจเริ่มต้นอย่างน้อย 2 ใบ (ตั๋วที่เชื่อมทางร่วมกันได้จะทำเงินสองต่อ!)', '🎫 选择保留至少 2 张初始车票（选沿同一走廊顺路的车票最赚！）');
+    }
+    if (game.currentTurnPlayerId === self.id) {
+      if (game.drawsLeft === 1) {
+        return L('🎴 จั่วต่อใบที่ 2 (เลือกการ์ดสีบนตลาด หรือจั่วจากกองคว่ำ — ห้ามหยิบหัวจักรหงายหน้า)', '🎴 抽取第 2 张车厢牌（可拿明牌纯色或暗抽，不可拿明牌机车）');
+      }
+      return L('🚂 ตาคุณ: แตะรางเรืองแสงเพื่อสร้างทาง, แตะการ์ดรถไฟเพื่อสะสมสี, หรือจั่วตั๋วเพิ่ม — แตะตั๋วทางขวาเพื่อไฮไลต์เมืองบนแผนที่ได้!', '🚂 你的回合：点击高亮铁路修建、摸车厢牌或抽新车票（点右侧车票可高亮对应城市）！');
+    }
+    return L('⏳ รอคู่แข่งวางรางหรือจั่วการ์ด... วางแผนเส้นทางสีที่ต้องการล่วงหน้าได้เลย', '⏳ 等待对手修路或摸牌……可以提前点击右侧车票规划路线！');
+  }
+
+  if (gt === 'splendor') {
+    if (game.phase === 'gameover') {
+      return L('🏆 จบเกมแล้ว! เช็กคะแนนการ์ดและขุนนางในตารางสรุป', '🏆 对局结束！请在计分板查看总分与购买卡数！');
+    }
+    if (game.currentTurnPlayerId === self.id) {
+      if (game.phase === 'discard_gems') return L('💎 ถืออัญมณีเกิน 10 เม็ด! เลือกคืนส่วนเกินกลับคลังกลาง', '💎 手牌超 10 颗宝石！请退还多余部分至银行。');
+      if (game.phase === 'choose_noble') return L('👑 คุณผ่านเงื่อนไขขุนนางหลายใบ เลือกรับขุนนางที่ต้องการ (+3 VP)', '👑 满足多位贵族条件，请选择 1 位领走 +3 分！');
+      return L('💎 ตาคุณ: แตะหยิบอัญมณี 3 สี (หรือแตะซ้ำสีเดียวเพื่อหยิบ 2 เม็ด) หรือซื้อ/จองการ์ดเรืองแสงสีเขียว!', '💎 你的回合：拿取 3 色宝石（或连点同色拿 2 颗），或购买/预留绿框高亮卡牌！');
+    }
+    return L('⏳ รอคู่แข่งเลือกอัญมณีหรือซื้อการ์ด... เล็งการ์ดระดับ 2–3 ที่อยากจองไว้ล่วงหน้าได้เลย', '⏳ 等待对手操作……可先观察桌面贵族需求与高分卡规划下一步！');
+  }
+
+  if (gt === 'scout') {
+    if (game.phase === 'gameover') return L('🏆 จบครบทุกรอบแล้ว! ดูคะแนนสุทธิในตารางสรุป', '🏆 全轮次已结束！请在总结中查看总积分！');
+    if (game.phase === 'flip_choice') {
+      return !self.flippedChosen
+        ? L('🔄 เลือกเลย: ใช้เลขด้านบนตอนนี้ หรือกด "กลับด้านทั้งมือ (Flip)" เพื่อดูว่ามีคู่/เรียงเยอะกว่าไหม!', '🔄 请决定：保持当前方向，或点击「整手翻转」看看另一面是否更容易凑牌！')
+        : L('⏳ รอผู้เล่นอื่นเลือก Flip ให้ครบ...', '⏳ 等待其他玩家完成开局翻转...');
+    }
+    if (game.currentTurnPlayerId === self.id) {
+      return L('🎪 ตาคุณ: แตะไพ่ช่วงที่ติดกันในมือ (Set/Run) เพื่อ Show กินโต๊ะ หรือกดหยิบขอบซ้าย/ขวา (Scout) ไปเสียบระหว่างไพ่ในมือ!', '🎪 你的回合：点选相邻手牌 Show 压过台面，或点击台面左右边缘 Scout 并插回手中！');
+    }
+    return L('⏳ รอคู่แข่งแสดงโชว์... มองช่องในมือไว้ล่วงหน้าว่าถ้าหยิบใบริมโต๊ะมาเสียบจะได้ตองหรือเรียงยาวตรงไหน', '⏳ 等待对手行动……可先盘算拿哪张边牌插入手中哪里最划算！');
+  }
+
+  if (gt === 'sixnimmt') {
+    if (game.phase === 'gameover') return L('🏆 จบเกมแล้ว! คนที่กินหัววัวน้อยที่สุดคือผู้ชนะ', '🏆 对局结束！累计牛头最少者获胜！');
+    if (game.phase === 'choose_row') {
+      return game.pendingRowChooserId === self.id
+        ? L('⚠️ เลขของคุณต่ำกว่าทุกแถว! กดแถวที่มีหัววัวน้อยที่สุด (มักเป็นแถวสีเหลือง) เพื่อกินแทน!', '⚠️ 你的数字低于所有行！请点击选择牛头最少的一行收走！')
+        : L('⏳ รอเพื่อนเลือกกิน 1 แถว...', '⏳ 等待该玩家选择收走一行...');
+    }
+    return L('🐂 เลือกไพ่ 1 ใบพร้อมกัน — ระวังแถวที่มี 4–5 ใบ (ช่องที่ 6 กินยกแถว!) หรือลงเลขใกล้อีก 1–2 แต้มหลังหางแถวจะปลอดภัย!', '🐂 全员暗选 1 张牌——小心已叠 4–5 张的高牛头长行，尽量贴近安全行尾出牌！');
+  }
+
+  if (gt === 'stockpile') {
+    if (game.phase === 'supply') return L('📥 จัดกอง: ซ่อนการ์ดแย่ๆ (-$2k) ในกองเด่น หรือซ่อนหุ้นที่จะพุ่งไว้กองเงียบแล้วไปช้อนราคาถูก!', '📥 放置筹码：把手续费暗藏进热门堆，把暴涨股藏进冷门堆低价抄底！');
+    if (game.phase === 'demand') return L('🔨 ประมูล: เช็กข่าวลับของคุณก่อนวางเดิมพัน! อย่ายอมจ่ายแพงกว่ามูลค่าหุ้นหลังเปิดข่าว', '🔨 竞拍：结合秘密情报出价，切勿高出预期总值！');
+    if (game.phase === 'action') return L('⚡ ข่าวด่วน: ใช้ BOOM +2 ดันหุ้นตัวเองให้แตกพาร์ (>10) หรือใช้ BUST -2 ถล่มหุ้นคู่แข่งให้ล้มละลาย (<1)!', '⚡ 突发事件：用 BOOM 促拆股，用 BUST 砸盘对手！');
+    if (game.phase === 'selling') return L('💵 ขายหุ้น: รีบขายหุ้นที่รู้ว่าจะร่วงหนักหรือล้มละลาย! ถือไว้เฉพาะตัวที่จะพุ่งหรือจ่าย DIV', '💵 出售：立刻抛售将暴跌/破产的股票，留住利好与分红股！');
+    return L('📊 รอสรุปผลรอบถัดไป...', '📊 等待进入下一轮...');
+  }
+
+  if (gt === 'acquire') {
+    if (game.phase === 'place_tile') return L('🧱 วางแผ่น: หาช่องก่อตั้งเครือใหม่ (ได้หุ้นฟรี 1!) หรือขยายเครือที่คุณถือหุ้นใหญ่ไว้', '🧱 放地块：优先创立新连锁拿免费创始股，或扩张重仓连锁！');
+    if (game.phase === 'found_chain') return L('✨ ก่อตั้งเครือ: เลือก Tier 1 เมื่อเงินน้อย หรือ Tier 3 (Continental/Tower) เมื่ออยากได้หุ้นแพงและโบนัสสูง!', '✨ 创立连锁：现金少选 Tier 1，充裕选 Tier 3 拿高额奖金！');
+    if (game.phase === 'merger_decision') return L('⚔️ ควบรวม: ถ้าหุ้นเครือที่รอดราคาเกิน 2 เท่าของเครือเก่า แลก 2:1 คุ้มกว่าขาย!', '⚔️ 兼并处置：若保留公司股价超被并公司 2 倍，优先 2:1 换股！');
+    if (game.phase === 'buy_stocks') return L('📈 ซื้อหุ้นได้ 3 หุ้น: เช็กป้ายโบนัส 1/2 เพื่อคุมอันดับ 1 หรือ 2 ก่อนถูกกลืน!', '📈 限买 3 股：紧盯大/二股东排名抢并购分红！');
+    return L('🏨 กำลังรอตาถัดไป...', '🏨 等待下一行动...');
+  }
+
+  if (gt === 'chinatown') {
+    if (game.phase === 'choose_lots') return L('📜 เลือกโฉนด: จิ้มแปลงที่ติดกันในบล็อกเดียวกัน (ข้ามถนนไม่นับ!)', '📜 选地皮：优先挑同街区紧密相连的地块！');
+    if (game.phase === 'trade_build') return L('🤝 เจรจา/สร้าง: เช็กมูลค่าดีล = รายได้เพิ่ม/ปี × ปีที่เหลือ! ปิดเชน 3–6 ช่องให้ได้เร็วที่สุด', '🤝 交易/开店：估值 = 年增收益 × 剩余年数，尽早凑齐满组！');
+    return L('🏮 สรุปรายได้สิ้นปี...', '🏮 年末分红结算中...');
+  }
+
+  if (gt === 'bohnanza') {
+    if (game.phase === 'plant_hand') return L('🌱 ปลูกไพ่ซ้ายสุดก่อน! จากนั้นเลือกปลูกใบที่ 2 เพิ่มได้ถ้าเข้าแปลงเดิม', '🌱 必须先种最左侧第 1 张！若第 2 张也吻合可顺手再种！');
+    if (game.phase === 'trade_donate') return L('🛒 เปิดตลาด: แจกถั่วที่ขวางลำดับมือให้ฟรีก็ได้เพื่อเร่งไพ่ดีด้านหลังขึ้นมาปลูก!', '🛒 集市交易：把挡路杂豆免费送出即可变相“理牌”！');
+    if (game.phase === 'plant_traded') return L('🌿 ปลูกถั่วในคิวให้ครบ (ระวังกฎคุ้มครองต้นถั่ว ห้ามเก็บแปลง 1 ต้นเมื่อมีแปลง ≥2 ต้น!)', '🌿 种完队列全部豆子（注意豆田保护规则！）');
+    return L('🫘 ไร่ถั่ว Bohnanza กำลังเดินเกม...', '🫘 种豆得豆进行中...');
+  }
+
   // Viticulture
   if (game.phase === 'setup') {
     return L('🏡 เตรียมตัวเริ่มเกม: เลือกมรดกจากการ์ด Papa (รับเงินเพิ่ม หรือรับสิ่งก่อสร้างฟรีเพื่อเริ่มสร้างไร่องุ่น!)', '🏡 开局准备：选择父亲卡遗产（拿额外里拉，或直接免费获得起始建筑！）。');
@@ -2006,7 +3381,7 @@ export function renderCoachBarHtml(snapshot) {
 
 export function getTutorialSelfCheck() {
   return {
-    games: ['viticulture', 'azul', 'loveletter', 'manila', 'shark', 'architects'],
+    games: ['viticulture', 'azul', 'loveletter', 'manila', 'shark', 'architects', 'seasalt', 'ttr', 'splendor', 'scout', 'sixnimmt', 'stockpile', 'acquire', 'chinatown', 'bohnanza'],
     drillCounts: {
       viticulture: getViticultureDrills().length,
       azul: getAzulDrills().length,
@@ -2014,6 +3389,15 @@ export function getTutorialSelfCheck() {
       manila: getManilaDrills().length,
       shark: getSharkDrills().length,
       architects: getArchitectsDrills().length,
+      seasalt: getSeaSaltDrills().length,
+      ttr: getTtrDrills().length,
+      splendor: getSplendorDrills().length,
+      scout: getScoutDrills().length,
+      sixnimmt: getSixNimmtDrills().length,
+      stockpile: getStockpileDrills().length,
+      acquire: getAcquireDrills().length,
+      chinatown: getChinatownDrills().length,
+      bohnanza: getBohnanzaDrills().length,
     },
     lang: getLang(),
   };

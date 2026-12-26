@@ -1,0 +1,574 @@
+/* Sea Salt & Paper (+ Extra Salt) — Origami Ocean Tabletop UI */
+
+.ssp-shell {
+  min-height: 100vh;
+  padding: 10px 14px 18px;
+  background: radial-gradient(circle at top center, #0e4a66 0%, #072638 58%, #04131d 100%);
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ssp-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.ssp-topbar-left,
+.ssp-topbar-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.ssp-brand {
+  font-weight: 800;
+  font-size: 1rem;
+  color: #bae6fd;
+  letter-spacing: 0.2px;
+}
+
+.ssp-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #e0f2fe;
+}
+
+.ssp-pill-target {
+  background: rgba(250, 204, 21, 0.16);
+  border-color: rgba(250, 204, 21, 0.45);
+  color: #fef08a;
+}
+
+.ssp-turn-banner {
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #fef9c3;
+}
+
+.ssp-turn-banner.is-mine {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #fff;
+  border-color: #fde68a;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.45);
+}
+
+/* Top Score Strip (supports 5s floating chat bubbles via data-player-id) */
+.ssp-players-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.ssp-player-card {
+  position: relative;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(15, 31, 46, 0.9);
+  border: 2px solid rgba(148, 163, 184, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.ssp-player-card.is-turn {
+  border-color: #facc15;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25);
+}
+
+.ssp-player-card.is-me {
+  background: rgba(12, 47, 74, 0.92);
+}
+
+.ssp-player-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.ssp-player-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: #f8fafc;
+}
+
+.ssp-score-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  background: rgba(250, 204, 21, 0.2);
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  color: #fde047;
+}
+
+.ssp-player-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: #cbd5e1;
+}
+
+.ssp-lock-badge {
+  background: #be123c;
+  color: #fff;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.ssp-lastchance-badge {
+  background: #b45309;
+  color: #fef3c7;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.ssp-table-sets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 22px;
+}
+
+.ssp-mini-set {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 7px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #f1f5f9;
+}
+
+.ssp-mini-set.is-trio {
+  background: rgba(244, 114, 182, 0.22);
+  border-color: #f472b6;
+  color: #fdf2f8;
+}
+
+/* Main Desktop 2-Column Layout */
+.ssp-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 12px;
+  align-items: start;
+}
+
+.ssp-board-area {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Center Ocean Table: Deck + 2 Discard Piles + Action Panel */
+.ssp-ocean-table {
+  padding: 14px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(12, 74, 110, 0.72), rgba(15, 23, 42, 0.85));
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ssp-piles-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+
+.ssp-pile-slot {
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(8, 47, 73, 0.75);
+  border: 2px dashed rgba(148, 163, 184, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 175px;
+  transition: border-color 0.2s, transform 0.15s, background 0.2s;
+}
+
+.ssp-pile-slot.is-clickable {
+  cursor: pointer;
+  border-style: solid;
+  border-color: #38bdf8;
+  background: rgba(14, 116, 144, 0.55);
+}
+
+.ssp-pile-slot.is-clickable:hover {
+  transform: translateY(-2px);
+  border-color: #fef08a;
+  box-shadow: 0 8px 20px rgba(56, 189, 248, 0.25);
+}
+
+.ssp-pile-hdr {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #bae6fd;
+}
+
+.ssp-deck-back {
+  width: 104px;
+  height: 136px;
+  border-radius: 12px;
+  background: linear-gradient(155deg, #0369a1, #1e3a8a);
+  border: 3px solid #fef3c7;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #fef9c3;
+  font-weight: 800;
+}
+
+.ssp-empty-pile {
+  width: 104px;
+  height: 136px;
+  border-radius: 12px;
+  border: 2px dashed rgba(148, 163, 184, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  font-size: 0.78rem;
+  text-align: center;
+  padding: 6px;
+}
+
+/* Origami Paper Card Component */
+.ssp-card {
+  width: 112px;
+  min-width: 112px;
+  min-height: 152px;
+  border-radius: 12px;
+  padding: 7px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  position: relative;
+  border: 2.5px solid var(--card-border, #0f172a);
+  background: var(--card-bg, #38bdf8);
+  color: var(--card-fg, #0c4a6e);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, outline 0.15s;
+  text-align: left;
+  user-select: none;
+}
+
+.ssp-card.is-interactive {
+  cursor: pointer;
+}
+
+.ssp-card.is-interactive:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.45);
+}
+
+.ssp-card.is-selected {
+  transform: translateY(-8px);
+  outline: 4px solid #facc15;
+  box-shadow: 0 12px 24px rgba(250, 204, 21, 0.5);
+}
+
+.ssp-card.is-pair-hint {
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.7), 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+
+.ssp-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.ssp-card-color-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #0f172a;
+  font-size: 0.64rem;
+  font-weight: 800;
+}
+
+.ssp-star-tag {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: #fef08a;
+  color: #713f12;
+  font-size: 0.64rem;
+  font-weight: 900;
+}
+
+.ssp-card-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+}
+
+.ssp-card-title {
+  font-size: 0.8rem;
+  font-weight: 900;
+  line-height: 1.15;
+  text-align: center;
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #0f172a;
+}
+
+.ssp-card-sub {
+  font-size: 0.63rem;
+  line-height: 1.2;
+  text-align: center;
+  padding: 2px 4px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.82);
+  color: #f8fafc;
+}
+
+/* Action & Hand Dock */
+.ssp-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ssp-live-score-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.ssp-score-chip {
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f1f5f9;
+  font-weight: 700;
+}
+
+.ssp-score-chip.can-call {
+  background: rgba(34, 197, 94, 0.25);
+  border: 1px solid #4ade80;
+  color: #bbf7d0;
+}
+
+.ssp-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ssp-hand-section {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(125, 211, 252, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ssp-hand-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ssp-hand-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  align-items: stretch;
+}
+
+/* Feed / Log & Chat Column (High Contrast!) */
+.ssp-feed-panel {
+  border-radius: 14px;
+  padding: 10px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(125, 211, 252, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 640px;
+}
+
+.ssp-feed-panel .feed-tab {
+  background: #1e293b;
+  color: #e2e8f0;
+  border-color: #475569;
+}
+
+.ssp-feed-panel .feed-tab.active {
+  background: #0284c7;
+  color: #fff;
+  border-color: #38bdf8;
+}
+
+.ssp-feed-panel .game-log {
+  background: #0b1624;
+  border-color: #334155;
+  max-height: 480px;
+}
+
+.ssp-feed-panel .log-entry {
+  background: #162235;
+  color: #f1f5f9;
+  border-left-color: #38bdf8;
+}
+
+.ssp-feed-panel .log-yr {
+  background: #0284c7;
+  color: #ffffff;
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+
+.ssp-feed-panel .log-entry.kind-duo {
+  border-left-color: #facc15;
+}
+
+.ssp-feed-panel .log-entry.kind-round,
+.ssp-feed-panel .log-entry.kind-victory {
+  border-left-color: #4ade80;
+  background: #0f2922;
+}
+
+.ssp-feed-panel .chat-messages {
+  background: #0b1624;
+  border-color: #334155;
+}
+
+.ssp-feed-panel .chat-msg {
+  background: #162235;
+  color: #f8fafc;
+}
+
+/* Mobile tabs hidden on desktop */
+.ssp-mob-tabs {
+  display: none;
+  gap: 6px;
+}
+
+.ssp-mob-btn {
+  flex: 1;
+  padding: 7px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.8);
+  color: #e2e8f0;
+  font-weight: 700;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.ssp-mob-btn.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #fff;
+}
+
+/* Round summary / subaction card picker in modal */
+.ssp-modal-cards-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+@media (max-width: 1024px) {
+  .ssp-main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .ssp-shell {
+    padding: 8px;
+  }
+  .ssp-mob-tabs {
+    display: flex;
+  }
+  .ssp-shell[data-ssp-mob="board"] .ssp-feed-panel {
+    display: none;
+  }
+  .ssp-shell[data-ssp-mob="log"] .ssp-board-area {
+    display: none;
+  }
+  .ssp-piles-row {
+    grid-template-columns: 1fr;
+  }
+  .ssp-pile-slot {
+    min-height: 110px;
+    flex-direction: row;
+    padding: 8px 12px;
+  }
+  .ssp-card {
+    width: 96px;
+    min-width: 96px;
+    min-height: 136px;
+  }
+}

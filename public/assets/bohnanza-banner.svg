@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 240">
+  <defs>
+    <linearGradient id="bhBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#365314"/>
+      <stop offset="55%" stop-color="#4d7c0f"/>
+      <stop offset="100%" stop-color="#713f12"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="240" fill="url(#bhBg)"/>
+  <g transform="translate(55,60)">
+    <ellipse cx="40" cy="60" rx="28" ry="42" fill="#dc2626" stroke="#fef08a" stroke-width="4" transform="rotate(-18 40 60)"/>
+    <ellipse cx="95" cy="70" rx="24" ry="38" fill="#2563eb" stroke="#fef08a" stroke-width="4" transform="rotate(14 95 70)"/>
+  </g>
+  <g transform="translate(465,60)">
+    <ellipse cx="40" cy="65" rx="25" ry="38" fill="#ca8a04" stroke="#fef08a" stroke-width="4" transform="rotate(-14 40 65)"/>
+    <ellipse cx="95" cy="58" rx="26" ry="40" fill="#16a34a" stroke="#fef08a" stroke-width="4" transform="rotate(16 95 58)"/>
+  </g>
+  <text x="320" y="118" text-anchor="middle" font-family="Georgia,serif" font-size="52" font-weight="900" fill="#fef08a" letter-spacing="3">BOHNANZA</text>
+  <text x="320" y="158" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="800" fill="#ecfccb">PLANT • TRADE • HARVEST GOLD</text>
+  <text x="320" y="192" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#fde68a">104 BEANS • 8 VARIETIES • FIXED HAND ORDER</text>
+</svg>

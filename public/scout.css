@@ -1,0 +1,335 @@
+/* SCOUT — Retro Circus Tent Double-Ended Card Tabletop UI */
+
+.sc-shell {
+  min-height: 100vh;
+  padding: 10px 14px 18px;
+  background: radial-gradient(circle at top center, #7f1d1d 0%, #3b0d14 58%, #160508 100%);
+  color: #fef3c7;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sc-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(24, 9, 12, 0.9);
+  border: 1px solid rgba(251, 191, 36, 0.38);
+}
+
+.sc-topbar-left,
+.sc-topbar-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.sc-brand {
+  font-weight: 800;
+  font-size: 1rem;
+  color: #fde68a;
+}
+
+.sc-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fef3c7;
+}
+
+.sc-turn-banner {
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fef9c3;
+}
+
+.sc-turn-banner.is-mine {
+  background: linear-gradient(135deg, #e11d48, #f59e0b);
+  color: #fff;
+  border-color: #fde68a;
+}
+
+.sc-players-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 8px;
+}
+
+.sc-player-card {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(34, 12, 17, 0.92);
+  border: 2px solid rgba(251, 191, 36, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sc-player-card.is-turn {
+  border-color: #facc15;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25);
+}
+
+.sc-player-card.is-me {
+  background: rgba(65, 18, 28, 0.95);
+}
+
+.sc-player-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.sc-player-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  font-size: 0.88rem;
+}
+
+.sc-score-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  background: rgba(250, 204, 21, 0.2);
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  color: #fde047;
+}
+
+.sc-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 12px;
+  align-items: start;
+}
+
+.sc-left-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sc-stage-panel {
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(42, 14, 20, 0.92);
+  border: 2px dashed rgba(251, 191, 36, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
+.sc-cards-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Double-Ended SCOUT Card */
+.sc-card {
+  width: 66px;
+  height: 98px;
+  border-radius: 11px;
+  background: #fffdf5;
+  color: #0f172a;
+  border: 2.5px solid #92400e;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 5px 7px;
+  user-select: none;
+  transition: transform 0.14s, outline 0.14s;
+}
+
+.sc-card.is-clickable {
+  cursor: pointer;
+}
+
+.sc-card.is-clickable:hover {
+  transform: translateY(-4px);
+}
+
+.sc-card.is-selected {
+  transform: translateY(-8px);
+  outline: 4px solid #facc15;
+  background: #fef9c3;
+}
+
+.sc-card-top-val {
+  font-size: 1.4rem;
+  font-weight: 900;
+  color: #b91c1c;
+  line-height: 1;
+}
+
+.sc-card-mid {
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #f59e0b, transparent);
+}
+
+.sc-card-bot-val {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #475569;
+  text-align: right;
+  transform: rotate(180deg);
+  line-height: 1;
+}
+
+.sc-under {
+  display: inline-block;
+  border-bottom: 2px solid currentColor;
+  line-height: 0.95;
+}
+
+.sc-insert-slot {
+  width: 24px;
+  height: 82px;
+  border-radius: 8px;
+  border: 2px dashed #fde047;
+  background: rgba(250, 204, 21, 0.18);
+  color: #fde047;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sc-insert-slot:hover {
+  background: #facc15;
+  color: #1c1917;
+}
+
+.sc-hand-panel {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(24, 9, 12, 0.92);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Feed Panel (High Contrast) */
+.sc-feed-panel {
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(24, 9, 12, 0.95);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sc-feed-panel .feed-tab {
+  background: #2e1118;
+  color: #fde68a;
+  border-color: #92400e;
+}
+
+.sc-feed-panel .feed-tab.active {
+  background: #e11d48;
+  color: #ffffff;
+  border-color: #fda4af;
+}
+
+.sc-feed-panel .game-log {
+  background: #140609;
+  border-color: #6b1d2f;
+  max-height: 410px;
+}
+
+.sc-feed-panel .log-entry {
+  background: #270e15;
+  color: #fef3c7;
+  border-left-color: #f59e0b;
+}
+
+.sc-feed-panel .log-yr {
+  background: #be123c;
+  color: #fff1f2;
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+
+.sc-feed-panel .chat-messages {
+  background: #140609;
+  border-color: #6b1d2f;
+}
+
+.sc-feed-panel .chat-msg {
+  background: #270e15;
+  color: #fef3c7;
+}
+
+.sc-mob-tabs {
+  display: none;
+  gap: 6px;
+}
+
+.sc-mob-btn {
+  flex: 1;
+  padding: 7px;
+  border-radius: 9px;
+  border: 1px solid #92400e;
+  background: #2e1118;
+  color: #fde68a;
+  font-weight: 700;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.sc-mob-btn.active {
+  background: #e11d48;
+  color: #fff;
+  border-color: #fda4af;
+}
+
+@media (max-width: 1080px) {
+  .sc-main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .sc-shell {
+    padding: 8px;
+  }
+  .sc-mob-tabs {
+    display: flex;
+  }
+  .sc-shell[data-sc-mob="board"] .sc-feed-panel {
+    display: none;
+  }
+  .sc-shell[data-sc-mob="log"] .sc-left-col {
+    display: none;
+  }
+  .sc-card {
+    width: 54px;
+    height: 82px;
+  }
+  .sc-card-top-val {
+    font-size: 1.15rem;
+  }
+}

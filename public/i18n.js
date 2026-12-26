@@ -88,19 +88,37 @@ export const UI_STRINGS = {
     orderBtn: '🎲 ลำดับ',
     cardsRefBtn: '📋 การ์ดทั้งหมด',
     chronicleBtn: '🌳 ตำนาน',
-    pageTitleLobby: 'Board Game Lounge — วิถีแห่งไวน์, Azul, Love Letter, Manila, Shark & สถาปนิก',
+    pageTitleLobby: 'Board Game Lounge — 15 บอร์ดเกมออนไลน์ (วิถีแห่งไวน์, Azul, Stockpile, Acquire, Chinatown, Bohnanza...)',
     gameName_viticulture: 'วิถีแห่งไวน์',
     gameName_azul: 'Azul: ศาลาฤดูร้อน',
     gameName_loveletter: 'Love Letter (จดหมายรัก)',
     gameName_manila: 'Manila (มะนิลา)',
     gameName_shark: 'Shark (ชาร์ค)',
     gameName_architects: 'สถาปนิกแห่งนครตะวันตก',
+    gameName_seasalt: 'Sea Salt & Paper (ทะเล เกลือ และกระดาษ)',
+    gameName_ttr: 'Ticket to Ride (ต่อรางรถไฟ USA)',
+    gameName_splendor: 'Splendor (เกมค้าเพชร)',
+    gameName_scout: 'SCOUT (ละครสัตว์เรียงไพ่)',
+    gameName_sixnimmt: '6 Nimmt! (วัว 6 หัว)',
+    gameName_stockpile: 'Stockpile (หุ้นวงใน)',
+    gameName_acquire: 'Acquire (ควบรวมโรงแรม)',
+    gameName_chinatown: 'Chinatown (เจรจาเยาวราช)',
+    gameName_bohnanza: 'Bohnanza (พ่อค้าถั่ว)',
     gameBadge_viticulture: '🍷 วิถีแห่งไวน์',
     gameBadge_azul: '💠 Azul',
     gameBadge_loveletter: '💌 Love Letter',
     gameBadge_manila: '⚓ Manila',
     gameBadge_shark: '🦈 Shark',
     gameBadge_architects: '🏰 สถาปนิก',
+    gameBadge_seasalt: '🦀 Sea Salt',
+    gameBadge_ttr: '🚂 รถไฟ USA',
+    gameBadge_splendor: '💎 Splendor',
+    gameBadge_scout: '🎪 SCOUT',
+    gameBadge_sixnimmt: '🐂 6 Nimmt',
+    gameBadge_stockpile: '📈 Stockpile',
+    gameBadge_acquire: '🏨 Acquire',
+    gameBadge_chinatown: '🏮 Chinatown',
+    gameBadge_bohnanza: '🫘 Bohnanza',
     hubTitle_viticulture: '🍷 วิถีแห่งไวน์',
     hubPlayers_viticulture: '1–6 คน',
     hubSub_viticulture: 'Viticulture EE • วางคนงาน 4 ฤดู บ่มไวน์ ส่งออเดอร์',
@@ -119,6 +137,33 @@ export const UI_STRINGS = {
     hubTitle_architects: '🏰 สถาปนิกแห่งนครตะวันตก',
     hubPlayers_architects: '2–5 คน',
     hubSub_architects: 'Architects of the West Kingdom • สะสมคนงาน จับกุม ชั่งใจคุณธรรม สร้างมหาวิหาร',
+    hubTitle_seasalt: '🦀 Sea Salt & Paper',
+    hubPlayers_seasalt: '2–4 คน',
+    hubSub_seasalt: 'จับคู่โอริกามิ สะสมเซ็ต ร้อง STOP / LAST CHANCE + ภาคเสริม Extra Salt',
+    hubTitle_ttr: '🚂 Ticket to Ride',
+    hubPlayers_ttr: '2–5 คน',
+    hubSub_ttr: 'ต่อรางรถไฟเชื่อมเมืองทั่วอเมริกา สะสมตั๋วภารกิจ ชิงโบนัสเส้นทางยาวสุด',
+    hubTitle_splendor: '💎 Splendor',
+    hubPlayers_splendor: '2–4 คน',
+    hubSub_splendor: 'สะสมอัญมณี ซื้อการ์ดเหมืองสร้างส่วนลดถาวร ชิงใจขุนนางสู่ 15 VP',
+    hubTitle_scout: '🎪 SCOUT',
+    hubPlayers_scout: '2–5 คน',
+    hubSub_scout: 'ห้ามเรียงไพ่ในมือ! โชว์ชุดใหญ่เหนือโต๊ะหรือดูดไพ่มาเสียบปั้นคอมโบ',
+    hubTitle_sixnimmt: '🐂 6 Nimmt! (วัว 6 หัว)',
+    hubPlayers_sixnimmt: '2–6 คน',
+    hubSub_sixnimmt: 'ลงไพ่พร้อมกัน ห้ามเป็นใบที่ 6 ของแถว ใครกินหัววัวน้อยสุดชนะ!',
+    hubTitle_stockpile: '📈 Stockpile',
+    hubPlayers_stockpile: '2–5 คน',
+    hubSub_stockpile: 'ข้อมูลวงใน ประมูลกองหุ้น ปันผล แตกพาร์ หนีหุ้นล้มละลาย',
+    hubTitle_acquire: '🏨 Acquire',
+    hubPlayers_acquire: '2–6 คน',
+    hubSub_acquire: 'ก่อตั้งเครือโรงแรม ควบรวมกิจการ รับโบนัสผู้ถือหุ้นใหญ่',
+    hubTitle_chinatown: '🏮 Chinatown',
+    hubPlayers_chinatown: '3–5 คน',
+    hubSub_chinatown: 'เจรจาแลกที่ดิน-ร้านค้าเสรี ปั้นเชนทำเงินสูงสุดใน 6 ปี',
+    hubTitle_bohnanza: '🫘 Bohnanza',
+    hubPlayers_bohnanza: '2–5 คน',
+    hubSub_bohnanza: 'ห้ามเรียงไพ่ในมือ! เจรจาแลก/แจกถั่วฟรี เก็บเกี่ยวเหรียญทอง',
     heroBadge_viticulture: 'Viticulture Essential Edition • 232 การ์ดมาตรฐาน • 1–6 ผู้เล่น',
     heroTitle_viticulture: '🍷 วิถีแห่งไวน์',
     heroDesc_viticulture: 'สืบทอดไร่องุ่นในแคว้นทัสคานี ปลูกองุ่น บ่มไวน์ ส่งออเดอร์ และพิชิต 20 คะแนนไปกับเพื่อน',
@@ -137,12 +182,48 @@ export const UI_STRINGS = {
     heroBadge_architects: 'Architects of the West Kingdom • 40 ลูกมือ • 40 สิ่งก่อสร้าง • Side A/B • 2–5 ผู้เล่น',
     heroTitle_architects: '🏰 สถาปนิกแห่งนครตะวันตก (Architects)',
     heroDesc_architects: 'วางคนงานซ้อนทับเพื่อเร่งพลัง จ้างลูกมือฝีมือดี จับกุมคู่แข่งเข้าคุก ชั่งใจระหว่างคุณธรรมหรือตลาดมืด และแข่งขันสร้างมหาวิหาร!',
+    heroBadge_seasalt: 'Sea Salt & Paper • 58 การ์ดหลัก + 8 การ์ดเสริม Extra Salt • 2–4 ผู้เล่น',
+    heroTitle_seasalt: '🦀 Sea Salt & Paper (ทะเล เกลือ และกระดาษ)',
+    heroDesc_seasalt: 'เกมการ์ดพับกระดาษโอริกามิ จับคู่ปู-เรือ-ปลา-ฉลาม สะสมเซ็ตและสี รวบรวม 4 นางเงือกชนะทันที หรือชิงร้อง STOP / LAST CHANCE!',
+    heroBadge_ttr: 'Ticket to Ride (USA Classic) • 36 เมือง • 100 รางรถไฟ • 30 ตั๋วภารกิจ • 2–5 ผู้เล่น',
+    heroTitle_ttr: '🚂 Ticket to Ride (ต่อรางรถไฟข้ามทวีป)',
+    heroDesc_ttr: 'สะสมการ์ดสีรถไฟ วางรางเชื่อมเมืองทั่วอเมริกาเหนือตามตั๋วภารกิจลับ วางแผนดักรางคู่แข่ง และชิงโบนัส +10 แต้มเส้นทางยาวสุด!',
+    heroBadge_splendor: 'Splendor • 90 การ์ดพัฒนา (3 ระดับ) • 10 ขุนนาง • 2–4 ผู้เล่น',
+    heroTitle_splendor: '💎 Splendor (เกมค้าเพชรเรอเนซองส์)',
+    heroDesc_splendor: 'เก็งกำไรอัญมณี 5 สี ซื้อเหมืองและร้านค้าเพื่อลดต้นทุนถาวร จองการ์ดตัดหน้าคู่แข่ง และดึงดูดขุนนางสู่ชัยชนะ 15 คะแนน!',
+    heroBadge_scout: 'SCOUT (Oink Games) • ไพ่สองหน้า 45 ใบ • ห้ามสลับมือ • 2–5 ผู้เล่น',
+    heroTitle_scout: '🎪 SCOUT (ละครสัตว์เรียงไพ่)',
+    heroDesc_scout: 'ถือไพ่ตามลำดับที่แจกห้ามสลับที่! เลือกกลับหัวทั้งมือครั้งเดียวตอนต้นรอบ แล้วลงชุด Show กินแต้มโต๊ะ หรือดูดไพ่มาเสียบปั้นตอง/เรียงยาว!',
+    heroBadge_sixnimmt: '6 Nimmt! (Take 5) • ไพ่ 1–104 (1–7 หัววัว) • 2–6 ผู้เล่น',
+    heroTitle_sixnimmt: '🐂 6 Nimmt! (เกมวัว 6 หัว)',
+    heroDesc_sixnimmt: 'ทุกคนเลือกไพ่ลับพร้อมกันแล้วเปิดเรียงจากน้อยไปมาก ลงต่อแถวที่เลขท้ายใกล้ที่สุด — ใครซวยลงเป็นใบที่ 6 กินหัววัวทั้งแถว!',
+    heroBadge_stockpile: 'Stockpile • 6 บริษัท • 6 นักลงทุน • ข้อมูลวงใน & แตกพาร์ • 2–5 ผู้เล่น',
+    heroTitle_stockpile: '📈 Stockpile (เกมหุ้นข้อมูลวงใน)',
+    heroDesc_stockpile: 'รับข่าววงในลับ จัดกองประมูลแบบมีไพ่คว่ำปั่นหัวคู่แข่ง ถือหุ้นรับปันผล/แตกพาร์ ×2 และขายหนีหุ้นล้มละลายก่อนเปิดข่าว!',
+    heroBadge_acquire: 'Acquire • 9×12 ผังเมือง • 7 เครือโรงแรม (3 ระดับ) • 2–6 ผู้เล่น',
+    heroTitle_acquire: '🏨 Acquire (เจ้าพ่อโรงแรม & ควบรวมกิจการ)',
+    heroDesc_acquire: 'วางแผ่นสร้างเมือง ก่อตั้ง 7 เครือโรงแรม ซื้อหุ้นเก็งกำไร และจุดชนวนควบรวมกิจการรับโบนัสใหญ่/รอง พร้อมแลกหุ้น 2:1!',
+    heroBadge_chinatown: 'Chinatown • 85 แปลง • 6 บล็อก • 12 ร้านค้า • 6 ปี • 3–5 ผู้เล่น',
+    heroTitle_chinatown: '🏮 Chinatown (เจรจาอสังหาฯ เยาวราช)',
+    heroDesc_chinatown: 'เกมเจรจาสุดคลาสสิก! แลกเปลี่ยนโฉนดที่ดิน ร้านค้า และเงินสดได้อิสระ เพื่อสร้างเชนร้านค้าติดกันรับเงินสูงสุดใน 6 ปี!',
+    heroBadge_bohnanza: 'Bohnanza • 104 การ์ดถั่ว • 8 สายพันธุ์ • ห้ามเรียงไพ่ในมือ • 2–5 ผู้เล่น',
+    heroTitle_bohnanza: '🫘 Bohnanza (พ่อค้าถั่ว & ศิลปะการต่อรอง)',
+    heroDesc_bohnanza: 'กฎเหล็กห้ามเรียงไพ่ในมือ! บังคับปลูกใบบนสุด เปิดตลาดเจรจาแลกหรือแจกฟรี เพื่อปลูกครบชุดเก็บเกี่ยวเหรียญทอง!',
     createRoom_viticulture: 'สร้างห้อง วิถีแห่งไวน์',
     createRoom_azul: 'สร้างห้อง Azul: ศาลาฤดูร้อน',
     createRoom_loveletter: 'สร้างห้อง Love Letter',
     createRoom_manila: 'สร้างห้อง Manila (มะนิลา)',
     createRoom_shark: 'สร้างห้อง Shark (ชาร์ค)',
     createRoom_architects: 'สร้างห้อง สถาปนิกแห่งนครตะวันตก',
+    createRoom_seasalt: 'สร้างห้อง Sea Salt & Paper',
+    createRoom_ttr: 'สร้างห้อง Ticket to Ride (USA)',
+    createRoom_splendor: 'สร้างห้อง Splendor (เกมค้าเพชร)',
+    createRoom_scout: 'สร้างห้อง SCOUT',
+    createRoom_sixnimmt: 'สร้างห้อง 6 Nimmt! (วัว 6 หัว)',
+    createRoom_stockpile: 'สร้างห้อง Stockpile (หุ้นวงใน)',
+    createRoom_acquire: 'สร้างห้อง Acquire (ควบรวมโรงแรม)',
+    createRoom_chinatown: 'สร้างห้อง Chinatown (เยาวราช)',
+    createRoom_bohnanza: 'สร้างห้อง Bohnanza (พ่อค้าถั่ว)',
     colorLabelViti: 'เลือกสีประจำไร่องุ่น',
     colorLabelPlayer: 'เลือกสีประจำตัวผู้เล่น',
     guideTitle_viticulture: 'วิธีเล่นฉบับย่อ',
@@ -151,6 +232,15 @@ export const UI_STRINGS = {
     guideTitle_manila: 'วิธีเล่น Manila ฉบับย่อ',
     guideTitle_shark: 'วิธีเล่น Shark ฉบับย่อ',
     guideTitle_architects: 'วิธีเล่น Architects ฉบับย่อ',
+    guideTitle_seasalt: 'วิธีเล่น Sea Salt & Paper ฉบับย่อ',
+    guideTitle_ttr: 'วิธีเล่น Ticket to Ride ฉบับย่อ',
+    guideTitle_splendor: 'วิธีเล่น Splendor ฉบับย่อ',
+    guideTitle_scout: 'วิธีเล่น SCOUT ฉบับย่อ',
+    guideTitle_sixnimmt: 'วิธีเล่น 6 Nimmt! ฉบับย่อ',
+    guideTitle_stockpile: 'วิธีเล่น Stockpile ฉบับย่อ',
+    guideTitle_acquire: 'วิธีเล่น Acquire ฉบับย่อ',
+    guideTitle_chinatown: 'วิธีเล่น Chinatown ฉบับย่อ',
+    guideTitle_bohnanza: 'วิธีเล่น Bohnanza ฉบับย่อ',
     guideHtml_viticulture: `
       <li><strong>1 ปี มี 4 ฤดู:</strong> ใบไม้ผลิ (ตารางตื่นนอน) → ฤดูร้อน (ช่องวงรีเหลือง) → ใบไม้ร่วง (รับผู้มาเยือน) → ฤดูหนาว (ช่องวงรีน้ำเงิน)</li>
       <li><strong>การวางคนงานจริง:</strong> ลากตัวคนงานจากแถบกลางมือไพ่ขึ้นไปวางบนช่องวงรีที่ส่องแสง หรือคลิกหยิบแล้วคลิกช่องได้เลย</li>
@@ -187,6 +277,59 @@ export const UI_STRINGS = {
       <li><strong>คุณธรรม (0–14) vs ตลาดมืด:</strong> คุณธรรมสูง (≥10) ห้ามเข้าตลาดมืด/ด่านภาษี แต่ได้แต้มโบนัสจบเกม • คุณธรรมต่ำ (≤4) ห้ามร่วมสร้างมหาวิหาร • เมื่อตลาดมืดเต็ม 3 ช่องจะเกิด <strong>Black Market Reset</strong> คนมีคนงานในคุกมากสุดรับการ์ดหนี้ (-2 VP)!</li>
       <li><strong>หอสมาคม & จบเกม:</strong> วางคนงานถาวรใน <em>หอสมาคมช่าง</em> เพื่อสร้างสิ่งก่อสร้างหรือร่วมสร้าง <em>มหาวิหาร</em> (2/5/9/14/20 VP + การ์ดรางวัล) เมื่อช่องหอสมาคมเต็ม จะเล่นรอบสุดท้ายแล้วนับคะแนน 7 หมวด!</li>
     `,
+    guideHtml_seasalt: `
+      <li><strong>เริ่มเทิร์น (จั่วการ์ด):</strong> เลือกระหว่าง <strong>จั่วจากกอง 2 ใบ</strong> (เก็บ 1 ทิ้งลงกองทิ้ง 1) หรือ <strong>หยิบบนสุดจากกองทิ้ง 2 กอง</strong></li>
+      <li><strong>ลงคู่ Duo (1 แต้ม + เอฟเฟกต์):</strong> ปู+ปู (คุ้ยกองทิ้ง), เรือ+เรือ (เล่นเพิ่มอีกตา), ปลา+ปลา (จั่ว 1 ใบ), ฉลาม+นักว่ายน้ำ (ขโมยไพ่คู่แข่ง), และภาคเสริม Extra Salt (ปลาดาว Trio +3, ล็อบสเตอร์+ปู เปิด 5 เลือก 1, แมงกะพรุน+นักว่ายน้ำ ล็อกคู่แข่ง, ม้าน้ำ Wild, ฝูงปู +1/ปู)</li>
+      <li><strong>นางเงือก & สะสมเซ็ต:</strong> สะสม 1 ใบได้แต้มตามจำนวนสีที่มากที่สุด หากได้ครบ <strong>4 นางเงือกชนะเกมทันที!</strong></li>
+      <li><strong>ประกาศจบรอบ (≥ 7 แต้ม):</strong> เลือก <strong>STOP</strong> (คิดแต้มทันที) หรือ <strong>LAST CHANCE</strong> (เดิมพันแต้มสูงสุด ให้คู่แข่งเล่นอีก 1 เทิร์น หากชนะได้โบนัสสีเพิ่ม!)</li>
+    `,
+    guideHtml_ttr: `
+      <li><strong>เริ่มเกม:</strong> รับการ์ดรถไฟ 4 ใบ และตั๋วภารกิจ 3 ใบ (ต้องเก็บอย่างน้อย <strong>2 ใบ</strong>)</li>
+      <li><strong>เลือกทำ 1 อย่างในตาคุณ:</strong> (1) จั่วการ์ดรถไฟ 2 ใบ (หยิบหัวจักร 🚂 หงายหน้าใช้ครบ 2 สิทธิ์ / จั่วคว่ำได้หัวจักรจั่วต่อได้!), (2) วางรางเชื่อมเมือง (จ่ายการ์ดสีตรงราง 1–6 คัน = <strong>1 / 2 / 4 / 7 / 10 / 15 แต้ม</strong>) หรือ (3) จั่วตั๋วภารกิจเพิ่ม 3 ใบ (เก็บอย่างน้อย 1 ใบ)</li>
+      <li><strong>กติการางคู่:</strong> ห้อง <strong>2–3 คน</strong> วางได้เพียงเส้นเดียว (อีกเส้นจะล็อกถาวร) • ห้อง <strong>4–5 คน</strong> วางได้ทั้ง 2 เส้นคนละเจ้าของ</li>
+      <li><strong>จบเกม & โบนัส:</strong> เมื่อมีคนเหลือรถไฟ ≤ 2 คัน เล่นต่อจนครบทุกคนอีก 1 ตา จากนั้นบวกตั๋วที่เชื่อมสำเร็จ / หักตั๋วที่ขาด และมอบ <strong>+10 VP เส้นทางต่อเนื่องยาวสุด</strong>!</li>
+    `,
+    guideHtml_splendor: `
+      <li><strong>ในตาของคุณ เลือกทำ 1 อย่างจาก 4 แบบ:</strong> (1) หยิบอัญมณี <strong>3 สีต่างกัน</strong> อย่างละ 1, (2) หยิบ <strong>1 สีซ้ำ 2 เม็ด</strong> (ต้องมี ≥ 4 เม็ดในคลัง), (3) <strong>ซื้อการ์ด</strong> จากตลาดหรือที่จองไว้, หรือ (4) <strong>จองการ์ด</strong> (สูงสุด 3 ใบ + รับทอง ⭐ 1 เม็ดฟรี!)</li>
+      <li><strong>ส่วนลดถาวร & ขีดจำกัด 10 เม็ด:</strong> การ์ดที่ซื้อแล้วให้โบนัสสีถาวรในการซื้อใบถัดไป! เมื่อจบตาห้ามถืออัญมณีรวมเกิน 10 เม็ด</li>
+      <li><strong>ขุนนาง (+3 VP):</strong> หากมีโบนัสสีการ์ดครบตามป้ายขุนนาง ขุนนางจะเสด็จมาหาอัตโนมัติ (สูงสุด 1 คนต่อเทิร์น)</li>
+      <li><strong>ชนะเกม:</strong> เมื่อมีผู้เล่นทำถึง <strong>15 VP</strong> เล่นให้ครบทุกคนในรอบนั้น ใครแต้มสูงสุดชนะ (เท่ากันตัดสินที่ซื้อการ์ดน้อยใบกว่า)!</li>
+    `,
+    guideHtml_scout: `
+      <li><strong>ห้ามสลับลำดับไพ่ในมือ!</strong> เริ่มรอบทุกคนเลือกได้ครั้งเดียวว่าจะ<strong>กลับหัวไพ่ทั้งมือ (Flip)</strong> หรือใช้ด้านเดิม</li>
+      <li><strong>Show (ลงชุดที่ใหญ่กว่า):</strong> แตะช่วงการ์ดที่อยู่ติดกันในมือที่เป็นเลขซ้ำ (Set) หรือเลขเรียง (Run) โดย <strong>จำนวนใบมากกว่าชนะ → เท่ากัน ตอง/คู่ชนะเรียง → แต้มสูงชนะ</strong> เพื่อกินไพ่บนโต๊ะใบละ +1 แต้ม!</li>
+      <li><strong>Scout (ดูดไพ่เสียบมือ):</strong> หยิบไพ่ขอบซ้าย/ขวาของโต๊ะมาเสียบตำแหน่งใดก็ได้ในมือ (หมุนด้านได้!) — ห้อง 3–5 คนให้เจ้าของโต๊ะ +1 แต้ม / ห้อง 2 คนใช้ชิป Scout (3 ชิป) และเล่นต่อทันที</li>
+      <li><strong>Scout &amp; Show / จบรอบ:</strong> ห้อง 3–5 คนใช้สิทธิ์ Scout แล้ว Show ต่อทันทีได้รอบละ 1 ครั้ง • จบรอบเมื่อไพ่หมดมือหรือไม่มีใครล้มเจ้าของโต๊ะ (คนเหลือนอกนั้นติดลบใบละ -1)</li>
+    `,
+    guideHtml_sixnimmt: `
+      <li><strong>เปิด 4 แถว & แจกคนละ 10 ใบ:</strong> ทุกคนเลือกไพ่ 1 ใบพร้อมกันแบบลับ จากนั้นเปิดหงายเรียงตามตัวเลขจาก<strong>น้อยไปมาก</strong></li>
+      <li><strong>กฎต่อแถว:</strong> นำไพ่ไปวางต่อท้ายแถวที่มีเลขท้าย<strong>น้อยกว่าแต่ใกล้เคียงที่สุด</strong></li>
+      <li><strong>ห้ามเป็นใบที่ 6! & เลขต่ำกว่าทุกแถว:</strong> หากวางเป็นใบที่ 6 ของแถว ต้องกินไพ่ 5 ใบก่อนหน้านั้นทั้งแถว • หากเลขต่ำกว่าทุกแถว ต้อง<strong>เลือกกินเอง 1 แถว</strong> แล้ววางไพ่ตัวเองแทน!</li>
+      <li><strong>แพ้/ชนะ:</strong> เล่นหลายรอบจนมีใครกินสะสมถึง <strong>66 หัววัว</strong> (55=7 หัว, เลขเบิ้ล=5, ลงท้าย 0=3, ลงท้าย 5=2) — <strong>คนที่มีหัววัวน้อยที่สุดชนะ!</strong></li>
+    `,
+    guideHtml_stockpile: `
+      <li><strong>ข้อมูลวงใน:</strong> ต้นรอบจะเปิดข่าวสาธารณะ 1–2 บริษัท และทุกคนได้รับข้อมูลพยากรณ์ลับเฉพาะตัวเอง 1 บริษัท (เจ้าพ่อวงในได้เพิ่มอีก 1!)</li>
+      <li><strong>จัดกอง → ประมูล:</strong> ทุกคนวางไพ่ 1 ใบหงาย + 1 ใบคว่ำลงกองหุ้น จากนั้นผลัดกันประมูล (ราคาต้องสูงกว่าเดิมเพื่อแย่งกอง!)</li>
+      <li><strong>ข่าวด่วน → ขาย → เคลียร์ข่าว:</strong> ใช้การ์ด BOOM (+2) / BUST (-2), เลือกขายหุ้นรับเงินสด แล้วเปิดข่าวทั้ง 6 บริษัท (<strong>>10 แตกพาร์ ×2 → $6k</strong> / <strong><1 ล้มละลายล้างพอร์ต → $5k</strong>)</li>
+      <li><strong>จบเกม:</strong> เล่นครบ 4–6 รอบ ขายหุ้นทั้งหมด + รับ<strong>โบนัสผู้ถือหุ้นใหญ่ +$10k/บริษัท</strong> ใครรวยที่สุดชนะ!</li>
+    `,
+    guideHtml_acquire: `
+      <li><strong>ในตาของคุณ:</strong> (1) วางแผ่นพื้นที่ 1 แผ่น (ก่อตั้งเครือใหม่รับหุ้นผู้ก่อตั้งฟรี 1 ใบ / ขยายเครือ / ควบรวมกิจการ) → (2) ซื้อหุ้นได้สูงสุด <strong>3 หุ้น/ตา</strong></li>
+      <li><strong>ปลอดภัย & ควบรวม:</strong> เครือที่ใหญ่ถึง <strong>≥11 ช่อง</strong> จะปลอดภัยห้ามถูกกลืน • เมื่อควบรวม จ่ายโบนัสผู้ถือหุ้นใหญ่ (10×) และรอง (5×) แล้วให้ผู้ถือหุ้นเลือกว่าจะ <strong>ขาย / แลก 2:1 / เก็บ</strong></li>
+      <li><strong>จบเกม:</strong> ประกาศจบได้เมื่อมีเครือถึง <strong>41 ช่อง</strong> หรือทุกเครือที่เปิดอยู่ ≥11 ช่อง — รับโบนัส + ขายหุ้นทุกเครือที่เปิดอยู่ ใครเงินสูงสุดชนะ!</li>
+    `,
+    guideHtml_chinatown: `
+      <li><strong>6 ปีจบ:</strong> ต้นปีแจกใบโฉนดให้เลือกเก็บ จากนั้นแจกไทล์ร้านค้า 12 ชนิด (ขนาดครบชุด 3–6 ช่อง)</li>
+      <li><strong>เจรจาเสรี:</strong> แลกเปลี่ยนโฉนด ร้านค้า และเงินสดได้ทุกอย่างเพื่อปั้นร้านชนิดเดียวกันติดกัน<strong>ภายในบล็อกเดียวกัน</strong> (ข้ามถนนไม่นับ!)</li>
+      <li><strong>รายได้สิ้นปี:</strong> ชุดไม่ครบ (1–5 ช่อง) = $10k/$20k/$40k/$60k/$80k • <strong>ชุดครบ (3/4/5/6) = $50k/$80k/$110k/$140k!</strong></li>
+      <li><strong>จบเกม:</strong> จบปีที่ 6 ใครมีเงินสดมากที่สุดเป็นผู้ชนะ!</li>
+    `,
+    guideHtml_bohnanza: `
+      <li><strong>ห้ามเรียงไพ่ในมือ!</strong> เริ่มตาบังคับปลูกไพ่<strong>ซ้ายสุด (1st)</strong> 1 ใบ (จะปลูกใบถัดไปเพิ่มอีก 1 ใบก็ได้)</li>
+      <li><strong>เปิดตลาด & แจกฟรี:</strong> เปิดไพ่ตลาดกลาง 2 ใบ แลกเปลี่ยนหรือ<strong>ให้ฟรี</strong>กับเจ้าของตาได้ — ถั่วที่แลกมาจะ<strong>เข้าคิวปลูกทันที</strong>ไม่กลับเข้ามือ!</li>
+      <li><strong>กฎคุ้มครองต้นถั่ว:</strong> ห้ามเก็บเกี่ยวแปลงที่มีแค่ 1 ต้น หากมีแปลงอื่นที่มีตั้งแต่ 2 ต้นขึ้นไป • ซื้อแปลงที่ 3 ได้ในราคา 3 เหรียญ</li>
+      <li><strong>จบเกม:</strong> กองจั่วหมดครบ 3 รอบ (2 คน = 2 รอบ) เก็บเกี่ยวทุกแปลง ใครเหรียญทองมากสุดชนะ!</li>
+    `,
     langMenuTitle: '🌐 เปลี่ยนภาษา (ไทย / 中文)',
     langMenuSub: 'ปัจจุบัน: ภาษาไทย — แตะเพื่อสลับเป็นภาษาจีน (简体中文)',
   },
@@ -213,19 +356,37 @@ export const UI_STRINGS = {
     orderBtn: '🎲 顺位',
     cardsRefBtn: '📋 卡牌图鉴',
     chronicleBtn: '🌳 家族史',
-    pageTitleLobby: '桌游大厅 — 葡萄园、花砖物语、情书、马尼拉、鲨鱼大亨 & 西国建筑师',
+    pageTitleLobby: '桌游大厅 — 15 款在线桌游（葡萄园、花砖、股票内幕、并购大亨、唐人街、种豆得豆等）',
     gameName_viticulture: '葡萄园',
     gameName_azul: '花砖物语：夏日亭',
     gameName_loveletter: '情书 (Love Letter)',
     gameName_manila: '马尼拉 (Manila)',
     gameName_shark: '鲨鱼大亨 (Shark)',
     gameName_architects: '西国建筑师 (Architects)',
+    gameName_seasalt: '海盐与纸牌 (Sea Salt & Paper)',
+    gameName_ttr: '车票之旅 (Ticket to Ride USA)',
+    gameName_splendor: '璀璨宝石 (Splendor)',
+    gameName_scout: 'SCOUT 杂技团巡演',
+    gameName_sixnimmt: '谁是牛头王 (6 Nimmt!)',
+    gameName_stockpile: '股票内幕 (Stockpile)',
+    gameName_acquire: '并购大亨 (Acquire)',
+    gameName_chinatown: '唐人街 (Chinatown)',
+    gameName_bohnanza: '种豆得豆 (Bohnanza)',
     gameBadge_viticulture: '🍷 葡萄园',
     gameBadge_azul: '💠 花砖夏日亭',
     gameBadge_loveletter: '💌 情书',
     gameBadge_manila: '⚓ 马尼拉',
     gameBadge_shark: '🦈 鲨鱼大亨',
     gameBadge_architects: '🏰 西国建筑师',
+    gameBadge_seasalt: '🦀 海盐纸牌',
+    gameBadge_ttr: '🚂 车票之旅',
+    gameBadge_splendor: '💎 璀璨宝石',
+    gameBadge_scout: '🎪 SCOUT',
+    gameBadge_sixnimmt: '🐂 牛头王',
+    gameBadge_stockpile: '📈 股票内幕',
+    gameBadge_acquire: '🏨 并购大亨',
+    gameBadge_chinatown: '🏮 唐人街',
+    gameBadge_bohnanza: '🫘 种豆得豆',
     hubTitle_viticulture: '🍷 葡萄园',
     hubPlayers_viticulture: '1–6 人',
     hubSub_viticulture: 'Viticulture EE • 四季工人放置、酿酒与交付订单',
@@ -244,6 +405,33 @@ export const UI_STRINGS = {
     hubTitle_architects: '🏰 西国建筑师',
     hubPlayers_architects: '2–5 人',
     hubSub_architects: '工人堆叠增强、抓捕入狱、权衡美德与黑市、竞建大教堂',
+    hubTitle_seasalt: '🦀 海盐与纸牌',
+    hubPlayers_seasalt: '2–4 人',
+    hubSub_seasalt: '折纸成双配对、收集套装、叫停赌局 + Extra Salt 扩展',
+    hubTitle_ttr: '🚂 车票之旅 USA',
+    hubPlayers_ttr: '2–5 人',
+    hubSub_ttr: '铺设全美铁路网络、完成秘密车票任务、争夺最长连续铁路 +10 分',
+    hubTitle_splendor: '💎 璀璨宝石',
+    hubPlayers_splendor: '2–4 人',
+    hubSub_splendor: '收集五色宝石、打造永久折扣引擎、吸引贵族决战 15 胜利分',
+    hubTitle_scout: '🎪 SCOUT 杂技团',
+    hubPlayers_scout: '2–5 人',
+    hubSub_scout: '严禁理牌！首轮决定整手翻转，靠吃牌和插牌构筑炸弹连击',
+    hubTitle_sixnimmt: '🐂 谁是牛头王 (6 Nimmt!)',
+    hubPlayers_sixnimmt: '2–6 人',
+    hubSub_sixnimmt: '同步暗选出牌，严防成为第 6 张吃满整行牛头——牛头最少者胜！',
+    hubTitle_stockpile: '📈 股票内幕 (Stockpile)',
+    hubPlayers_stockpile: '2–5 人',
+    hubSub_stockpile: '内幕情报、暗置筹码竞拍股堆、分红拆股与破产避险',
+    hubTitle_acquire: '🏨 并购大亨 (Acquire)',
+    hubPlayers_acquire: '2–6 人',
+    hubSub_acquire: '建立七大酒店连锁、兼并分红与 2:1 换股博弈',
+    hubTitle_chinatown: '🏮 唐人街 (Chinatown)',
+    hubPlayers_chinatown: '3–5 人',
+    hubSub_chinatown: '自由交易地皮店铺与现金，6 年打造最赚街区连片！',
+    hubTitle_bohnanza: '🫘 种豆得豆 (Bohnanza)',
+    hubPlayers_bohnanza: '2–5 人',
+    hubSub_bohnanza: '严禁理牌！交易或免费赠送豆牌，收割最高金币！',
     heroBadge_viticulture: 'Viticulture Essential Edition • 232 张标准卡牌 • 1–6 位玩家',
     heroTitle_viticulture: '🍷 葡萄园 (Viticulture)',
     heroDesc_viticulture: '继承托斯卡纳庄园，种植葡萄、陈酿美酒、交付订单，与好友竞逐 20 胜利分！',
@@ -262,12 +450,48 @@ export const UI_STRINGS = {
     heroBadge_architects: 'Architects of the West Kingdom • 40 学徒 • 40 建筑 • A/B 双面 • 2–5 位玩家',
     heroTitle_architects: '🏰 西国建筑师 (Architects of the West Kingdom)',
     heroDesc_architects: '独特工人堆叠越放越强！雇佣工匠学徒、抓捕对手关入大牢、在美德圣洁与黑市暗流中竞建宏伟大教堂！',
+    heroBadge_seasalt: 'Sea Salt & Paper • 58 张基础牌 + 8 张 Extra Salt 扩展牌 • 2–4 位玩家',
+    heroTitle_seasalt: '🦀 海盐与纸牌 (Sea Salt & Paper)',
+    heroDesc_seasalt: '折纸海风卡牌：配对触发强力效果、集齐 4 美人鱼立即获胜，满 7 分巧选 STOP 或 LAST CHANCE 绝杀！',
+    heroBadge_ttr: 'Ticket to Ride (美国经典版) • 36 座城市 • 100 条铁路 • 30 张车票 • 2–5 位玩家',
+    heroTitle_ttr: '🚂 车票之旅 (Ticket to Ride USA)',
+    heroDesc_ttr: '收集彩色车厢牌连接北美各大名城，完成秘密目的地车票并争夺 +10 分最长连续铁路大奖！',
+    heroBadge_splendor: 'Splendor • 90 张发展卡 (I/II/III级) • 10 贵族 • 2–4 位玩家',
+    heroTitle_splendor: '💎 璀璨宝石 (Splendor)',
+    heroDesc_splendor: '经营文艺复兴宝石商会！拿取筹码购置矿脉打造永久折扣，预留关键牌卡位并吸引贵族率先迈向 15 分！',
+    heroBadge_scout: 'SCOUT (Oink Games) • 45 张双面巡演卡 • 禁调牌序 • 2–5 位玩家',
+    heroTitle_scout: '🎪 SCOUT (杂技团巡演)',
+    heroDesc_scout: '全程禁止调整手牌顺序！开局决定是否整手翻转，用更强连续组 Show 吃下台面分数，或精准 Scout 插牌造大招！',
+    heroBadge_sixnimmt: '6 Nimmt! (Take 5) • 1–104 数字牌 (1–7 牛头) • 2–6 位玩家',
+    heroTitle_sixnimmt: '🐂 谁是牛头王 (6 Nimmt!)',
+    heroDesc_sixnimmt: '全员同时暗选 1 张牌，按从小到大依次接在最接近的小数行尾；谁放成第 6 张就吃掉前 5 张全部牛头！',
+    heroBadge_stockpile: 'Stockpile • 6 大公司 • 6 位投资者 • 内幕与拆股 • 2–5 位玩家',
+    heroTitle_stockpile: '📈 股票内幕 (Stockpile)',
+    heroDesc_stockpile: '掌握秘密市场预测，暗放筹码竞拍股堆，把握分红、拆股翻倍与破产清零的最佳抛售时机！',
+    heroBadge_acquire: 'Acquire • 9×12 都市棋盘 • 7 大连锁酒店 (3 等级) • 2–6 位玩家',
+    heroTitle_acquire: '🏨 并购大亨 (Acquire)',
+    heroDesc_acquire: '经典商业并购巨作！创立连锁酒店、争夺大股东与二股东奖金，通过 2:1 换股称霸华尔街！',
+    heroBadge_chinatown: 'Chinatown • 85 地块 • 6 街区 • 12 店铺 • 6 年 • 3–5 位玩家',
+    heroTitle_chinatown: '🏮 唐人街 (Chinatown)',
+    heroDesc_chinatown: '纯正谈判神作！自由交换地皮、店铺与现金，在同街区内拼出完整商铺连片赚取暴利！',
+    heroBadge_bohnanza: 'Bohnanza • 104 张豆牌 • 8 品种 • 严禁理牌 • 2–5 位玩家',
+    heroTitle_bohnanza: '🫘 种豆得豆 (Bohnanza)',
+    heroDesc_bohnanza: '绝对禁止重排手牌！种下最左侧豆牌后自由交易或赠送集市牌，凑齐高倍豆表收割金币！',
     createRoom_viticulture: '创建 葡萄园 房间',
     createRoom_azul: '创建 花砖物语：夏日亭 房间',
     createRoom_loveletter: '创建 情书 房间',
     createRoom_manila: '创建 马尼拉 房间',
     createRoom_shark: '创建 鲨鱼大亨 房间',
     createRoom_architects: '创建 西国建筑师 房间',
+    createRoom_seasalt: '创建 海盐与纸牌 房间',
+    createRoom_ttr: '创建 车票之旅 (USA) 房间',
+    createRoom_splendor: '创建 璀璨宝石 (Splendor) 房间',
+    createRoom_scout: '创建 SCOUT 房间',
+    createRoom_sixnimmt: '创建 谁是牛头王 房间',
+    createRoom_stockpile: '创建 股票内幕 房间',
+    createRoom_acquire: '创建 并购大亨 房间',
+    createRoom_chinatown: '创建 唐人街 房间',
+    createRoom_bohnanza: '创建 种豆得豆 房间',
     colorLabelViti: '选择酒庄代表色',
     colorLabelPlayer: '选择玩家代表色',
     guideTitle_viticulture: '快速玩法指南',
@@ -276,6 +500,15 @@ export const UI_STRINGS = {
     guideTitle_manila: '马尼拉 快速指南',
     guideTitle_shark: '鲨鱼大亨 快速指南',
     guideTitle_architects: '西国建筑师 快速指南',
+    guideTitle_seasalt: '海盐与纸牌 快速指南',
+    guideTitle_ttr: '车票之旅 快速指南',
+    guideTitle_splendor: '璀璨宝石 快速指南',
+    guideTitle_scout: 'SCOUT 快速指南',
+    guideTitle_sixnimmt: '谁是牛头王 快速指南',
+    guideTitle_stockpile: '股票内幕 (Stockpile) 快速指南',
+    guideTitle_acquire: '并购大亨 (Acquire) 快速指南',
+    guideTitle_chinatown: '唐人街 (Chinatown) 快速指南',
+    guideTitle_bohnanza: '种豆得豆 (Bohnanza) 快速指南',
     guideHtml_viticulture: `
       <li><strong>一年四季：</strong>春季（起床顺位表）→ 夏季（黄色行动格）→ 秋季（抽访客卡）→ 冬季（蓝色行动格）</li>
       <li><strong>放置工人：</strong>从下方手牌中央栏拖出工人放到发光的行动格，或点击拿取后再点击格子</li>
@@ -311,6 +544,58 @@ export const UI_STRINGS = {
       <li><strong>抓捕与卫兵所：</strong>前往<em>市中心广场</em>抓捕对手工人群组，再押送至<em>卫兵所</em>入狱换取银币（也可免费释放己方狱中工人！）。</li>
       <li><strong>美德轨 (0–14) 与黑市重置：</strong>美德 ≥10 禁入黑市与征税亭；美德 ≤4 禁建大教堂；黑市满 3 格或行会特定格会触发 <strong>黑市重置</strong>，狱中工人最多者将背负债务 (-2 分)！</li>
       <li><strong>行会大厅与终局：</strong>在<em>行会大厅</em>永久派驻工人建造手牌建筑或捐建<em>大教堂</em> (2/5/9/14/20 分 + 奖励卡)。填满大厅后其余玩家各剩 1 回合，随后按 7 项计分决胜！</li>
+    `,
+    guideHtml_seasalt: `
+      <li><strong>抽牌阶段：</strong>二选一——从<strong>牌库摸 2 留 1 弃 1</strong>，或<strong>直接拿取任一明牌弃牌堆顶</strong>。</li>
+      <li><strong>打出对子 (每对 1 分 + 效果)：</strong>双蟹翻弃牌、双船再来一回合、双鱼抽 1 张、鲨鱼+泳者偷牌；含 Extra Salt 扩展（海星配对变 3 分三星、龙虾+蟹看5留1、水母+泳者锁对手下回合、海马百搭收集、蟹群加分）。</li>
+      <li><strong>美人鱼与收集牌：</strong>美人鱼按最多颜色计分；收集齐 <strong>4 张美人鱼立即赢得整局胜利！</strong></li>
+      <li><strong>宣告结束本轮 (≥ 7 分)：</strong>选 <strong>STOP</strong> 立刻结算牌面分，或选 <strong>LAST CHANCE</strong> 让对手多走 1 轮，若仍最高则额外加颜色奖！</li>
+    `,
+    guideHtml_ttr: `
+      <li><strong>开局发牌：</strong>每人起手 4 张车厢牌与 3 张目的地车票（须至少保留 <strong>2 张</strong>）。</li>
+      <li><strong>每回合三选一：</strong>(1) 摸 2 张车厢牌（拿明牌彩色机车 🚂 占满 2 次机会）；(2) 打出同色车厢建铁路（1–6 节分别得 <strong>1 / 2 / 4 / 7 / 10 / 15 分</strong>）；(3) 抽 3 张新车票（至少留 1 张）。</li>
+      <li><strong>双线规则：</strong><strong>2–3 人局</strong>双轨仅可用其中一条；<strong>4–5 人局</strong>两条可由不同玩家各自修建。</li>
+      <li><strong>终局与奖惩：</strong>任一玩家剩余车厢 ≤ 2 辆时全员再各走 1 回合。连成车票加分、未完成扣分，外加 <strong>最长连续铁路 +10 分！</strong></li>
+    `,
+    guideHtml_splendor: `
+      <li><strong>每回合 4 选 1：</strong>(1) 拿 <strong>3 种不同色</strong>宝石各 1 颗；(2) 拿 <strong>2 颗同色</strong>（该色银行须 ≥ 4）；(3) <strong>购买</strong>桌面或预留牌；(4) <strong>预留 1 张牌</strong>（最多 3 张，并免费得 1 颗 ⭐ 黄金百搭）。</li>
+      <li><strong>永久折扣与 10 枚上限：</strong>已购发展卡永久减免对应颜色费用；回合结束手牌宝石不可超过 10 颗。</li>
+      <li><strong>贵族造访 (+3 分)：</strong>凑足贵族所需发展卡颜色组合即自动来访（每回合最多 1 位）。</li>
+      <li><strong>胜负判定：</strong>有人满 <strong>15 分</strong> 后走完本轮（保证先手/后手回合数相同），最高分且购买张数少者胜！</li>
+    `,
+    guideHtml_scout: `
+      <li><strong>禁止重排手牌！</strong>每轮起手仅能选择一次：保持当前朝向或<strong>整副翻转上下数字 (Flip)</strong>。</li>
+      <li><strong>Show（压过台面）：</strong>框选手牌中连续相邻的豹子或顺子——<strong>张数多胜出；同张数下豹子压顺子；同型比最大数字</strong>，收走原台面牌每张 +1 分！</li>
+      <li><strong>Scout（挖墙脚）：</strong>拿取台面最左或最右牌（可翻转）插入手牌任意空隙；3–5 人局台主 +1 分，2 人局花费 1 枚 Scout 筹码并连动！</li>
+      <li><strong>Scout &amp; Show 与终局：</strong>打满等于人数的轮数，清空手牌或无人压过即结束本轮（未赢轮者剩余手牌每张 -1 分）。</li>
+    `,
+    guideHtml_sixnimmt: `
+      <li><strong>每轮发 10 张牌 + 4 行起手：</strong>所有玩家同时暗选 1 张牌，一起翻开后按数值<strong>从小到大</strong>依次放牌。</li>
+      <li><strong>接龙规则：</strong>必须接在行尾数字<strong>小于自己且最接近</strong>的那一行末尾。</li>
+      <li><strong>第 6 张收行 / 最小强吃：</strong>成为某行第 6 张时须收走前 5 张的所有牛头；若比四行行尾都小，必须<strong>自选一行吃掉</strong>并留自己牌作新开头！</li>
+      <li><strong>终局判胜：</strong>任一玩家累计 ≥ <strong>66 头牛</strong> 即结束比赛（55=7 牛、对子号=5、整十=3、尾数 5=2）—— <strong>累计牛头最少者获胜！</strong></li>
+    `,
+    guideHtml_stockpile: `
+      <li><strong>内幕情报：</strong>每轮公开 1–2 家预测，每人秘密得知 1 家隐藏预测（内幕大亨可多看 1 家！）。</li>
+      <li><strong>暗置放堆 → 竞拍：</strong>每人放 1 张明牌与 1 张暗牌进股堆，随后轮流竞价抢夺整堆。</li>
+      <li><strong>事件 → 出售 → 结算：</strong>使用 BOOM(+2)/BUST(-2)，按当前价抛售股票，再揭晓全部预测（<strong>>10 拆股×2→$6k</strong> / <strong><1 破产清零→$5k</strong>）。</li>
+      <li><strong>终局：</strong>完成 4–6 轮后清算全部持仓并颁发<strong>最大股东奖金 +$10k/家</strong>，总资产最高者胜！</li>
+    `,
+    guideHtml_acquire: `
+      <li><strong>回合流程：</strong>(1) 放 1 块地皮（创立新连锁免费赠 1 创始股）→ (2) 最多购买 <strong>3 股</strong>。</li>
+      <li><strong>安全与并购：</strong>规模 <strong>≥11 格</strong> 不可被兼并；触发并购立即发放 10×/5× 奖金，并由股东决定<strong>卖 / 2:1 换股 / 保留</strong>。</li>
+      <li><strong>终局：</strong>任意连锁达 <strong>41 格</strong> 或所有在场连锁均 ≥11 格时可宣布结束，发放终局奖金并清算所有股票！</li>
+    `,
+    guideHtml_chinatown: `
+      <li><strong>共 6 年：</strong>每年先挑地皮再抽店铺（12 品种，满组 3–6 格）。</li>
+      <li><strong>自由交易：</strong>可自由交换地皮、店铺和现金，仅<strong>同街区内</strong>相邻同店才算连片（不跨街道！）。</li>
+      <li><strong>年末分红：</strong>未满 1–5 格 = $10k/$20k/$40k/$60k/$80k；<strong>满组 3/4/5/6 = $50k/$80k/$110k/$140k！</strong></li>
+    `,
+    guideHtml_bohnanza: `
+      <li><strong>严禁重排手牌！</strong>回合开始必须先种下最左侧 1 张（可选再种第 2 张）。</li>
+      <li><strong>集市交易/赠送：</strong>翻开 2 张集市牌，与回合玩家交换或免费赠送（全部直接进入种植队列，不进手牌！）。</li>
+      <li><strong>豆田保护规则：</strong>若有 ≥2 株的豆田，严禁收割只有 1 株的豆田；3 金币可买第 3 块田。</li>
+      <li><strong>终局：</strong>牌库抽完 3 轮（2人局 2 轮）后统一收割，金币最多者胜！</li>
     `,
     langMenuTitle: '🌐 切换语言 (中文 / ไทย)',
     langMenuSub: '当前：简体中文 — 点击切换为泰语 (ภาษาไทย)',

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360">
+  <defs>
+    <linearGradient id="scoutBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#991b1b"/>
+      <stop offset="50%" stop-color="#be123c"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="360" fill="url(#scoutBg)"/>
+  <!-- Circus Tent Stripes -->
+  <polygon points="400,-20 0,360 120,360" fill="#fef3c7" opacity="0.14"/>
+  <polygon points="400,-20 260,360 390,360" fill="#fef3c7" opacity="0.14"/>
+  <polygon points="400,-20 510,360 640,360" fill="#fef3c7" opacity="0.14"/>
+  <polygon points="400,-20 710,360 800,360" fill="#fef3c7" opacity="0.14"/>
+  <!-- Double-ended Circus Playing Cards -->
+  <g transform="translate(245,175) rotate(-14)">
+    <rect x="-56" y="-82" width="112" height="164" rx="14" fill="#fffdf5" stroke="#1e293b" stroke-width="5"/>
+    <text x="-30" y="-42" font-size="34" font-weight="900" fill="#dc2626" font-family="sans-serif">9</text>
+    <line x1="-38" y1="0" x2="38" y2="0" stroke="#f59e0b" stroke-width="3" stroke-dasharray="6,4"/>
+    <text x="14" y="64" font-size="34" font-weight="900" fill="#2563eb" font-family="sans-serif">4</text>
+  </g>
+  <g transform="translate(400,165)">
+    <rect x="-60" y="-86" width="120" height="172" rx="14" fill="#fef3c7" stroke="#0f172a" stroke-width="5"/>
+    <text x="-34" y="-44" font-size="36" font-weight="900" fill="#dc2626" font-family="sans-serif">9</text>
+    <circle cx="0" cy="0" r="22" fill="#f59e0b"/>
+    <text x="0" y="7" text-anchor="middle" font-size="22" font-weight="900" fill="#fff">★</text>
+    <text x="14" y="66" font-size="34" font-weight="900" fill="#0f766e" font-family="sans-serif">7</text>
+  </g>
+  <g transform="translate(555,175) rotate(14)">
+    <rect x="-56" y="-82" width="112" height="164" rx="14" fill="#fffdf5" stroke="#1e293b" stroke-width="5"/>
+    <text x="-30" y="-42" font-size="34" font-weight="900" fill="#dc2626" font-family="sans-serif">9</text>
+    <line x1="-38" y1="0" x2="38" y2="0" stroke="#f59e0b" stroke-width="3" stroke-dasharray="6,4"/>
+    <text x="14" y="64" font-size="34" font-weight="900" fill="#7c3aed" font-family="sans-serif">2</text>
+  </g>
+</svg>

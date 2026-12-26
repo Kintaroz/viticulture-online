@@ -101,6 +101,124 @@ import {
   normalizeArchitectsBotDifficulty,
   sanitizeArchitectsStateForPlayer,
 } from './architects.js';
+import {
+  SSP_BOT_DIFFICULTIES,
+  SSP_BOT_DIFFICULTY_ORDER,
+  SSP_CARD_TYPES,
+  SSP_COLORS,
+  SSP_TARGET_SCORES,
+  applySeaSaltAction,
+  computeSeaSaltBotAction,
+  createSeaSaltGame,
+  getSeaSaltCurrentPlayer,
+  normalizeSeaSaltBotDifficulty,
+  sanitizeSeaSaltStateForPlayer,
+} from './seasalt.js';
+import {
+  TTR_BOT_DIFFICULTIES,
+  TTR_BOT_DIFFICULTY_ORDER,
+  TTR_CITIES,
+  TTR_COLOR_ORDER,
+  TTR_ROUTES,
+  TTR_ROUTE_POINTS,
+  TTR_STARTING_TRAINS,
+  TTR_TRACK_GRAY,
+  TTR_TRAIN_COLORS,
+} from './ttr-data.js';
+import {
+  applyTtrAction,
+  computeTtrBotAction,
+  createTtrGame,
+  getTtrCurrentPlayer,
+  normalizeTtrBotDifficulty,
+  sanitizeTtrStateForPlayer,
+} from './ttr.js';
+import {
+  SPL_ALL_TOKENS,
+  SPL_BASIC_COLORS,
+  SPL_BOT_DIFFICULTIES,
+  SPL_BOT_DIFFICULTY_ORDER,
+  SPL_GEMS,
+  applySplendorAction,
+  computeSplendorBotAction,
+  createSplendorGame,
+  getSplendorCurrentPlayer,
+  normalizeSplendorBotDifficulty,
+  sanitizeSplendorStateForPlayer,
+} from './splendor.js';
+import {
+  SCOUT_BOT_DIFFICULTIES,
+  SCOUT_BOT_DIFFICULTY_ORDER,
+  applyScoutAction,
+  computeScoutBotAction,
+  createScoutGame,
+  getScoutCurrentPlayer,
+  normalizeScoutBotDifficulty,
+  sanitizeScoutStateForPlayer,
+} from './scout.js';
+import {
+  SIX_BOT_DIFFICULTIES,
+  SIX_BOT_DIFFICULTY_ORDER,
+  SIX_TARGET_BULLHEADS,
+  applySixNimmtAction,
+  computeSixNimmtBotAction,
+  createSixNimmtGame,
+  getSixNimmtCurrentPlayer,
+  normalizeSixNimmtBotDifficulty,
+  sanitizeSixNimmtStateForPlayer,
+} from './sixnimmt.js';
+import {
+  SP_BOT_DIFFICULTIES,
+  SP_BOT_DIFFICULTY_ORDER,
+  SP_COMPANIES,
+  SP_COMPANY_ORDER,
+  SP_INVESTORS,
+  SP_ROUNDS_BY_PLAYERS,
+  applyStockpileAction,
+  computeStockpileBotAction,
+  createStockpileGame,
+  getStockpileCurrentPlayer,
+  normalizeStockpileBotDifficulty,
+  sanitizeStockpileStateForPlayer,
+} from './stockpile.js';
+import {
+  AQ_BOT_DIFFICULTIES,
+  AQ_BOT_DIFFICULTY_ORDER,
+  AQ_CHAINS,
+  AQ_CHAIN_ORDER,
+  AQ_STARTING_CASH,
+  applyAcquireAction,
+  computeAcquireBotAction,
+  createAcquireGame,
+  getAcquireCurrentPlayer,
+  normalizeAcquireBotDifficulty,
+  sanitizeAcquireStateForPlayer,
+} from './acquire.js';
+import {
+  CT_BOT_DIFFICULTIES,
+  CT_BOT_DIFFICULTY_ORDER,
+  CT_SHOPS,
+  CT_SHOP_ORDER,
+  CT_YEAR_DEALS,
+  applyChinatownAction,
+  computeChinatownBotAction,
+  createChinatownGame,
+  getChinatownCurrentPlayer,
+  normalizeChinatownBotDifficulty,
+  sanitizeChinatownStateForPlayer,
+} from './chinatown.js';
+import {
+  BH_BEANS,
+  BH_BEAN_ORDER,
+  BH_BOT_DIFFICULTIES,
+  BH_BOT_DIFFICULTY_ORDER,
+  applyBohnanzaAction,
+  computeBohnanzaBotAction,
+  createBohnanzaGame,
+  getBohnanzaCurrentPlayer,
+  normalizeBohnanzaBotDifficulty,
+  sanitizeBohnanzaStateForPlayer,
+} from './bohnanza.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, 'public');
@@ -483,6 +601,15 @@ function normalizeGameType(raw) {
   if (raw === 'manila') return 'manila';
   if (raw === 'shark') return 'shark';
   if (raw === 'architects') return 'architects';
+  if (raw === 'seasalt') return 'seasalt';
+  if (raw === 'ttr') return 'ttr';
+  if (raw === 'splendor') return 'splendor';
+  if (raw === 'scout') return 'scout';
+  if (raw === 'sixnimmt') return 'sixnimmt';
+  if (raw === 'stockpile') return 'stockpile';
+  if (raw === 'acquire') return 'acquire';
+  if (raw === 'chinatown') return 'chinatown';
+  if (raw === 'bohnanza') return 'bohnanza';
   return 'viticulture';
 }
 
@@ -543,6 +670,105 @@ function getGameEngine(gameType) {
       computeBotAction: computeArchitectsBotAction,
     };
   }
+  if (normalized === 'seasalt') {
+    return {
+      gameType: 'seasalt',
+      minPlayers: 2,
+      maxPlayers: 4,
+      createGame: createSeaSaltGame,
+      applyAction: applySeaSaltAction,
+      sanitizeState: sanitizeSeaSaltStateForPlayer,
+      computeBotAction: computeSeaSaltBotAction,
+    };
+  }
+  if (normalized === 'ttr') {
+    return {
+      gameType: 'ttr',
+      minPlayers: 2,
+      maxPlayers: 5,
+      createGame: createTtrGame,
+      applyAction: applyTtrAction,
+      sanitizeState: sanitizeTtrStateForPlayer,
+      computeBotAction: computeTtrBotAction,
+    };
+  }
+  if (normalized === 'splendor') {
+    return {
+      gameType: 'splendor',
+      minPlayers: 2,
+      maxPlayers: 4,
+      createGame: createSplendorGame,
+      applyAction: applySplendorAction,
+      sanitizeState: sanitizeSplendorStateForPlayer,
+      computeBotAction: computeSplendorBotAction,
+    };
+  }
+  if (normalized === 'scout') {
+    return {
+      gameType: 'scout',
+      minPlayers: 2,
+      maxPlayers: 5,
+      createGame: createScoutGame,
+      applyAction: applyScoutAction,
+      sanitizeState: sanitizeScoutStateForPlayer,
+      computeBotAction: computeScoutBotAction,
+    };
+  }
+  if (normalized === 'sixnimmt') {
+    return {
+      gameType: 'sixnimmt',
+      minPlayers: 2,
+      maxPlayers: 6,
+      createGame: createSixNimmtGame,
+      applyAction: applySixNimmtAction,
+      sanitizeState: sanitizeSixNimmtStateForPlayer,
+      computeBotAction: computeSixNimmtBotAction,
+    };
+  }
+  if (normalized === 'stockpile') {
+    return {
+      gameType: 'stockpile',
+      minPlayers: 2,
+      maxPlayers: 5,
+      createGame: createStockpileGame,
+      applyAction: applyStockpileAction,
+      sanitizeState: sanitizeStockpileStateForPlayer,
+      computeBotAction: computeStockpileBotAction,
+    };
+  }
+  if (normalized === 'acquire') {
+    return {
+      gameType: 'acquire',
+      minPlayers: 2,
+      maxPlayers: 6,
+      createGame: createAcquireGame,
+      applyAction: applyAcquireAction,
+      sanitizeState: sanitizeAcquireStateForPlayer,
+      computeBotAction: computeAcquireBotAction,
+    };
+  }
+  if (normalized === 'chinatown') {
+    return {
+      gameType: 'chinatown',
+      minPlayers: 3,
+      maxPlayers: 5,
+      createGame: createChinatownGame,
+      applyAction: applyChinatownAction,
+      sanitizeState: sanitizeChinatownStateForPlayer,
+      computeBotAction: computeChinatownBotAction,
+    };
+  }
+  if (normalized === 'bohnanza') {
+    return {
+      gameType: 'bohnanza',
+      minPlayers: 2,
+      maxPlayers: 5,
+      createGame: createBohnanzaGame,
+      applyAction: applyBohnanzaAction,
+      sanitizeState: sanitizeBohnanzaStateForPlayer,
+      computeBotAction: computeBohnanzaBotAction,
+    };
+  }
   return {
     gameType: 'viticulture',
     minPlayers: 1,
@@ -578,6 +804,53 @@ function sanitizeGameOptions(gameType, raw) {
       botDifficulty: normalizeArchitectsBotDifficulty(raw?.botDifficulty, 'hard'),
       boardSide: normalizeArchitectsBoardSide(raw?.boardSide),
       bgaTweaks: Boolean(raw?.bgaTweaks),
+    };
+  }
+  if (gt === 'seasalt') {
+    return {
+      botDifficulty: normalizeSeaSaltBotDifficulty(raw?.botDifficulty, 'hard'),
+      extraSalt: raw?.extraSalt !== false,
+    };
+  }
+  if (gt === 'ttr') {
+    return {
+      botDifficulty: normalizeTtrBotDifficulty(raw?.botDifficulty, 'hard'),
+    };
+  }
+  if (gt === 'splendor') {
+    return {
+      botDifficulty: normalizeSplendorBotDifficulty(raw?.botDifficulty, 'hard'),
+    };
+  }
+  if (gt === 'scout') {
+    return {
+      botDifficulty: normalizeScoutBotDifficulty(raw?.botDifficulty, 'hard'),
+    };
+  }
+  if (gt === 'sixnimmt') {
+    return {
+      botDifficulty: normalizeSixNimmtBotDifficulty(raw?.botDifficulty, 'hard'),
+    };
+  }
+  if (gt === 'stockpile') {
+    return {
+      botDifficulty: normalizeStockpileBotDifficulty(raw?.botDifficulty, 'hard'),
+      investorPowers: raw?.investorPowers !== false,
+    };
+  }
+  if (gt === 'acquire') {
+    return {
+      botDifficulty: normalizeAcquireBotDifficulty(raw?.botDifficulty, 'hard'),
+    };
+  }
+  if (gt === 'chinatown') {
+    return {
+      botDifficulty: normalizeChinatownBotDifficulty(raw?.botDifficulty, 'hard'),
+    };
+  }
+  if (gt === 'bohnanza') {
+    return {
+      botDifficulty: normalizeBohnanzaBotDifficulty(raw?.botDifficulty, 'hard'),
     };
   }
   return {};
@@ -616,6 +889,80 @@ function getActiveThinkingPlayerIds(game, gameType) {
 
   if (gt === 'architects') {
     const cur = getArchitectsCurrentPlayer(game);
+    return cur ? [cur.id] : [];
+  }
+
+  if (gt === 'seasalt') {
+    const cur = getSeaSaltCurrentPlayer(game);
+    return cur ? [cur.id] : [];
+  }
+
+  if (gt === 'ttr') {
+    if (game.phase === 'initial_tickets') {
+      return players.filter((p) => !p.initialDone).map((p) => p.id);
+    }
+    const cur = getTtrCurrentPlayer(game);
+    return cur ? [cur.id] : [];
+  }
+
+  if (gt === 'splendor') {
+    const cur = getSplendorCurrentPlayer(game);
+    return cur ? [cur.id] : [];
+  }
+
+  if (gt === 'scout') {
+    if (game.phase === 'flip_choice') {
+      return players.filter((p) => !p.flippedChosen).map((p) => p.id);
+    }
+    const cur = getScoutCurrentPlayer(game);
+    return cur ? [cur.id] : [];
+  }
+
+  if (gt === 'sixnimmt') {
+    if (game.phase === 'selecting') {
+      return players.filter((p) => !p.selectedCard).map((p) => p.id);
+    }
+    const cur = getSixNimmtCurrentPlayer(game);
+    return cur ? [cur.id] : [];
+  }
+
+  if (gt === 'stockpile') {
+    if (game.phase === 'supply') {
+      return players.filter((p) => !p.supplyDone).map((p) => p.id);
+    }
+    const cur = getStockpileCurrentPlayer(game);
+    return cur ? [cur.id] : [];
+  }
+
+  if (gt === 'acquire') {
+    const cur = getAcquireCurrentPlayer(game);
+    return cur ? [cur.id] : [];
+  }
+
+  if (gt === 'chinatown') {
+    if (game.phase === 'choose_lots') {
+      return players.filter((p) => !p.lotsChosen).map((p) => p.id);
+    }
+    if (game.phase === 'trade_build') {
+      const ids = new Set(game.pendingTrades.filter((t) => t.status === 'pending').map((t) => t.toId));
+      for (const p of players) if (!p.yearReady) ids.add(p.id);
+      return [...ids];
+    }
+    const cur = getChinatownCurrentPlayer(game);
+    return cur ? [cur.id] : [];
+  }
+
+  if (gt === 'bohnanza') {
+    if (game.phase === 'plant_traded') {
+      return players.filter((p) => (p.plantingQueue?.length || 0) > 0).map((p) => p.id);
+    }
+    if (game.phase === 'trade_donate') {
+      const ids = new Set(game.pendingTrades.filter((t) => t.status === 'pending').map((t) => t.toId));
+      const cur = getBohnanzaCurrentPlayer(game);
+      if (cur) ids.add(cur.id);
+      return [...ids];
+    }
+    const cur = getBohnanzaCurrentPlayer(game);
     return cur ? [cur.id] : [];
   }
 
@@ -978,6 +1325,46 @@ export function createApiHandler({
         if (actType === 'place_worker') delayMs = 1700 + randomInt(500);
         else if (actType === 'draft_pick' || actType === 'draft_apprentice_pick') delayMs = 1050 + randomInt(350);
         else delayMs = 1250 + randomInt(400);
+      } else if (gameType === 'seasalt') {
+        const actType = next.action?.type || '';
+        if (actType === 'next_round') delayMs = 2400 + randomInt(600);
+        else if (actType === 'call_stop' || actType === 'call_last_chance') delayMs = 1400 + randomInt(400);
+        else delayMs = 950 + randomInt(450);
+      } else if (gameType === 'ttr') {
+        const actType = next.action?.type || '';
+        if (actType === 'claim_route') delayMs = 1550 + randomInt(450);
+        else delayMs = 950 + randomInt(400);
+      } else if (gameType === 'splendor') {
+        const actType = next.action?.type || '';
+        if (actType === 'buy_card') delayMs = 1350 + randomInt(400);
+        else delayMs = 950 + randomInt(350);
+      } else if (gameType === 'scout') {
+        const actType = next.action?.type || '';
+        if (actType === 'next_round') delayMs = 2400 + randomInt(500);
+        else if (actType === 'show') delayMs = 1350 + randomInt(400);
+        else delayMs = 1000 + randomInt(350);
+      } else if (gameType === 'sixnimmt') {
+        const actType = next.action?.type || '';
+        if (actType === 'next_round') delayMs = 2400 + randomInt(500);
+        else delayMs = 850 + randomInt(350);
+      } else if (gameType === 'stockpile') {
+        const actType = next.action?.type || '';
+        if (actType === 'next_round') delayMs = 2400 + randomInt(500);
+        else if (actType === 'place_bid') delayMs = 1100 + randomInt(400);
+        else delayMs = 950 + randomInt(350);
+      } else if (gameType === 'acquire') {
+        const actType = next.action?.type || '';
+        if (actType === 'place_tile') delayMs = 1350 + randomInt(400);
+        else delayMs = 950 + randomInt(350);
+      } else if (gameType === 'chinatown') {
+        const actType = next.action?.type || '';
+        if (actType === 'next_year') delayMs = 2400 + randomInt(500);
+        else if (actType === 'propose_trade' || actType === 'respond_trade') delayMs = 1200 + randomInt(400);
+        else delayMs = 950 + randomInt(350);
+      } else if (gameType === 'bohnanza') {
+        const actType = next.action?.type || '';
+        if (actType === 'propose_trade' || actType === 'respond_trade') delayMs = 1150 + randomInt(350);
+        else delayMs = 900 + randomInt(350);
       } else {
         // Humanized thinking pause for Azul & Viticulture bots too
         delayMs = 1100 + randomInt(750);
@@ -1128,6 +1515,68 @@ export function createApiHandler({
             BOT_DIFFICULTIES: ARCH_BOT_DIFFICULTIES,
             BOT_DIFFICULTY_ORDER: ARCH_BOT_DIFFICULTY_ORDER,
           },
+          SEASALT: {
+            COLORS: SSP_COLORS,
+            CARD_TYPES: SSP_CARD_TYPES,
+            TARGET_SCORES: SSP_TARGET_SCORES,
+            BOT_DIFFICULTIES: SSP_BOT_DIFFICULTIES,
+            BOT_DIFFICULTY_ORDER: SSP_BOT_DIFFICULTY_ORDER,
+          },
+          TTR: {
+            CITIES: TTR_CITIES,
+            ROUTES: TTR_ROUTES,
+            TRAIN_COLORS: TTR_TRAIN_COLORS,
+            TRACK_GRAY: TTR_TRACK_GRAY,
+            COLOR_ORDER: TTR_COLOR_ORDER,
+            ROUTE_POINTS: TTR_ROUTE_POINTS,
+            STARTING_TRAINS: TTR_STARTING_TRAINS,
+            BOT_DIFFICULTIES: TTR_BOT_DIFFICULTIES,
+            BOT_DIFFICULTY_ORDER: TTR_BOT_DIFFICULTY_ORDER,
+          },
+          SPLENDOR: {
+            GEMS: SPL_GEMS,
+            BASIC_COLORS: SPL_BASIC_COLORS,
+            ALL_TOKENS: SPL_ALL_TOKENS,
+            BOT_DIFFICULTIES: SPL_BOT_DIFFICULTIES,
+            BOT_DIFFICULTY_ORDER: SPL_BOT_DIFFICULTY_ORDER,
+          },
+          SCOUT: {
+            BOT_DIFFICULTIES: SCOUT_BOT_DIFFICULTIES,
+            BOT_DIFFICULTY_ORDER: SCOUT_BOT_DIFFICULTY_ORDER,
+          },
+          SIX_NIMMT: {
+            TARGET_BULLHEADS: SIX_TARGET_BULLHEADS,
+            BOT_DIFFICULTIES: SIX_BOT_DIFFICULTIES,
+            BOT_DIFFICULTY_ORDER: SIX_BOT_DIFFICULTY_ORDER,
+          },
+          STOCKPILE: {
+            COMPANIES: SP_COMPANIES,
+            COMPANY_ORDER: SP_COMPANY_ORDER,
+            INVESTORS: SP_INVESTORS,
+            ROUNDS_BY_PLAYERS: SP_ROUNDS_BY_PLAYERS,
+            BOT_DIFFICULTIES: SP_BOT_DIFFICULTIES,
+            BOT_DIFFICULTY_ORDER: SP_BOT_DIFFICULTY_ORDER,
+          },
+          ACQUIRE: {
+            CHAINS: AQ_CHAINS,
+            CHAIN_ORDER: AQ_CHAIN_ORDER,
+            STARTING_CASH: AQ_STARTING_CASH,
+            BOT_DIFFICULTIES: AQ_BOT_DIFFICULTIES,
+            BOT_DIFFICULTY_ORDER: AQ_BOT_DIFFICULTY_ORDER,
+          },
+          CHINATOWN: {
+            SHOPS: CT_SHOPS,
+            SHOP_ORDER: CT_SHOP_ORDER,
+            YEAR_DEALS: CT_YEAR_DEALS,
+            BOT_DIFFICULTIES: CT_BOT_DIFFICULTIES,
+            BOT_DIFFICULTY_ORDER: CT_BOT_DIFFICULTY_ORDER,
+          },
+          BOHNANZA: {
+            BEANS: BH_BEANS,
+            BEAN_ORDER: BH_BEAN_ORDER,
+            BOT_DIFFICULTIES: BH_BOT_DIFFICULTIES,
+            BOT_DIFFICULTY_ORDER: BH_BOT_DIFFICULTY_ORDER,
+          },
           realtime: serverless ? 'poll' : 'sse',
           storage: roomStore.type || 'memory',
           googleClientId: String(googleClientId || ''),
@@ -1212,7 +1661,25 @@ export function createApiHandler({
                   ? `Shark รอบที่ ${roundOrYear} — ห้อง ${room.code}`
                   : gameType === 'architects'
                     ? `Architects ตาที่ ${roundOrYear} — ห้อง ${room.code}`
-                    : `ปีที่ ${roundOrYear} — ห้อง ${room.code}`;
+                    : gameType === 'seasalt'
+                      ? `Sea Salt รอบที่ ${roundOrYear} — ห้อง ${room.code}`
+                      : gameType === 'ttr'
+                        ? `Ticket to Ride ตาที่ ${roundOrYear} — ห้อง ${room.code}`
+                        : gameType === 'splendor'
+                          ? `Splendor รอบที่ ${roundOrYear} — ห้อง ${room.code}`
+                          : gameType === 'scout'
+                            ? `SCOUT รอบที่ ${roundOrYear} — ห้อง ${room.code}`
+                            : gameType === 'sixnimmt'
+                              ? `6 Nimmt รอบที่ ${roundOrYear} — ห้อง ${room.code}`
+                              : gameType === 'stockpile'
+                                ? `Stockpile รอบที่ ${roundOrYear} — ห้อง ${room.code}`
+                                : gameType === 'acquire'
+                                  ? `Acquire ตาที่ ${room.game?.turnNumber || 1} — ห้อง ${room.code}`
+                                  : gameType === 'chinatown'
+                                    ? `Chinatown ปีที่ ${room.game?.year || 1} — ห้อง ${room.code}`
+                                    : gameType === 'bohnanza'
+                                      ? `Bohnanza ตาที่ ${room.game?.turnNumber || 1} — ห้อง ${room.code}`
+                                      : `ปีที่ ${roundOrYear} — ห้อง ${room.code}`;
         const title = String(body.title || defaultTitle).trim().slice(0, 60);
         const saveData = {
           id: saveId,

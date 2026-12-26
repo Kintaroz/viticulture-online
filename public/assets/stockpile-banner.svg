@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 240">
+  <defs>
+    <linearGradient id="spBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#062c22"/>
+      <stop offset="55%" stop-color="#0f4c3a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="spGold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fde68a"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="240" fill="url(#spBg)"/>
+  <g opacity="0.16" stroke="#fde68a" stroke-width="1">
+    <line x1="0" y1="50" x2="640" y2="50"/>
+    <line x1="0" y1="100" x2="640" y2="100"/>
+    <line x1="0" y1="150" x2="640" y2="150"/>
+    <line x1="0" y1="200" x2="640" y2="200"/>
+  </g>
+  <polyline points="20,195 110,165 190,178 280,120 350,136 450,74 520,88 615,34" fill="none" stroke="url(#spGold)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="280" cy="120" r="6" fill="#4ade80"/>
+  <circle cx="450" cy="74" r="6" fill="#4ade80"/>
+  <circle cx="615" cy="34" r="8" fill="#fef08a"/>
+  <g transform="translate(36,42)">
+    <rect x="0" y="0" width="90" height="58" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="3"/>
+    <text x="45" y="25" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="900" fill="#78350f">SPLIT!</text>
+    <text x="45" y="45" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="900" fill="#15803d">×2</text>
+  </g>
+  <text x="320" y="180" text-anchor="middle" font-family="Georgia,serif" font-size="44" font-weight="900" fill="#fef3c7" letter-spacing="3">STOCKPILE</text>
+  <text x="320" y="210" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700" fill="#86efac">INSIDER TRADING • BID • SPLIT &amp; DIV</text>
+</svg>

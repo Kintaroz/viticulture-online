@@ -1,4 +1,5 @@
-// Shark (ชาร์ค) — 2.5D Isometric Skyscrapers, 10x10 Financial Metropolis, 3D Dice Roll, Hover Ghost & Interactive Trade Cart
+// Shark (ชาร์ค) — 2.5D Isometric Skyscrapers, 10x10 Financial Metropolis, True 3D Dice Roll w/ Suspense Effects, Hover Ghost & Interactive Trade Cart
+import { render3dCustomDieHtml } from './dice-3d.js';
 
 let sharkFeedMode = 'all';
 let sharkDismissedGameOver = false;
@@ -373,35 +374,76 @@ function triggerSharkDiceRollAnimation(root, game, ctx) {
     timers: [],
   };
 
+  const compFaces6 = compPool.length >= 6
+    ? compPool.slice(0, 6)
+    : [...compPool, compPool[compPool.length - 1] || 'any'];
+  const zoneFaces6 = zonePool.length >= 6
+    ? zonePool.slice(0, 6)
+    : [...zonePool, ...Array(6 - zonePool.length).fill(zonePool[0] || 1)];
+
+  const compTargetIdx = Math.max(0, compFaces6.indexOf(roll.companyFace));
+  const zoneTargetIdx = Math.max(0, zoneFaces6.indexOf(roll.zoneFace));
+
+  const isMegaShark = roll.zoneFace === 'shark' && (roll.companyFace === 'black' || roll.companyFace === 'any');
+  const isSpecialComp = roll.companyFace === 'black' || roll.companyFace === 'gray' || roll.companyFace === 'any';
+  const isSharkZone = roll.zoneFace === 'shark';
+  let rarity = 'normal';
+  let suspenseText = '';
+  let landedBadge = '';
+  if (isMegaShark) {
+    rarity = 'miracle';
+    suspenseText = L(ctx, '🌟 โอกาสต่ำมาก! ลุ้น 🦈MEGA SHARK!!', '🌟 极低概率！超级鲨鱼暴击！！');
+    landedBadge = L(ctx, '🦈💥 MEGA SHARK!! กลืนย่านธุรกิจสุดมันส์!', '🦈💥 超级鲨鱼！吞并风云！！');
+  } else if (isSharkZone) {
+    rarity = 'danger';
+    suspenseText = L(ctx, '🦈 ลุ้นฉลามบุก Shark Plaza!!', '🦈 警惕！鲨鱼广场突袭！！');
+    landedBadge = L(ctx, '🦈 ฉลามบุก Shark Plaza! เลือกจุดยุทธศาสตร์!', '🦈 鲨鱼广场！争夺黄金地块！');
+  } else if (isSpecialComp) {
+    rarity = 'rare';
+    suspenseText = L(ctx, '✨ ลุ้นหน้าพิเศษ (1/6)!!', '✨ 罕见特殊骰面 (1/6)！！');
+    landedBadge = L(ctx, '✨ ออกตึกพิเศษ! เลือกสร้างได้อิสระ!', '✨ 特殊建筑面！战略自由布局！');
+  }
+  const isDramatic = rarity !== 'normal';
+
+  const compMeta6 = compFaces6.map((f) => {
+    const m = formatCompFace(f, ctx);
+    return { icon: m.icon, label: ctx.escapeHtml(m.label), bg: m.bg };
+  });
+  const zoneMeta6 = zoneFaces6.map((f) => {
+    const m = formatZoneFace(f, ctx);
+    return { icon: m.stageIcon || m.icon, label: ctx.escapeHtml(m.label), bg: m.bg };
+  });
+
   const paintOverlay = (landed) => {
     if (!overlay.isConnected) return;
-    const cf = formatCompFace(landed ? roll.companyFace : sharkDiceAnim?.compFace || roll.companyFace, ctx);
-    const zf = formatZoneFace(landed ? roll.zoneFace : sharkDiceAnim?.zoneFace || roll.zoneFace, ctx);
     overlay.innerHTML = `
-      <div class="shark-dice-stage ${landed ? 'is-landed' : 'is-rolling'}">
+      <div class="shark-dice-stage ${landed ? 'is-landed' : 'is-rolling'} ${isDramatic ? `d3-stage-${rarity}` : ''}">
+        ${isDramatic ? `<div class="d3-suspense-banner d3-banner-${rarity}">${landed ? landedBadge : suspenseText}</div>` : ''}
         <div class="shark-dice-stage-hdr">
           ${
             landed
-              ? `✨ ${ctx.escapeHtml(rollerName)} ${L(ctx, 'ทอยได้ผลลัพธ์แล้ว!', '掷骰结果出炉！')}`
-              : `🎲 ${ctx.escapeHtml(rollerName)} ${L(ctx, 'กำลังทอยลูกเต๋า 2 ลูก...', '正在掷出双骰...')}`
+              ? `✨ ${ctx.escapeHtml(rollerName)} ${L(ctx, 'ทอยลูกเต๋า 3D ได้ผลลัพธ์แล้ว!', '3D 掷骰结果出炉！')}`
+              : `🎲 ${ctx.escapeHtml(rollerName)} ${L(ctx, 'กำลังโยนลูกเต๋า 3D 2 ลูก...', '正在投掷 3D 双骰...')}`
           }
         </div>
         <div class="shark-dice-stage-pair">
-          <div class="shark-stage-die-wrap ${landed ? 'landed' : 'tumbling'}">
-            <div class="shark-stage-cube" style="--cube-bg:${cf.bg}">
-              <span class="shark-stage-cube-icon">${cf.icon}</span>
-              <span class="shark-stage-cube-val">${ctx.escapeHtml(cf.label)}</span>
-            </div>
-            <div class="shark-stage-die-cap">${L(ctx, 'เต๋าบริษัท', '公司骰')}</div>
-          </div>
+          ${render3dCustomDieHtml({
+            faces: compMeta6,
+            targetIndex: compTargetIdx,
+            label: L(ctx, 'เต๋าบริษัท', '公司骰'),
+            tumbling: !landed,
+            rarity: landed || isDramatic ? rarity : 'normal',
+            delayMs: 0,
+          })}
           <div class="shark-dice-stage-plus">+</div>
-          <div class="shark-stage-die-wrap ${landed ? 'landed' : 'tumbling'}">
-            <div class="shark-stage-cube zone-style" style="--cube-bg:${zf.bg}">
-              <span class="shark-stage-cube-icon">${zf.stageIcon || zf.icon}</span>
-              <span class="shark-stage-cube-val">${ctx.escapeHtml(zf.label)}</span>
-            </div>
-            <div class="shark-stage-die-cap">${L(ctx, 'เต๋าเขตเมือง', '区域骰')}</div>
-          </div>
+          ${render3dCustomDieHtml({
+            faces: zoneMeta6,
+            targetIndex: zoneTargetIdx,
+            label: L(ctx, 'เต๋าเขตเมือง', '区域骰'),
+            tumbling: !landed,
+            rarity: landed || isDramatic ? rarity : 'normal',
+            delayMs: 90,
+          })}
         </div>
         <div class="shark-dice-stage-foot">
           ${
@@ -415,31 +457,25 @@ function triggerSharkDiceRollAnimation(root, game, ctx) {
   };
 
   paintOverlay(false);
-  ctx.SFX?.diceRoll?.();
+  if (isDramatic) ctx.SFX?.suspenseRoll?.();
+  else ctx.SFX?.diceClatter?.();
 
-  for (let tick = 1; tick <= 8; tick++) {
-    sharkDiceAnim.timers.push(
-      setTimeout(() => {
-        if (!sharkDiceAnim || sharkDiceAnim.seq !== roll.rollSeq) return;
-        sharkDiceAnim.compFace = compPool[Math.floor(Math.random() * compPool.length)];
-        sharkDiceAnim.zoneFace = zonePool[Math.floor(Math.random() * zonePool.length)];
-        paintOverlay(false);
-        if (tick % 2 === 0) ctx.SFX?.tileClack?.(0.92 + tick * 0.04);
-      }, tick * 102)
-    );
-  }
+  const landAtMs = isDramatic ? 1700 : 940;
+  const hideAtMs = isDramatic ? 2800 : 1700;
 
   sharkDiceAnim.timers.push(
     setTimeout(() => {
       if (!sharkDiceAnim || sharkDiceAnim.seq !== roll.rollSeq) return;
       paintOverlay(true);
-      ctx.SFX?.stockBell?.();
+      if (rarity === 'miracle' || rarity === 'rare') ctx.SFX?.rareHit?.();
+      else if (rarity === 'danger') ctx.SFX?.dramaticSting?.();
+      else ctx.SFX?.stockBell?.();
       root.querySelectorAll('.shark-die-cube').forEach((c) => {
         c.classList.remove('just-landed');
         void c.offsetWidth;
         c.classList.add('just-landed');
       });
-    }, 890)
+    }, landAtMs)
   );
 
   sharkDiceAnim.timers.push(
@@ -449,7 +485,7 @@ function triggerSharkDiceRollAnimation(root, game, ctx) {
         setTimeout(() => overlay.remove(), 280);
       }
       sharkDiceAnim = null;
-    }, 1650)
+    }, hideAtMs)
   );
 }
 

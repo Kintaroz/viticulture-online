@@ -1,5 +1,6 @@
 // Manila (มะนิลา) — Enhanced 2.5D Tabletop Bay, Interactive Auction & Setup Popups,
-// 3D Tumbling Dice Overlay, Step-by-Step Sailing Boats, Jumping Meeples & Live Change Feed
+// True 3D Tumbling Dice with Suspense Rarity Effects, Step-by-Step Sailing Boats, Jumping Meeples & Live Change Feed
+import { render3dPipDieHtml } from './dice-3d.js';
 
 let manilaFeedMode = 'all';
 let manilaDismissedGameOver = false;
@@ -287,25 +288,65 @@ function triggerManilaDiceAndSailAnimation(rollData, root, snapshot, ctx, onComp
     bay.appendChild(overlay);
   }
 
+  const vals = wares.map((w) => Number(rollData.rolls[w] || 1));
+  const sum = vals.reduce((a, b) => a + b, 0);
+  const allSame = vals.length >= 3 && vals.every((v) => v === vals[0]);
+  const rollsLeftBefore = Math.max(0, 3 - Math.max(0, (rollData.rollNum || 1) - 1));
+  const miracleWare = wares.find((w) => {
+    const prev = rollData.prevPositions?.[w] ?? 0;
+    const next = rollData.nextPositions?.[w] ?? 0;
+    return next >= 14 && calcArrivalPct(prev, rollsLeftBefore) <= 25;
+  });
+  const pirateHit = wares.some((w) => (rollData.nextPositions?.[w] ?? 0) === 13);
+
+  let rarity = 'normal';
+  let suspenseText = '';
+  let landedBadge = '';
+  if (miracleWare) {
+    rarity = 'miracle';
+    suspenseText = L(ctx, '🌟 โอกาสต่ำมาก! ลุ้นปาฏิหาริย์เข้าท่า!!', '🌟 极低概率！奇迹冲港时刻！！');
+    landedBadge = L(ctx, '🎉 ปาฏิหาริย์! เรือฝ่าคลื่นเข้าท่าสำเร็จ!', '🎉 奇迹！货船逆转成功进港！');
+  } else if (allSame) {
+    rarity = 'rare';
+    suspenseText = L(ctx, '✨ ลุ้นตองสาม! โอกาสเพียง 2.8%!!', '✨ 罕见豹子！仅 2.8% 概率！！');
+    landedBadge = L(ctx, `✨ ทอยได้ตอง ${vals[0]}-${vals[0]}-${vals[0]}!! (2.8%)`, `✨ 三同点 ${vals[0]}-${vals[0]}-${vals[0]}！！(2.8%)`);
+  } else if (sum >= 16) {
+    rarity = 'rare';
+    suspenseText = L(ctx, '🔥 ลมแรงผิดปกติ! ลุ้นแต้มสูงระดับตำนาน!!', '🔥 顺风狂飙！超高点数来了！！');
+    landedBadge = L(ctx, `🔥 แต้มรวมสูงมาก ${sum}! (4.6%)`, `🔥 超高总点 ${sum}！(4.6%)`);
+  } else if (pirateHit) {
+    rarity = 'danger';
+    suspenseText = L(ctx, '☠️ ระวัง! เรือกำลังเข้าใกล้จุดโจรสลัดช่อง 13!!', '☠️ 危险！逼近 13 格海盗伏击点！！');
+    landedBadge = L(ctx, '🏴‍☠️ จอดตรงช่อง 13! โจรสลัดบุก!!', '🏴‍☠️ 停靠 13 格！海盗来袭！！');
+  } else if (sum <= 6) {
+    rarity = 'danger';
+    suspenseText = L(ctx, '⛈️ ทะเลเงียบกริบ! ลุ้นแต้มต่ำสุดขั้ว!!', '⛈️ 风浪骤停！超低点数危机！！');
+    landedBadge = L(ctx, `⛈️ เรือคลานสุดๆ รวมแค่ ${sum}!`, `⛈️ 龟速航行，总计仅 ${sum}！`);
+  }
+  const isDramatic = rarity !== 'normal';
+
   const paintOverlay = (landed = false) => {
     if (!overlay) return;
     overlay.innerHTML = `
-      <div class="manila-dice-stage ${landed ? 'is-landed' : 'is-tumbling'}">
+      <div class="manila-dice-stage ${landed ? 'is-landed' : 'is-tumbling'} ${isDramatic ? `d3-stage-${rarity}` : ''}">
+        ${isDramatic ? `<div class="d3-suspense-banner d3-banner-${rarity}">${landed ? landedBadge : suspenseText}</div>` : ''}
         <div class="manila-dice-stage-title">
-          🎲 ${landed ? L(ctx, `ผลทอยลูกเต๋าครั้งที่ ${rollData.rollNum}/3 — เรือออกแล่น!`, `第 ${rollData.rollNum}/3 次掷骰结果 — 货船启航！`) : L(ctx, `กำลังทอยลูกเต๋าครั้งที่ ${rollData.rollNum}/3...`, `正在掷第 ${rollData.rollNum}/3 次骰子...`)}
+          🎲 ${landed ? L(ctx, `ผลทอยลูกเต๋า 3D ครั้งที่ ${rollData.rollNum}/3 — เรือออกแล่น!`, `第 ${rollData.rollNum}/3 次 3D 掷骰结果 — 货船启航！`) : L(ctx, `กำลังโยนลูกเต๋า 3D ครั้งที่ ${rollData.rollNum}/3...`, `正在投掷第 ${rollData.rollNum}/3 次 3D 骰子...`)}
         </div>
         <div class="manila-dice-stage-cubes">
           ${wares
-            .map((w) => {
+            .map((w, idx) => {
               const meta = M.WARE_META[w];
-              const face = landed ? rollData.rolls[w] : manilaRollAnim.diceFaces[w];
-              return `
-                <div class="manila-stage-die-wrap ${landed ? 'landed' : 'tumbling'}">
-                  ${dieFaceSvg(face, meta.hex, 62)}
-                  <div class="manila-stage-die-name">${ctx.escapeHtml(wareLabel(w, ctx))}</div>
-                  ${landed ? `<div class="manila-stage-die-val">+${rollData.rolls[w]}</div>` : ''}
-                </div>
-              `;
+              const target = rollData.rolls[w];
+              const label = `${ctx.escapeHtml(wareLabel(w, ctx))}${landed ? ` (+${target})` : ''}`;
+              return render3dPipDieHtml({
+                value: target,
+                color: meta.hex,
+                label,
+                tumbling: !landed,
+                rarity: landed || isDramatic ? rarity : 'normal',
+                delayMs: idx * 75,
+              });
             })
             .join('')}
         </div>
@@ -333,34 +374,28 @@ function triggerManilaDiceAndSailAnimation(rollData, root, snapshot, ctx, onComp
     }
   };
 
-  // Start boats visually at prevPositions while dice roll!
+  // Start boats visually at prevPositions while 3D dice tumble!
   applyBoatPositionsToDom(false);
   paintOverlay(false);
-  ctx.SFX?.diceRoll?.();
+  if (isDramatic) ctx.SFX?.suspenseRoll?.();
+  else ctx.SFX?.diceClatter?.();
 
-  // Rapid face tumbling (8 ticks over 880ms)
-  for (let tick = 1; tick <= 8; tick++) {
-    manilaRollAnim.timers.push(
-      setTimeout(() => {
-        if (!manilaRollAnim || manilaRollAnim.seq !== rollData.seq) return;
-        for (const w of wares) manilaRollAnim.diceFaces[w] = 1 + Math.floor(Math.random() * 6);
-        paintOverlay(false);
-        if (tick % 3 === 0) ctx.SFX?.tileClack?.(0.9 + tick * 0.04);
-      }, tick * 105)
-    );
-  }
+  const landAtMs = isDramatic ? 1750 : 980;
+  const hideAtMs = isDramatic ? 2850 : 1650;
 
-  // Land dice at 950ms!
+  // Land dice!
   manilaRollAnim.timers.push(
     setTimeout(() => {
       if (!manilaRollAnim || manilaRollAnim.seq !== rollData.seq) return;
       manilaRollAnim.phase = 'sailing';
       paintOverlay(true);
-      ctx.SFX?.shipBell?.();
-    }, 950)
+      if (rarity === 'miracle' || rarity === 'rare') ctx.SFX?.rareHit?.();
+      else if (rarity === 'danger') ctx.SFX?.dramaticSting?.();
+      else ctx.SFX?.shipBell?.();
+    }, landAtMs)
   );
 
-  // Hide overlay at 1500ms & begin step-by-step boat sailing!
+  // Hide overlay & begin step-by-step boat sailing!
   manilaRollAnim.timers.push(
     setTimeout(() => {
       if (overlay) {
@@ -398,7 +433,7 @@ function triggerManilaDiceAndSailAnimation(rollData, root, snapshot, ctx, onComp
           if (typeof onComplete === 'function') onComplete();
         }, maxSteps * 235 + 480)
       );
-    }, 1520)
+    }, hideAtMs)
   );
 }
 

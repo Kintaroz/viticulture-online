@@ -1,0 +1,443 @@
+/* Splendor — Renaissance Merchant Gem Tabletop UI */
+
+.spl-shell {
+  min-height: 100vh;
+  padding: 10px 14px 18px;
+  background: radial-gradient(circle at top center, #2e1065 0%, #170a32 58%, #0a0516 100%);
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.spl-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(20, 12, 42, 0.9);
+  border: 1px solid rgba(192, 132, 252, 0.35);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+}
+
+.spl-topbar-left,
+.spl-topbar-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.spl-brand {
+  font-weight: 800;
+  font-size: 1rem;
+  color: #e9d5ff;
+}
+
+.spl-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: rgba(168, 85, 247, 0.2);
+  border: 1px solid rgba(192, 132, 252, 0.4);
+  color: #f3e8ff;
+}
+
+.spl-turn-banner {
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fef9c3;
+}
+
+.spl-turn-banner.is-mine {
+  background: linear-gradient(135deg, #9333ea, #db2777);
+  color: #fff;
+  border-color: #fbcfe8;
+  box-shadow: 0 0 14px rgba(192, 132, 252, 0.45);
+}
+
+.spl-players-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  gap: 8px;
+}
+
+.spl-player-card {
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(24, 15, 50, 0.92);
+  border: 2px solid rgba(192, 132, 252, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.spl-player-card.is-turn {
+  border-color: #facc15;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25);
+}
+
+.spl-player-card.is-me {
+  background: rgba(46, 22, 82, 0.92);
+}
+
+.spl-player-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.spl-player-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  font-size: 0.88rem;
+}
+
+.spl-score-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  background: rgba(250, 204, 21, 0.2);
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  color: #fde047;
+}
+
+.spl-mini-assets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.spl-mini-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 7px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  border: 1.5px solid var(--gem-bd, #475569);
+  background: var(--gem-bg, #1e293b);
+  color: var(--gem-fg, #fff);
+}
+
+/* Main Layout */
+.spl-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 12px;
+  align-items: start;
+}
+
+.spl-left-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Gem Bank Bar */
+.spl-bank-panel {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(24, 15, 50, 0.92);
+  border: 1px solid rgba(192, 132, 252, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.spl-bank-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.spl-gem-coins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.spl-gem-btn {
+  padding: 7px 11px;
+  border-radius: 999px;
+  border: 2.5px solid var(--gem-bd, #94a3b8);
+  background: var(--gem-bg, #f8fafc);
+  color: var(--gem-fg, #0f172a);
+  font-weight: 800;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+  transition: transform 0.14s, outline 0.14s;
+}
+
+.spl-gem-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.spl-gem-btn.is-selected {
+  outline: 3px solid #facc15;
+  transform: translateY(-3px);
+}
+
+.spl-gem-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Nobles Bar */
+.spl-nobles-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.spl-noble-tile {
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #422006, #78350f);
+  border: 2px solid #f59e0b;
+  color: #fef3c7;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 132px;
+}
+
+.spl-noble-hdr {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.spl-cost-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.spl-cost-dot {
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 900;
+  border: 1.5px solid var(--gem-bd);
+  background: var(--gem-bg);
+  color: var(--gem-fg);
+}
+
+/* Tier 3 / 2 / 1 Market Rows */
+.spl-tier-row {
+  display: grid;
+  grid-template-columns: 92px repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  align-items: stretch;
+}
+
+.spl-deck-tile {
+  border-radius: 12px;
+  padding: 8px 6px;
+  background: rgba(39, 25, 74, 0.9);
+  border: 2px dashed rgba(192, 132, 252, 0.45);
+  color: #e9d5ff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.spl-dev-card {
+  border-radius: 12px;
+  padding: 8px;
+  background: linear-gradient(160deg, #1e1b4b, #312e81);
+  border: 2px solid rgba(192, 132, 252, 0.35);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7px;
+  min-height: 112px;
+  position: relative;
+}
+
+.spl-dev-card.can-buy {
+  border-color: #4ade80;
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.35);
+}
+
+.spl-dev-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.spl-vp-badge {
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #fde047;
+}
+
+.spl-bonus-gem {
+  padding: 2px 7px;
+  border-radius: 7px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  border: 2px solid var(--gem-bd);
+  background: var(--gem-bg);
+  color: var(--gem-fg);
+}
+
+.spl-dev-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.spl-dev-actions .btn {
+  flex: 1;
+  padding: 4px 5px;
+  font-size: 0.7rem;
+}
+
+.spl-reserved-box {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(24, 15, 50, 0.92);
+  border: 1px solid rgba(192, 132, 252, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.spl-reserved-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+}
+
+/* Feed Panel (High Contrast) */
+.spl-feed-panel {
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(20, 12, 42, 0.95);
+  border: 1px solid rgba(192, 132, 252, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.spl-feed-panel .feed-tab {
+  background: #221445;
+  color: #e9d5ff;
+  border-color: #6b21a8;
+}
+
+.spl-feed-panel .feed-tab.active {
+  background: #9333ea;
+  color: #ffffff;
+  border-color: #e879f9;
+}
+
+.spl-feed-panel .game-log {
+  background: #100822;
+  border-color: #581c87;
+  max-height: 430px;
+}
+
+.spl-feed-panel .log-entry {
+  background: #1e103b;
+  color: #f8fafc;
+  border-left-color: #c084fc;
+}
+
+.spl-feed-panel .log-yr {
+  background: #7e22ce;
+  color: #fdf4ff;
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+
+.spl-feed-panel .chat-messages {
+  background: #100822;
+  border-color: #581c87;
+}
+
+.spl-feed-panel .chat-msg {
+  background: #1e103b;
+  color: #f8fafc;
+}
+
+.spl-mob-tabs {
+  display: none;
+  gap: 6px;
+}
+
+.spl-mob-btn {
+  flex: 1;
+  padding: 7px;
+  border-radius: 9px;
+  border: 1px solid #6b21a8;
+  background: #221445;
+  color: #e9d5ff;
+  font-weight: 700;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.spl-mob-btn.active {
+  background: #9333ea;
+  color: #fff;
+  border-color: #f0abfc;
+}
+
+@media (max-width: 1080px) {
+  .spl-main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .spl-shell {
+    padding: 8px;
+  }
+  .spl-mob-tabs {
+    display: flex;
+  }
+  .spl-shell[data-spl-mob="board"] .spl-feed-panel {
+    display: none;
+  }
+  .spl-shell[data-spl-mob="log"] .spl-left-col {
+    display: none;
+  }
+  .spl-tier-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .spl-deck-tile {
+    grid-column: span 2;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+}
