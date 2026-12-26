@@ -619,6 +619,13 @@ export function applyManilaAction(state, playerId, action) {
       throw new Error('ไม่มีใบหุ้นจำนองของสินค้าชนิดนี้');
     }
     if (player.pesos < 15) throw new Error('ต้องมีเงินอย่างน้อย 15 เปโซเพื่อไถ่ถอนหุ้น');
+    if (
+      state.phase === 'auction' &&
+      state.auction?.highestBidderId === player.id &&
+      player.pesos - 15 < (state.auction.highestBid || 0)
+    ) {
+      throw new Error(`ไม่สามารถไถ่ถอนหุ้นได้ขณะนำประมูลอยู่ที่ ${state.auction.highestBid} เปโซ (เงินสดจะไม่พอจ่าย)`);
+    }
     player.mortgaged[ware] -= 1;
     player.shares[ware] += 1;
     player.pesos -= 15;
@@ -652,9 +659,9 @@ export function applyManilaAction(state, playerId, action) {
       if (!Number.isInteger(amount) || amount <= auc.highestBid) {
         throw new Error(`ต้องเสนอราคาสูงกว่า ${auc.highestBid} เปโซ`);
       }
-      const maxAffordable = player.pesos + sumWareMap(player.shares) * 12;
+      const maxAffordable = player.pesos;
       if (amount > maxAffordable) {
-        throw new Error(`เงินและวงเงินจำนองของคุณไม่พอ (สูงสุด ${maxAffordable} เปโซ)`);
+        throw new Error(`เงินสดของคุณไม่พอประมูล (มีเงินสด ${maxAffordable} เปโซ — หากต้องการเงินเพิ่มให้กดจำนองหุ้นก่อน)`);
       }
       auc.highestBid = amount;
       auc.highestBidderId = player.id;

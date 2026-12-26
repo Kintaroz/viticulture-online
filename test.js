@@ -3065,6 +3065,25 @@ function testManilaEngineFullRulesAndBotBenchmark() {
   assert(sanP1.players[0].shares !== null);
   assert.equal(sanP1.players[1].shares, null);
 
+  // Auction cash-cap enforcement: a player with 5 pesos cannot bid > 5 even if holding shares!
+  const gCap = createManilaGame(lobby, { randomizeOrder: false, botDifficulty: 'hard' });
+  gCap.players[0].pesos = 5;
+  assert.throws(
+    () => applyManilaAction(gCap, 'p1', { type: 'bid', amount: 6 }),
+    /เงินสดของคุณไม่พอประมูล/,
+    'Player with 5 pesos must not be allowed to bid 6 even while holding shares'
+  );
+  applyManilaAction(gCap, 'p1', { type: 'bid', amount: 5 });
+  assert.equal(gCap.auction.highestBid, 5);
+  // Explicitly mortgaging a share raises cash (+12) and then allows higher bids
+  const capWare = MANILA_WARES.find((w) => gCap.players[1].shares[w] > 0);
+  gCap.players[1].pesos = 5;
+  assert.throws(() => applyManilaAction(gCap, 'p2', { type: 'bid', amount: 6 }), /เงินสดของคุณไม่พอประมูล/);
+  applyManilaAction(gCap, 'p2', { type: 'mortgage_share', ware: capWare });
+  assert.equal(gCap.players[1].pesos, 17);
+  applyManilaAction(gCap, 'p2', { type: 'bid', amount: 12 });
+  assert.equal(gCap.auction.highestBid, 12);
+
   // Auction: p1 bids 6, p2 passes, p3 passes -> p1 becomes Harbor Master
   applyManilaAction(g, 'p1', { type: 'bid', amount: 6 });
   applyManilaAction(g, 'p2', { type: 'pass_bid' });

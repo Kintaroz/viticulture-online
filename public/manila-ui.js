@@ -441,10 +441,9 @@ function renderAuctionStageHtml(game, self, isMyAction, isBotThinking, active, c
   const auc = game.auction || { highestBid: 0, highestBidderId: null, passedIds: [], bidsByPlayer: {}, history: [] };
   const passedSet = new Set(auc.passedIds || []);
   const minBid = (auc.highestBid || 0) + 1;
-  const maxCash = self
-    ? (self.pesos || 0) + M.WARES.reduce((s, w) => s + (self.shares?.[w] || 0), 0) * 12
-    : 0;
-  const curVal = Math.max(minBid, Number(manilaBidInputVal) || minBid);
+  const maxCash = self ? Math.max(0, self.pesos || 0) : 0;
+  const canAffordMinBid = maxCash >= minBid;
+  const curVal = canAffordMinBid ? Math.min(maxCash, Math.max(minBid, Number(manilaBidInputVal) || minBid)) : minBid;
   manilaBidInputVal = curVal;
 
   const biddersHtml = game.players
@@ -493,9 +492,22 @@ function renderAuctionStageHtml(game, self, isMyAction, isBotThinking, active, c
     })
     .join('');
 
+  const unmortgagedCount = self?.shares
+    ? M.WARES.reduce((s, w) => s + (self.shares[w] || 0), 0)
+    : 0;
+
   const controlsHtml = isMyAction
     ? `
       <div class="manila-auc-controls">
+        ${
+          !canAffordMinBid
+            ? `<div class="manila-place-alert is-warn" style="margin-bottom:6px">💸 ${L(
+                ctx,
+                `เงินสดไม่พอสู้ราคา (คุณมี ${maxCash} เปโซ • ต้องเสนออย่างน้อย ${minBid} เปโซ)${unmortgagedCount > 0 ? ' — กดจำนองหุ้น (+12) ด้านขวาหากต้องการกู้เงินมาประมูล หรือกดยอมแพ้/ผ่าน' : ' — กรุณากดยอมแพ้/ผ่าน'}`,
+                `现金不足以加价（当前 ${maxCash} 比索 • 至少需出价 ${minBid} 比索）${unmortgagedCount > 0 ? ' — 可在右侧抵押股票 (+12) 筹资，或点击放弃竞拍' : ' — 请点击放弃竞拍'}`
+              )}</div>`
+            : ''
+        }
         <div class="manila-auc-btn-grid">
           <button type="button" class="btn btn-primary manila-auc-tap" data-quick-bid="${minBid}" ${minBid > maxCash ? 'disabled' : ''}>🔨 ${L(ctx, `สู้ +1 (${minBid} เปโซ)`, `加价 +1 (${minBid})`)}</button>
           <button type="button" class="btn btn-secondary manila-auc-tap" data-quick-bid="${minBid + 1}" ${minBid + 1 > maxCash ? 'disabled' : ''}>🔨 +2 (${minBid + 1})</button>
@@ -503,8 +515,8 @@ function renderAuctionStageHtml(game, self, isMyAction, isBotThinking, active, c
           <button type="button" class="btn btn-outline manila-auc-tap" data-quick-bid="${minBid + 4}" ${minBid + 4 > maxCash ? 'disabled' : ''}>🔥 +5 (${minBid + 4})</button>
         </div>
         <div class="manila-auc-custom-row">
-          <input id="manila-bid-num" type="number" min="${minBid}" max="${Math.max(minBid, maxCash)}" value="${curVal}" />
-          <button type="button" id="manila-bid-submit" class="btn btn-primary">${L(ctx, 'เสนอราคานี้', '确认此价')}</button>
+          <input id="manila-bid-num" type="number" min="${minBid}" max="${Math.max(minBid, maxCash)}" value="${curVal}" ${canAffordMinBid ? '' : 'disabled'} />
+          <button type="button" id="manila-bid-submit" class="btn btn-primary" ${canAffordMinBid ? '' : 'disabled'}>${L(ctx, 'เสนอราคานี้', '确认此价')}</button>
           <button type="button" id="manila-bid-pass" class="btn btn-pass">🏳️ ${L(ctx, 'ยอมแพ้ / ผ่าน', '放弃竞拍')}</button>
         </div>
       </div>
