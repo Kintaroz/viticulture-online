@@ -3754,6 +3754,19 @@ function testSharkEngineFullRulesAndBotBenchmark() {
   );
   assert.equal(getSharkLegalPlacements(gDice, 'black').length, 0, 'Black has 0 legal moves inside Zone 1');
 
+  // Legacy 10x10 grid compatibility: saved/active games created before 12x12 upgrade must still compute zones & placements
+  const legacy10 = createSharkGame(makeLobby(2), { randomizeOrder: false, sharkMode: 'modern' });
+  legacy10.grid = Array.from({ length: 10 }, () => Array(10).fill(null));
+  legacy10.phase = 'place_building';
+  legacy10.lastRoll = { companyFace: 'red', zoneFace: 'shark', rollSeq: 300, playerId: legacy10.players[0].id, playerName: 'P1' };
+  assert.equal(getSharkCellZone(3, 3, 10), 'shark');
+  assert.equal(getSharkCellZone(0, 0, 10), '1');
+  assert.equal(getSharkCellZone(9, 9, 10), '4');
+  const legacyLegal = getSharkLegalPlacements(legacy10);
+  assert.equal(legacyLegal.length, 16, 'Legacy 10x10 grid must return all 16 center shark cells');
+  applySharkAction(legacy10, legacy10.players[0].id, { type: 'place_building', r: 4, c: 4, pieceType: 'red' });
+  assert.equal(legacy10.grid[4][4], 'red');
+
   // 4-tier bot benchmark (20 full 4p games across Modern & Classic modes)
   const totals = { easy: 0, normal: 0, hard: 0, master: 0 };
   const N = 20;

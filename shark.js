@@ -126,7 +126,14 @@ export function normalizeSharkMode(raw) {
   return m === 'classic' ? 'classic' : 'modern';
 }
 
-export function getSharkCellZone(r, c) {
+export function getSharkCellZone(r, c, gridSize = SHARK_GRID_SIZE) {
+  if (gridSize === 10) {
+    if (r >= 3 && r <= 6 && c >= 3 && c <= 6) return 'shark';
+    if (r < 5 && c < 5) return '1';
+    if (r < 5 && c >= 5) return '2';
+    if (r >= 5 && c < 5) return '3';
+    return '4';
+  }
   const dr = Math.max(0, 5 - r, r - 6);
   const dc = Math.max(0, 5 - c, c - 6);
   if (dr + dc <= 2) return 'shark';
@@ -172,12 +179,13 @@ const ORTHO = [
 ];
 
 export function analyzeSharkGrid(grid) {
-  const visited = Array.from({ length: SHARK_GRID_SIZE }, () => Array(SHARK_GRID_SIZE).fill(false));
-  const compIdAt = Array.from({ length: SHARK_GRID_SIZE }, () => Array(SHARK_GRID_SIZE).fill(-1));
+  const N = Array.isArray(grid) && grid.length > 0 ? grid.length : SHARK_GRID_SIZE;
+  const visited = Array.from({ length: N }, () => Array(N).fill(false));
+  const compIdAt = Array.from({ length: N }, () => Array(N).fill(-1));
   const components = []; // { id, color, cells: [[r,c],...], size }
 
-  for (let r = 0; r < SHARK_GRID_SIZE; r++) {
-    for (let c = 0; c < SHARK_GRID_SIZE; c++) {
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
       const color = grid[r][c];
       if (!color || visited[r][c] || !SHARK_COMPANIES.includes(color)) continue;
       const id = components.length;
@@ -191,7 +199,7 @@ export function analyzeSharkGrid(grid) {
         for (const [dr, dc] of ORTHO) {
           const nr = cr + dr;
           const nc = cc + dc;
-          if (nr < 0 || nr >= SHARK_GRID_SIZE || nc < 0 || nc >= SHARK_GRID_SIZE) continue;
+          if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
           if (!visited[nr][nc] && grid[nr][nc] === color) {
             visited[nr][nc] = true;
             compIdAt[nr][nc] = id;
@@ -222,7 +230,8 @@ export function analyzeSharkGrid(grid) {
 }
 
 export function simulateSharkPlacement(grid, r, c, pieceType) {
-  if (r < 0 || r >= SHARK_GRID_SIZE || c < 0 || c >= SHARK_GRID_SIZE) return null;
+  const N = Array.isArray(grid) && grid.length > 0 ? grid.length : SHARK_GRID_SIZE;
+  if (r < 0 || r >= N || c < 0 || c >= N) return null;
   if (grid[r][c] !== null) return null;
 
   const before = analyzeSharkGrid(grid);
@@ -251,7 +260,7 @@ export function simulateSharkPlacement(grid, r, c, pieceType) {
     const hasNeighbor = ORTHO.some(([dr, dc]) => {
       const nr = r + dr;
       const nc = c + dc;
-      return nr >= 0 && nr < SHARK_GRID_SIZE && nc >= 0 && nc < SHARK_GRID_SIZE && grid[nr][nc] !== null;
+      return nr >= 0 && nr < N && nc >= 0 && nc < N && grid[nr][nc] !== null;
     });
     if (hasNeighbor) return null;
     const nextGrid = cloneGrid(grid);
@@ -282,7 +291,7 @@ export function simulateSharkPlacement(grid, r, c, pieceType) {
   for (const [dr, dc] of ORTHO) {
     const nr = r + dr;
     const nc = c + dc;
-    if (nr < 0 || nr >= SHARK_GRID_SIZE || nc < 0 || nc >= SHARK_GRID_SIZE) continue;
+    if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
     const val = grid[nr][nc];
     if (!val || val === 'gray') continue;
     if (val === 'black') {
@@ -357,12 +366,13 @@ export function getSharkLegalPlacements(state, chosenCompany = null) {
     if (state.buildingsLeft[companyFace] > 0) allAllowedPieces.push(companyFace);
   }
 
+  const N = Array.isArray(state.grid) && state.grid.length > 0 ? state.grid.length : SHARK_GRID_SIZE;
   const collectForPieces = (pieces, restrictToZone) => {
     const results = [];
     for (const pieceType of pieces) {
-      for (let r = 0; r < SHARK_GRID_SIZE; r++) {
-        for (let c = 0; c < SHARK_GRID_SIZE; c++) {
-          if (restrictToZone && zoneFace !== 'any' && getSharkCellZone(r, c) !== zoneFace) continue;
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          if (restrictToZone && zoneFace !== 'any' && getSharkCellZone(r, c, N) !== zoneFace) continue;
           const sim = simulateSharkPlacement(state.grid, r, c, pieceType);
           if (sim) results.push(sim);
         }
@@ -925,6 +935,7 @@ export function sanitizeSharkStateForPlayer(state, _viewerPlayerId) {
 // ============================================================================
 
 function computeCompanyGrowthMetrics(state) {
+  const N = Array.isArray(state.grid) && state.grid.length > 0 ? state.grid.length : SHARK_GRID_SIZE;
   const analysis = analyzeSharkGrid(state.grid);
   const metrics = {};
   for (const col of SHARK_COMPANIES) {
@@ -941,12 +952,12 @@ function computeCompanyGrowthMetrics(state) {
         for (const [dr, dc] of ORTHO) {
           const nr = r + dr;
           const nc = c + dc;
-          if (nr < 0 || nr >= SHARK_GRID_SIZE || nc < 0 || nc >= SHARK_GRID_SIZE) continue;
+          if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
           if (state.grid[nr][nc] !== null) continue;
           for (const [dr2, dc2] of ORTHO) {
             const rr = nr + dr2;
             const cc = nc + dc2;
-            if (rr < 0 || rr >= SHARK_GRID_SIZE || cc < 0 || cc >= SHARK_GRID_SIZE) continue;
+            if (rr < 0 || rr >= N || cc < 0 || cc >= N) continue;
             const cid = analysis.compIdAt[rr][cc];
             if (cid !== -1 && analysis.components[cid].color !== col && analysis.components[cid].size >= comp.size) {
               threatened = true;
@@ -1113,7 +1124,8 @@ export function computeSharkBotAction(state, playerId, difficultyOverride = null
             if ((player.shares[sw.color] || 0) === 0) strategicBonus += sw.size * 1.4;
           }
         }
-        if (isMaster && getSharkCellZone(mv.r, mv.c) === 'shark') strategicBonus += 1.1;
+        const gridN = Array.isArray(state.grid) && state.grid.length > 0 ? state.grid.length : SHARK_GRID_SIZE;
+        if (isMaster && getSharkCellZone(mv.r, mv.c, gridN) === 'shark') strategicBonus += 1.1;
 
         if (
           state.buildingsLeft[mv.pieceType] - 1 <= 0 ||
@@ -1127,11 +1139,12 @@ export function computeSharkBotAction(state, playerId, difficultyOverride = null
           strategicBonus += myFinal > bestOppFinal ? 55 : -45;
         }
       } else if (mv.pieceType === 'gray') {
+        const gridN = Array.isArray(state.grid) && state.grid.length > 0 ? state.grid.length : SHARK_GRID_SIZE;
         const analysis = analyzeSharkGrid(state.grid);
         for (const [dr, dc] of ORTHO) {
           const nr = mv.r + dr;
           const nc = mv.c + dc;
-          if (nr < 0 || nr >= SHARK_GRID_SIZE || nc < 0 || nc >= SHARK_GRID_SIZE) continue;
+          if (nr < 0 || nr >= gridN || nc < 0 || nc >= gridN) continue;
           const cid = analysis.compIdAt[nr][nc];
           if (cid === -1) continue;
           const comp = analysis.components[cid];

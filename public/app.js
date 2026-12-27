@@ -698,10 +698,78 @@ function thinkTimerChipHtml(snapshot, playerId, { compact = false } = {}) {
   return `<span class="think-timer-chip ${compact ? 'is-compact' : ''} ${isActive ? 'is-ticking' : ''}" data-timer-player-id="${escapeHtml(playerId)}" data-no-i18n="1" title="${label}">⏱️ ${formatThinkTime(ms)}</span>`;
 }
 
+const TURN_IDLE_TICK_THRESHOLD_MS = 20000;
+let turnAlertRoomKey = null;
+let turnAlertWasMyTurn = false;
+let turnAlertIdleSinceMs = null;
+let turnAlertTickStep = 0;
+
+function resetTurnAlertState() {
+  turnAlertRoomKey = null;
+  turnAlertWasMyTurn = false;
+  turnAlertIdleSinceMs = null;
+  turnAlertTickStep = 0;
+  document.querySelectorAll('[data-timer-player-id].is-turn-urgent').forEach((el) => {
+    el.classList.remove('is-turn-urgent');
+  });
+}
+
+function resetTurnIdleClock() {
+  if (!turnAlertWasMyTurn) return;
+  turnAlertIdleSinceMs = Date.now();
+  turnAlertTickStep = 0;
+  document.querySelectorAll('[data-timer-player-id].is-turn-urgent').forEach((el) => {
+    el.classList.remove('is-turn-urgent');
+  });
+}
+
+function isViewerActiveTurn(snapshot) {
+  return Boolean(
+    snapshot?.started &&
+      snapshot?.game &&
+      snapshot.game.phase !== 'gameover' &&
+      snapshot.viewerRole !== 'spectator' &&
+      snapshot.viewerId &&
+      Array.isArray(snapshot.turnTimers?.activeIds) &&
+      snapshot.turnTimers.activeIds.includes(snapshot.viewerId)
+  );
+}
+
+function syncUniversalTurnAlert(snapshot) {
+  if (!snapshot?.started || !snapshot?.game || snapshot.game.phase === 'gameover') {
+    resetTurnAlertState();
+    return;
+  }
+  const roomKey = `${snapshot.code}:${snapshot.gameType}:${snapshot.game?.gameInstanceId || ''}`;
+  const isMine = isViewerActiveTurn(snapshot);
+  if (roomKey !== turnAlertRoomKey) {
+    turnAlertRoomKey = roomKey;
+    turnAlertWasMyTurn = false;
+    turnAlertIdleSinceMs = null;
+    turnAlertTickStep = 0;
+  }
+  if (isMine && !turnAlertWasMyTurn) {
+    turnAlertIdleSinceMs = Date.now();
+    turnAlertTickStep = 0;
+    SFX.yourTurn();
+  } else if (!isMine) {
+    turnAlertIdleSinceMs = null;
+    turnAlertTickStep = 0;
+  }
+  turnAlertWasMyTurn = isMine;
+}
+
 function updateLiveThinkTimers() {
   if (!SNAPSHOT?.started || !SNAPSHOT?.turnTimers) return;
   const now = Date.now();
   const activeSet = new Set(SNAPSHOT.turnTimers.activeIds || []);
+  const myActive = isViewerActiveTurn(SNAPSHOT) && !ACTION_IN_FLIGHT && turnAlertIdleSinceMs !== null;
+  const idleMs = myActive ? now - turnAlertIdleSinceMs : 0;
+  const isUrgent = myActive && idleMs >= TURN_IDLE_TICK_THRESHOLD_MS;
+  if (isUrgent) {
+    const urgency = Math.min(1, (idleMs - TURN_IDLE_TICK_THRESHOLD_MS) / 25000);
+    SFX.clockTick(turnAlertTickStep++, urgency);
+  }
   document.querySelectorAll('[data-timer-player-id]').forEach((el) => {
     const pid = el.getAttribute('data-timer-player-id');
     if (!pid) return;
@@ -709,6 +777,7 @@ function updateLiveThinkTimers() {
     const nextText = `⏱️ ${formatThinkTime(ms)}`;
     if (el.textContent !== nextText) el.textContent = nextText;
     el.classList.toggle('is-ticking', activeSet.has(pid));
+    el.classList.toggle('is-turn-urgent', Boolean(isUrgent && pid === SNAPSHOT.viewerId));
   });
 }
 
@@ -731,6 +800,7 @@ function applyRoomSnapshot(snapshot, version = null, { force = false } = {}) {
   SNAPSHOT = localizeSnapshot(snapshot, getLang());
   SNAPSHOT_TIMER_RECEIVED_AT = Date.now();
   render();
+  syncUniversalTurnAlert(SNAPSHOT);
   processIncomingChatBubbles(SNAPSHOT);
   return true;
 }
@@ -769,6 +839,7 @@ function handleKickedFromRoom(msg = 'คุณถูกหัวหน้าห�
   dismissedGameOverKey = null;
   wasMyTurn = false;
   resetHandTracker();
+  resetTurnAlertState();
   resetAzulUiState();
   resetLoveLetterUiState();
   resetViticultureZoomState();
@@ -1013,6 +1084,60 @@ const VITI_ACTION_THAI_NAMES = {
 function describeActionForConfirm(action, snapshot) {
   const game = snapshot?.game;
   const self = game?.players?.find((p) => p.id === snapshot?.viewerId) || null;
+
+  if (snapshot?.gameType === 'shark' && CONFIG?.SHARK) {
+    const SH = CONFIG.SHARK;
+    const pieceLabel = (pt) =>
+      pt === 'black'
+        ? '⬛ ตึกดำ'
+        : pt === 'gray'
+          ? '⬜ ตึกเทา'
+          : `ตึก${SH.COMPANY_META?.[pt]?.name || pt}`;
+    if (action.type === 'place_building') {
+      return {
+        title: `วาง${pieceLabel(action.pieceType)}`,
+        detail: `สร้าง<strong>${escapeHtml(pieceLabel(action.pieceType))}</strong> ที่ช่อง (${Number(action.r) + 1}, ${Number(action.c) + 1})`,
+        warn: '',
+      };
+    }
+    if (action.type === 'roll_dice') {
+      return {
+        title: 'ทอยลูกเต๋า Shark 2 ลูก',
+        detail: 'สุ่มเลือกบริษัทและเขตพื้นที่สำหรับวางตึก',
+        warn: '',
+      };
+    }
+    if (action.type === 'pick_initial_share') {
+      const comp = SH.COMPANY_META?.[action.company]?.name || action.company;
+      return {
+        title: 'เลือกหุ้นฟรีเริ่มต้น',
+        detail: `รับหุ้นฟรีบริษัท <strong>${escapeHtml(comp)}</strong> 1 ใบ`,
+        warn: '',
+      };
+    }
+    if (action.type === 'execute_trade') {
+      const entries = Object.entries(action.changes || {}).filter(([, qty]) => Number(qty) !== 0);
+      const summary = entries
+        .map(([col, qty]) => {
+          const nm = SH.COMPANY_META?.[col]?.short || col;
+          const n = Number(qty);
+          return n > 0 ? `ซื้อ ${nm} ×${n}` : `ขาย ${nm} ×${Math.abs(n)}`;
+        })
+        .join(', ');
+      return {
+        title: 'ยืนยันรายการซื้อ-ขายหุ้น',
+        detail: summary ? `<strong>${escapeHtml(summary)}</strong>` : 'ยืนยันคำสั่งซื้อ-ขายหุ้น',
+        warn: '',
+      };
+    }
+    if (action.type === 'end_turn') {
+      return {
+        title: 'จบตาของคุณ',
+        detail: 'ส่งต่อให้ผู้เล่นคนถัดไป',
+        warn: '',
+      };
+    }
+  }
 
   if (snapshot?.gameType === 'architects' && CONFIG?.ARCHITECTS) {
     const AR = CONFIG.ARCHITECTS;
@@ -1465,6 +1590,7 @@ async function sendAction(action, options = {}) {
     if (!approved) return false;
   }
   if (ACTION_IN_FLIGHT || !SNAPSHOT) return false;
+  resetTurnIdleClock();
   if (typeof options.onConfirmed === 'function') {
     try {
       options.onConfirmed();
@@ -1483,6 +1609,7 @@ async function sendAction(action, options = {}) {
     SYNC_GENERATION += 1;
     if (modalSeq === beforeSeq) closeModal();
     applyApiSnapshot(res);
+    resetTurnIdleClock();
     return true;
   } catch (err) {
     needsResync = true;
@@ -1576,7 +1703,6 @@ function checkSeasonAndTurnFeedback(game, self, isMyAction) {
   if (isMyAction && !wasMyTurn) {
     selectedWorkerType = 'regular';
     heldWorkerType = null;
-    SFX.yourTurn();
   }
   wasMyTurn = isMyAction;
 }
@@ -2893,6 +3019,7 @@ function renderLobby() {
   lastPhaseKey = null;
   wasMyTurn = false;
   resetHandTracker();
+  resetTurnAlertState();
   resetAllGameUiStates();
   resetViticultureZoomState();
   cancelPendingTouchConfirm();

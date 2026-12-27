@@ -413,6 +413,7 @@ export function applyTtrAction(game, playerId, action) {
     if (card === 'loco' && game.drawsLeft < 2) {
       throw new Error('ห้ามหยิบหัวจักรหงายหน้าเป็นใบที่ 2 ในเทิร์นเดียวกัน');
     }
+    game.consecutivePasses = 0;
     cur.hand.push(card);
     game.faceUpTrains[slotIdx] = null;
     refillAndValidateFaceUp(game, true);
@@ -445,6 +446,7 @@ export function applyTtrAction(game, playerId, action) {
       }
       throw new Error('กองจั่วการ์ดรถไฟหมดแล้ว');
     }
+    game.consecutivePasses = 0;
     cur.hand.push(card);
     game.drawsLeft -= 1;
     addLog(game, `🃏 ${cur.name} จั่วการ์ดรถไฟลับ 1 ใบจากกอง`, 'draw');
@@ -489,6 +491,7 @@ export function applyTtrAction(game, playerId, action) {
         nextHand.push(c);
       }
     }
+    game.consecutivePasses = 0;
     cur.hand = nextHand;
     cur.trainsLeft -= route.length;
     const pts = TTR_ROUTE_POINTS[route.length] || 0;
@@ -508,6 +511,7 @@ export function applyTtrAction(game, playerId, action) {
   if (t === 'draw_tickets') {
     if (game.drawsLeft < 2) throw new Error('จั่วการ์ดรถไฟค้างอยู่ กรุณาจั่วใบที่ 2 ให้ครบก่อน');
     if (game.ticketDeck.length === 0) throw new Error('กองตั๋วภารกิจหมดแล้ว');
+    game.consecutivePasses = 0;
     const drawn = [];
     for (let i = 0; i < 3 && game.ticketDeck.length > 0; i += 1) {
       drawn.push(game.ticketDeck.pop());
@@ -529,6 +533,26 @@ export function applyTtrAction(game, playerId, action) {
       return game;
     }
     throw new Error('ยังมีการ์ดให้จั่วต่อได้');
+  }
+
+  if (t === 'pass_turn') {
+    if (
+      game.drawsLeft === 2 &&
+      game.trainDeck.length + game.trainDiscard.length === 0 &&
+      !game.faceUpTrains.some(Boolean) &&
+      game.ticketDeck.length === 0 &&
+      !TTR_ROUTES.some((r) => canPlayerClaimRoute(game, cur, r).ok)
+    ) {
+      game.consecutivePasses = (game.consecutivePasses || 0) + 1;
+      addLog(game, `⏭️ ${cur.name} ไม่มีการ์ดให้จั่วหรือเส้นทางที่วางได้ จึงผ่านเทิร์น`, 'draw');
+      if (game.consecutivePasses >= game.players.length) {
+        finalizeTtrGame(game);
+      } else {
+        advanceTtrTurn(game, cur);
+      }
+      return game;
+    }
+    throw new Error('ยังมีการกระทำที่ทำได้อยู่');
   }
 
   throw new Error('คำสั่งไม่ถูกต้อง');
@@ -792,5 +816,6 @@ export function computeTtrBotAction(game, botId) {
     }
   }
   if (game.ticketDeck.length > 0 && game.drawsLeft === 2) return { type: 'draw_tickets' };
+  if (game.drawsLeft === 2) return { type: 'pass_turn' };
   return null;
 }

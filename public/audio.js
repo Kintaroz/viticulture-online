@@ -68,9 +68,37 @@ export const SFX = {
     src.start();
   },
   yourTurn() {
-    this.tone(523.25, 0.16, 'triangle', 0.08, 0);
-    this.tone(659.25, 0.18, 'triangle', 0.08, 0.09);
-    this.tone(783.99, 0.26, 'sine', 0.09, 0.18);
+    this.tone(523.25, 0.16, 'triangle', 0.1, 0);
+    this.tone(659.25, 0.18, 'triangle', 0.105, 0.085);
+    this.tone(783.99, 0.2, 'triangle', 0.11, 0.17);
+    this.tone(1046.5, 0.34, 'sine', 0.12, 0.255);
+  },
+  clockTick(step = 0, urgency = 0) {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const t0 = ctx.currentTime;
+    const isTick = step % 2 === 0;
+    const u = Math.max(0, Math.min(1, Number(urgency) || 0));
+    const gainScale = 0.095 + u * 0.055;
+    const len = Math.floor(ctx.sampleRate * 0.016);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(isTick ? 2450 : 1850, t0);
+    bp.Q.setValueAtTime(4.0, t0);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(gainScale * 1.35, t0);
+    ng.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.016);
+    noise.connect(bp).connect(ng).connect(ctx.destination);
+    noise.start(t0);
+    this.tone(isTick ? 2450 : 1850, 0.032, 'triangle', gainScale, 0);
+    this.tone(isTick ? 1120 : 880, 0.04, 'sine', gainScale * 0.55, 0.002);
   },
   cardSwoosh() {
     this.whoosh();

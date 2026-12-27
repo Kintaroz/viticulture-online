@@ -101,7 +101,14 @@ function getSharkPhaseShort(phase, ctx) {
   return map[phase] || phase;
 }
 
-function getCellZone(r, c) {
+function getCellZone(r, c, gridSize = 12) {
+  if (gridSize === 10) {
+    if (r >= 3 && r <= 6 && c >= 3 && c <= 6) return 'shark';
+    if (r < 5 && c < 5) return '1';
+    if (r < 5 && c >= 5) return '2';
+    if (r >= 5 && c < 5) return '3';
+    return '4';
+  }
   const dr = Math.max(0, 5 - r, r - 6);
   const dc = Math.max(0, 5 - c, c - 6);
   if (dr + dc <= 2) return 'shark';
@@ -329,7 +336,7 @@ function computeClientLegalMap(game, pieceType, companies, allowFallback = true)
   const scan = (restrict) => {
     for (let r = 0; r < N; r++) {
       for (let c = 0; c < N; c++) {
-        if (restrict && zoneFace !== 'any' && getCellZone(r, c) !== zoneFace) continue;
+        if (restrict && zoneFace !== 'any' && getCellZone(r, c, N) !== zoneFace) continue;
         const sim = tryCell(r, c);
         if (sim) map.set(`${r},${c}`, sim);
       }
@@ -341,6 +348,74 @@ function computeClientLegalMap(game, pieceType, companies, allowFallback = true)
     scan(false);
   }
   return { map, fellBackToAnyZone };
+}
+
+function explainIllegalSharkCell(game, r, c, pieceType, companies, allowFallback, ctx) {
+  const grid = game?.grid;
+  const N = Array.isArray(grid) && grid.length > 0 ? grid.length : 12;
+  if (!grid || r < 0 || r >= N || c < 0 || c >= N) {
+    return L(ctx, 'ช่องนี้ไม่อยู่ในกระดาน', '该格不在棋盘内');
+  }
+  if (grid[r][c] !== null) {
+    return L(ctx, 'ช่องนี้มีตึกอยู่แล้ว', '该格已有大楼');
+  }
+  const hasSupply =
+    pieceType === 'black'
+      ? (game.specialLeft?.black || 0) > 0
+      : pieceType === 'gray'
+        ? (game.specialLeft?.gray || 0) > 0
+        : pieceType && companies.includes(pieceType)
+          ? (game.buildingsLeft?.[pieceType] || 0) > 0
+          : false;
+  if (!hasSupply) {
+    return L(ctx, 'ตึกสีนี้หมดคลังแล้ว — กรุณาเลือกสีอื่นด้านบน', '该颜色大楼已用尽，请在上方改选其他颜色');
+  }
+  const zoneFace = game.lastRoll?.zoneFace;
+  if (!allowFallback && zoneFace && zoneFace !== 'any' && getCellZone(r, c, N) !== zoneFace) {
+    const zLbl = formatZoneFace(zoneFace, ctx).label;
+    return L(ctx, `ต้องวางใน${zLbl} (ช่องสีทองที่กะพริบ)`, `必须建在${zLbl}（金色高亮格）`);
+  }
+  if (pieceType === 'black') {
+    return L(
+      ctx,
+      'ตึกดำต้องวางในช่องว่างโดดเดี่ยวที่ไม่ติดตึกอื่น (หรือสลับเลือกบริษัท 4 สีด้านบน)',
+      '黑塔必须建在不与任何大楼相邻的空地（或改选上方 4 色公司）'
+    );
+  }
+  if (companies.includes(pieceType)) {
+    const before = analyzeClientGrid(grid, companies);
+    const sameIds = new Set();
+    const rivalIds = new Set();
+    let adjBlackCount = 0;
+    for (const [dr, dc] of ORTHO) {
+      const nr = r + dr;
+      const nc = c + dc;
+      if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
+      const v = grid[nr][nc];
+      if (!v || v === 'gray') continue;
+      if (v === 'black') {
+        adjBlackCount += 1;
+        continue;
+      }
+      const cid = before.compIdAt[nr][nc];
+      if (cid === -1) continue;
+      if (v === pieceType) sameIds.add(cid);
+      else rivalIds.add(cid);
+    }
+    let newSize = 1 + adjBlackCount;
+    for (const id of sameIds) newSize += before.components[id].size;
+    for (const id of rivalIds) {
+      const rc = before.components[id];
+      if (rc.size >= newSize) {
+        return L(
+          ctx,
+          `วางติดกลุ่ม${compShort(rc.color, ctx)} (${rc.size} ตึก) ไม่ได้ เพราะใหญ่กว่าหรือเท่ากับกลุ่มของคุณ (${newSize} ตึก)`,
+          `无法紧邻规模更大或相等的${compShort(rc.color, ctx)}集团（对方 ${rc.size} 栋 ≥ 己方 ${newSize} 栋）`
+        );
+      }
+    }
+  }
+  return L(ctx, 'ไม่สามารถวางตึกในช่องนี้ได้ กรุณาเลือกช่องสีทองที่กะพริบ', '无法在此格建楼，请选择金色高亮格');
 }
 
 // Smooth 60fps Physics 3D Dual-Dice Throw (Company Die + Zone Die)
@@ -468,7 +543,11 @@ function triggerSharkDiceRollAnimation(root, game, ctx) {
         hdrEl.innerHTML = `✨ ${ctx.escapeHtml(rollerName)} ${L(ctx, 'ทอยลูกเต๋า 3D ได้ผลลัพธ์แล้ว!', '3D 掷骰结果出炉！')}`;
       }
       if (footEl) {
-        footEl.textContent = L(ctx, '🏗️ ช่องสีทองบนผังเมืองพร้อมให้วางตึกแล้ว!', '🏗️ 城市地图金色高亮格已就绪！');
+        footEl.textContent = L(
+          ctx,
+          '🏗️ ช่องสีทองบนผังเมืองพร้อมให้วางตึกแล้ว! (👆 แตะที่ใดก็ได้เพื่อวางตึกทันที)',
+          '🏗️ 城市地图金色高亮格已就绪！（👆 点击任意处立即建楼）'
+        );
       }
       if (rarity === 'miracle' || rarity === 'rare') ctx.SFX?.rareHit?.();
       else if (rarity === 'danger') ctx.SFX?.dramaticSting?.();
@@ -480,7 +559,7 @@ function triggerSharkDiceRollAnimation(root, game, ctx) {
         c.classList.add('just-landed');
       });
 
-      const fadeWait = isDramatic ? 1350 : 1050;
+      const fadeWait = isDramatic ? 1050 : 800;
       stateObj.timers.push(
         setTimeout(() => {
           if (overlay.isConnected) {
@@ -1035,7 +1114,7 @@ export function renderSharkGame(root, snapshot, ctx) {
       }
       activePieceType = sharkChosenWildCompany;
     } else {
-      activePieceType = cf;
+      activePieceType = (game.buildingsLeft?.[cf] || 0) > 0 ? cf : null;
     }
   }
 
@@ -1122,31 +1201,35 @@ export function renderSharkGame(root, snapshot, ctx) {
     })
     .join('');
 
-  // Build 12x12 Real-Board Stepped-Diamond Grid HTML (with Active Rolled-Zone Spotlight & single-building rise animation!)
+  // Build 12x12 Real-Board Stepped-Diamond Grid HTML (with Active Rolled-Zone Spotlight & legacy 10x10 compat!)
+  const gridSize = Array.isArray(game.grid) && game.grid.length > 0 ? game.grid.length : S.GRID_SIZE;
+  const gridMid = Math.floor(gridSize / 2) - 1;
+  const gridCenter = (gridSize - 1) / 2;
+  const isPlaceTurn = Boolean(isMyAction && game.phase === 'place_building');
   const lastPl = game.lastPlacement;
   const rolledZone = game.phase === 'place_building' && game.lastRoll && !legalResult.fellBackToAnyZone ? game.lastRoll.zoneFace : null;
   const cellsHtml = [];
-  for (let r = 0; r < S.GRID_SIZE; r++) {
-    for (let c = 0; c < S.GRID_SIZE; c++) {
-      const zone = getCellZone(r, c);
+  for (let r = 0; r < gridSize; r++) {
+    for (let c = 0; c < gridSize; c++) {
+      const zone = getCellZone(r, c, gridSize);
       const val = game.grid[r][c];
       const legal = legalMap.get(`${r},${c}`);
       const isLast = Boolean(lastPl && lastPl.r === r && lastPl.c === c);
       const cid = analysis.compIdAt[r][c];
       const clusterSize = cid !== -1 ? analysis.components[cid].size : 1;
 
-      const dist = Math.hypot(r - 5.5, c - 5.5);
-      const ringCls = zone === 'shark' ? '' : dist < 4.3 ? 'ring-in' : dist < 6.1 ? 'ring-mid' : 'ring-out';
+      const dist = Math.hypot(r - gridCenter, c - gridCenter);
+      const ringCls = zone === 'shark' ? '' : dist < gridSize * 0.36 ? 'ring-in' : dist < gridSize * 0.51 ? 'ring-mid' : 'ring-out';
       const sbClasses = [];
       if (zone === 'shark') {
-        if (r === 0 || getCellZone(r - 1, c) !== 'shark') sbClasses.push('sb-t');
-        if (c === S.GRID_SIZE - 1 || getCellZone(r, c + 1) !== 'shark') sbClasses.push('sb-r');
-        if (r === S.GRID_SIZE - 1 || getCellZone(r + 1, c) !== 'shark') sbClasses.push('sb-b');
-        if (c === 0 || getCellZone(r, c - 1) !== 'shark') sbClasses.push('sb-l');
+        if (r === 0 || getCellZone(r - 1, c, gridSize) !== 'shark') sbClasses.push('sb-t');
+        if (c === gridSize - 1 || getCellZone(r, c + 1, gridSize) !== 'shark') sbClasses.push('sb-r');
+        if (r === gridSize - 1 || getCellZone(r + 1, c, gridSize) !== 'shark') sbClasses.push('sb-b');
+        if (c === 0 || getCellZone(r, c - 1, gridSize) !== 'shark') sbClasses.push('sb-l');
       }
       const qDivCls = [
-        zone !== 'shark' && c === 5 && getCellZone(r, 6) !== 'shark' ? 'qdiv-r' : '',
-        zone !== 'shark' && r === 5 && getCellZone(6, c) !== 'shark' ? 'qdiv-b' : '',
+        zone !== 'shark' && c === gridMid && getCellZone(r, gridMid + 1, gridSize) !== 'shark' ? 'qdiv-r' : '',
+        zone !== 'shark' && r === gridMid && getCellZone(gridMid + 1, c, gridSize) !== 'shark' ? 'qdiv-b' : '',
       ].filter(Boolean).join(' ');
 
       const isTakeoverCell = Boolean(legal && legal.swallowed.length > 0);
@@ -1158,9 +1241,9 @@ export function renderSharkGame(root, snapshot, ctx) {
           : '';
       cellsHtml.push(`
         <button type="button"
-          class="shark-cell zone-${zone} ${ringCls} ${sbClasses.join(' ')} ${qDivCls} ${val ? `has-tower tower-${val}` : ''} ${legal ? 'is-legal' : ''} ${isTakeoverCell ? 'is-takeover' : ''} ${isLast ? 'is-last-placed' : ''} ${isLast && isJustPlaced ? 'is-just-placed' : ''} ${isRolledZone ? 'is-rolled-zone' : ''} ${isDimmedZone ? 'is-dimmed-zone' : ''}"
+          class="shark-cell zone-${zone} ${ringCls} ${sbClasses.join(' ')} ${qDivCls} ${val ? `has-tower tower-${val}` : ''} ${legal ? 'is-legal' : isPlaceTurn ? 'is-not-legal' : ''} ${isTakeoverCell ? 'is-takeover' : ''} ${isLast ? 'is-last-placed' : ''} ${isLast && isJustPlaced ? 'is-just-placed' : ''} ${isRolledZone ? 'is-rolled-zone' : ''} ${isDimmedZone ? 'is-dimmed-zone' : ''}"
           data-shark-cell="${r},${c}"
-          ${legal ? '' : 'disabled'}>
+          ${legal ? '' : isPlaceTurn ? 'aria-disabled="true"' : 'disabled'}>
           ${numWatermark}
           ${val ? skyscraperSvg(val, clusterSize, ctx) : legal ? `<span class="shark-legal-dot">${isTakeoverCell ? '🦈' : '+'}</span>` : ''}
         </button>
@@ -1463,7 +1546,7 @@ export function renderSharkGame(root, snapshot, ctx) {
         ${wildPickerHtml}
         <div class="shark-board-stage">
           <div class="shark-grid-wrap">
-            <div class="shark-grid">${cellsHtml.join('')}</div>
+            <div class="shark-grid"${gridSize !== 12 ? ` style="grid-template-columns:repeat(${gridSize},1fr);grid-template-rows:repeat(${gridSize},1fr)"` : ''}>${cellsHtml.join('')}</div>
           </div>
           ${renderStockLadderHtml(game.prices, prevPricesSnapshot, priceChanged, companies, ctx)}
         </div>
@@ -1557,8 +1640,22 @@ export function renderSharkGame(root, snapshot, ctx) {
   root.querySelectorAll('[data-shark-cell]').forEach((btn) => {
     const key = btn.dataset.sharkCell;
     const sim = legalMap.get(key);
-    if (!sim) return;
-    btn.onmouseenter = () => {
+    if (!sim) {
+      if (isMyAction && game.phase === 'place_building') {
+        const [rr, cc] = key.split(',').map(Number);
+        btn.onclick = () => {
+          clearSharkDiceAnim();
+          ctx.SFX?.softDeny?.();
+          ctx.showToast?.(
+            explainIllegalSharkCell(game, rr, cc, activePieceType, companies, legalResult.fellBackToAnyZone, ctx),
+            true
+          );
+        };
+      }
+      return;
+    }
+    btn.onpointerenter = (ev) => {
+      if (ev.pointerType && ev.pointerType !== 'mouse') return;
       sharkHoveredMove = sim;
       clearHoverHighlights();
       // 1) Show translucent 2.5D ghost tower right inside hovered cell!
@@ -1602,18 +1699,22 @@ export function renderSharkGame(root, snapshot, ctx) {
 
       previewBar.innerHTML = `✨ (${sim.r + 1},${sim.c + 1}) • ${L(ctx, 'โบนัสตึก', '建楼奖')} <strong>+$${sim.bonus}K</strong>${divTxt}${totalTxt}${dParts.length ? ` • ${dParts.join(', ')}` : ''}${swTxt}`;
     };
-    btn.onmouseleave = () => {
+    btn.onpointerleave = (ev) => {
+      if (ev.pointerType && ev.pointerType !== 'mouse') return;
       if (sharkHoveredMove === sim) {
         clearHoverHighlights();
         if (previewBar) previewBar.innerHTML = defaultPreviewText;
       }
     };
-    btn.onclick = () => {
+    btn.onclick = async () => {
+      if (btn.dataset.submitting) return;
+      btn.dataset.submitting = '1';
       clearSharkDiceAnim();
       clearHoverHighlights();
       if (sim.swallowed.length > 0) ctx.SFX.sharkBite?.();
       else ctx.SFX.tilePlace?.();
-      ctx.sendAction({ type: 'place_building', r: sim.r, c: sim.c, pieceType: sim.pieceType });
+      const ok = await ctx.sendAction({ type: 'place_building', r: sim.r, c: sim.c, pieceType: sim.pieceType });
+      if (!ok && btn.isConnected) delete btn.dataset.submitting;
     };
   });
 

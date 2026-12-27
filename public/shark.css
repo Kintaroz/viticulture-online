@@ -703,6 +703,10 @@
   opacity: 0.55;
 }
 
+.shark-cell.is-not-legal {
+  cursor: not-allowed;
+}
+
 .shark-cell.is-legal {
   cursor: pointer;
   border-color: #fde047;
