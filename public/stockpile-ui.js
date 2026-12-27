@@ -5,6 +5,7 @@ const SP_COMP_META = {
     name: 'A-Bank',
     color: '#b45309',
     stripBg: '#f6dfad',
+    ink: '#78350f',
     icon: '🏦',
     img: '/assets/sp-card-amber.svg',
   },
@@ -12,6 +13,7 @@ const SP_COMP_META = {
     name: 'BlueChip',
     color: '#1d4ed8',
     stripBg: '#cfe6fa',
+    ink: '#1e3a8a',
     icon: '💻',
     img: '/assets/sp-card-blue.svg',
   },
@@ -19,6 +21,7 @@ const SP_COMP_META = {
     name: 'Crimson',
     color: '#b91c1c',
     stripBg: '#f8cbc2',
+    ink: '#7f1d1d',
     icon: '🛢️',
     img: '/assets/sp-card-crimson.svg',
   },
@@ -26,6 +29,7 @@ const SP_COMP_META = {
     name: 'Emerald',
     color: '#15803d',
     stripBg: '#cdeed7',
+    ink: '#14532d',
     icon: '🚂',
     img: '/assets/sp-card-emerald.svg',
   },
@@ -33,6 +37,7 @@ const SP_COMP_META = {
     name: 'Royal',
     color: '#7e22ce',
     stripBg: '#e2d2f0',
+    ink: '#581c87',
     icon: '💊',
     img: '/assets/sp-card-purple.svg',
   },
@@ -40,6 +45,7 @@ const SP_COMP_META = {
     name: 'Silver',
     color: '#0e7490',
     stripBg: '#d8e4ec',
+    ink: '#164e63',
     icon: '🚗',
     img: '/assets/sp-card-silver.svg',
   },
@@ -109,6 +115,29 @@ let spIntelPopupOpen = false;
 let spIntelAnimateOnce = false;
 let spIntelPopupTimer = null;
 
+// Big Auction Resolution Summary pop-up (after Demand completes)
+let spLastAuctionPopupKey = '';
+let spAuctionPopupOpen = false;
+let spAuctionAnimateOnce = false;
+
+// Step-by-step animated Market Reveal (end of round)
+const spRevealAnim = {
+  key: '',
+  active: false,
+  done: false,
+  currentIndex: -1,
+  revealedSet: new Set(),
+  displayPrices: {},
+  trailCells: {},
+  callouts: {},
+  timers: [],
+};
+
+function clearRevealTimers() {
+  for (const tid of spRevealAnim.timers) clearTimeout(tid);
+  spRevealAnim.timers = [];
+}
+
 // Phase 2 (Demand) per-pile custom bid toggle
 let spCustomBidPile = null;
 let spCustomBidAmt = 0;
@@ -130,6 +159,18 @@ export function resetStockpileUiState() {
   spIntelAnimateOnce = false;
   clearTimeout(spIntelPopupTimer);
   spIntelPopupTimer = null;
+  spLastAuctionPopupKey = '';
+  spAuctionPopupOpen = false;
+  spAuctionAnimateOnce = false;
+  clearRevealTimers();
+  spRevealAnim.key = '';
+  spRevealAnim.active = false;
+  spRevealAnim.done = false;
+  spRevealAnim.currentIndex = -1;
+  spRevealAnim.revealedSet = new Set();
+  spRevealAnim.displayPrices = {};
+  spRevealAnim.trailCells = {};
+  spRevealAnim.callouts = {};
   spCustomBidPile = null;
   spCustomBidAmt = 0;
   spSellDraft = {};
@@ -357,6 +398,316 @@ function renderPhaseStepper(phase, ctx) {
     .join('<span class="sp-step-sep">›</span>')}</div>`;
 }
 
+function buildForecastVisualHtml(cid, fr, game, { showForecast, isFlipping = false, callout = null }, ctx) {
+  if (!showForecast || !fr || fr.hidden) {
+    return `<div class="sp-forecast-card is-secret">
+      <img src="${SP_SPECIAL_ART.back}" alt="" />
+      <span class="sp-fc-q">?</span>
+    </div>`;
+  }
+  let fClass = '';
+  let fArrow = '';
+  let fText = fr.label || '?';
+  if (fr.isDiv) {
+    fClass = 'is-div';
+    fArrow = '$$';
+    fText = 'DIV';
+  } else if ((fr.delta || 0) > 0) {
+    fClass = 'is-up';
+    fArrow = '↗';
+  } else {
+    fClass = 'is-down';
+    fArrow = '↘';
+  }
+  if (fr.isPrivate) fClass += ' is-private';
+  if (isFlipping) fClass += ' is-flipping';
+
+  let insBadgeHtml = '';
+  const showHolders = game.phase === 'round_summary' || game.phase === 'gameover';
+  if (showHolders && Array.isArray(fr.insiderHolders)) {
+    if (fr.isPublic) {
+      insBadgeHtml = `<div class="sp-row-insiders"><span class="sp-row-ins-badge is-pub">🌐 ${L(ctx, 'สาธารณะ', '公开')}</span></div>`;
+    } else if (fr.insiderHolders.length > 0) {
+      insBadgeHtml = `<div class="sp-row-insiders"><span class="sp-row-ins-badge">🕵️ ${fr.insiderHolders.map((h) => ctx.escapeHtml(h.name)).join(', ')}</span></div>`;
+    } else {
+      insBadgeHtml = `<div class="sp-row-insiders"><span class="sp-row-ins-badge is-none">— ${L(ctx, 'ไม่มีคนรู้', '无人知')}</span></div>`;
+    }
+  }
+  const calloutHtml = callout ? `<div class="sp-reveal-callout ${callout.cls}">${callout.text}</div>` : '';
+
+  return `<div class="sp-forecast-wrap">
+    <div class="sp-forecast-card ${fClass}">
+      ${fr.isPrivate ? '<span class="sp-fc-eye">👁️</span>' : ''}
+      <span class="sp-fc-arrow">${fArrow}</span>
+      <span class="sp-fc-val">${fText}</span>
+    </div>
+    ${calloutHtml}
+    ${insBadgeHtml}
+  </div>`;
+}
+
+function renderAuctionSummaryModalHtml(au, game, ctx, animateOnce) {
+  if (!au || !Array.isArray(au.results)) return '';
+  const enterCls = animateOnce ? ' is-entering' : '';
+  const cardsHtml = au.results
+    .map((r) => {
+      const winner = r.winnerId ? game.players.find((p) => p.id === r.winnerId) : null;
+      const wColor = ctx.colorHex?.(r.winnerColor || winner?.color) || '#64748b';
+      const invMeta = r.winnerInvestorId ? SP_INVESTOR_META[r.winnerInvestorId] : null;
+      const avatar = r.winnerId
+        ? invMeta
+          ? `<img class="sp-au-avatar" src="${invMeta.img}" alt="" style="--p-col:${wColor}" />`
+          : `<span class="sp-au-monogram" style="--p-col:${wColor}">${ctx.escapeHtml((r.winnerName || 'P')[0].toUpperCase())}</span>`
+        : `<span class="sp-au-monogram is-unclaimed">—</span>`;
+
+      const prizePills = r.winnerId
+        ? `<div class="sp-au-paid-row">
+            <span class="sp-au-paid-badge">🔨 ${L(ctx, `จ่าย $${r.paidAmount}k`, `实付 $${r.paidAmount}k`)}</span>
+            ${r.discounted ? `<span class="sp-au-disc-badge">🏷️ -$1k</span>` : ''}
+            ${r.totalFeePaid > 0 ? `<span class="sp-au-fee-badge">💸 -$${r.totalFeePaid}k</span>` : ''}
+          </div>`
+        : `<span class="sp-au-unclaimed-tag">${L(ctx, 'ไม่มีคนประมูล (ลงกองทิ้ง)', '无人竞拍（弃置）')}</span>`;
+
+      const items = (r.cards || [])
+        .map((c) => {
+          const info = describeCardMeta({ ...c, faceUp: true }, ctx);
+          const comp = c.companyId ? SP_COMP_META[c.companyId] : null;
+          const bg = comp ? comp.stripBg : c.kind === 'boom' ? '#dcfce7' : c.kind === 'bust' ? '#fee2e2' : '#f1f5f9';
+          const ink = comp ? comp.ink : c.kind === 'boom' ? '#14532d' : c.kind === 'bust' ? '#7f1d1d' : '#1e293b';
+          const bdr = comp ? comp.color : info.color;
+          const secretTag = c.wasFaceDown
+            ? `<span class="sp-secret-reveal-pill">🔓 ${L(ctx, 'ลับ', '暗牌')}</span>`
+            : '';
+          const valBadge = c.kind === 'stock' ? '' : `<strong class="sp-au-item-val">${info.val}</strong>`;
+          return `<div class="sp-auction-card-item" style="--ac-bg:${bg};--ac-ink:${ink};--ac-bdr:${bdr}">
+            <div class="sp-au-item-left">
+              ${c.kind === 'stock' ? `<img class="sp-au-item-logo" src="${info.art}" alt="" />` : `<span class="sp-au-item-ico">${info.icon}</span>`}
+              <span class="sp-au-item-name">${c.kind === 'stock' ? `${info.icon} ${info.title}` : info.title}</span>
+            </div>
+            <div class="sp-au-item-right">
+              ${valBadge}
+              ${secretTag}
+            </div>
+          </div>`;
+        })
+        .join('');
+
+      return `<div class="sp-auction-pile-res ${r.winnerId ? '' : 'is-unclaimed'}" style="--w-col:${wColor}">
+        <div class="sp-auction-res-hdr">
+          <div class="sp-au-who">
+            ${avatar}
+            <div style="min-width:0">
+              <div class="sp-au-pile-num">${L(ctx, `กองที่ ${r.pileIdx + 1}`, `第 ${r.pileIdx + 1} 堆`)}</div>
+              <div class="sp-au-winner-name">${r.winnerId ? ctx.escapeHtml(r.winnerName) : L(ctx, 'ไม่มีผู้ชนะ', '无人中标')}</div>
+            </div>
+          </div>
+          ${prizePills}
+        </div>
+        <div class="sp-auction-cards-list">${items}</div>
+      </div>`;
+    })
+    .join('');
+
+  return `<div class="sp-auction-backdrop${enterCls}" id="sp-auction-summary-backdrop">
+    <div class="sp-auction-card${enterCls}" role="dialog" aria-modal="true">
+      <div class="sp-auction-hdr">
+        <div>
+          <h3>🔨 ${L(ctx, `สรุปผลการประมูลกองหุ้น — รอบที่ ${au.round}`, `竞拍结果汇总 — 第 ${au.round} 轮`)}</h3>
+          <p>${L(ctx, 'เปิดเผยการ์ดที่คว่ำไว้ครบทุกใบ ใครได้กองไหนไปครองเช็กได้ทันทีด้านล่าง', '已揭晓全部暗置筹码，查看各位玩家斩获的股堆详情')}</p>
+        </div>
+      </div>
+      <div class="sp-auction-grid">${cardsHtml}</div>
+      <div class="sp-auction-footer">
+        <button type="button" class="btn btn-primary btn-lg" id="sp-auction-ok">✓ ${L(ctx, 'รับทราบ ดำเนินการต่อ', '知道了，继续游戏')}</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function applyRevealDomFrame(root, game, ctx) {
+  const stageTxt = root.querySelector('#sp-reveal-progress-txt');
+  const results = game.roundSummary?.forecastResults || [];
+  if (stageTxt) {
+    if (spRevealAnim.active && spRevealAnim.currentIndex >= 0 && spRevealAnim.currentIndex < SP_COMP_ORDER.length) {
+      const curCid = SP_COMP_ORDER[spRevealAnim.currentIndex];
+      const cm = SP_COMP_META[curCid];
+      stageTxt.innerHTML = `📢 ${L(ctx, `กำลังเฉลยรอบที่ ${game.round}:`, `正在揭晓第 ${game.round} 轮：`)} <strong>${cm.icon} ${cm.name}</strong> (${spRevealAnim.currentIndex + 1}/6)`;
+    } else if (spRevealAnim.done) {
+      stageTxt.innerHTML = `✅ ${L(ctx, `เฉลยตลาดหุ้นรอบที่ ${game.round} ครบทั้ง 6 บริษัทแล้ว!`, `第 ${game.round} 轮 6 家公司全部揭晓！`)}`;
+    }
+  }
+
+  for (let i = 0; i < SP_COMP_ORDER.length; i += 1) {
+    const cid = SP_COMP_ORDER[i];
+    const row = root.querySelector(`.sp-track-row[data-sp-company="${cid}"]`);
+    if (!row) continue;
+    const fr = results.find((x) => x.companyId === cid);
+    const curPrice = spRevealAnim.displayPrices[cid] ?? game.prices[cid];
+    const trails = spRevealAnim.trailCells[cid] || {};
+    const isRev = spRevealAnim.revealedSet.has(cid);
+    const isCur = spRevealAnim.active && spRevealAnim.currentIndex === i;
+
+    row.classList.toggle('is-revealing', isCur);
+    const pSpan = row.querySelector('.sp-track-price-val');
+    if (pSpan) pSpan.textContent = `$${curPrice}k`;
+
+    row.querySelectorAll('.sp-cell[data-sp-val]').forEach((cEl) => {
+      const v = Number(cEl.getAttribute('data-sp-val'));
+      cEl.classList.toggle('is-active', v === curPrice);
+      cEl.classList.toggle('is-trail-up', trails[v] === 'up');
+      cEl.classList.toggle('is-trail-down', trails[v] === 'down');
+    });
+
+    const rightSlot = row.querySelector('.sp-track-right-slot');
+    if (rightSlot) {
+      const callout = spRevealAnim.callouts[cid] || null;
+      const calloutKey = callout ? callout.text : '';
+      const wasShown = rightSlot.dataset.revDone === '1';
+      if (isRev && !wasShown) {
+        rightSlot.dataset.revDone = '1';
+        rightSlot.dataset.calloutKey = calloutKey;
+        rightSlot.innerHTML = buildForecastVisualHtml(cid, fr, game, { showForecast: true, isFlipping: true, callout }, ctx);
+      } else if (isRev && calloutKey && rightSlot.dataset.calloutKey !== calloutKey) {
+        rightSlot.dataset.calloutKey = calloutKey;
+        rightSlot.querySelector('.sp-reveal-callout')?.remove();
+        const cDiv = document.createElement('div');
+        cDiv.className = `sp-reveal-callout ${callout.cls}`;
+        cDiv.textContent = callout.text;
+        rightSlot.querySelector('.sp-forecast-wrap')?.appendChild(cDiv);
+      }
+    }
+  }
+}
+
+function startMarketRevealAnimation(root, snapshot, ctx, revealKey) {
+  const game = snapshot.game;
+  const results = game.roundSummary?.forecastResults || [];
+  clearRevealTimers();
+
+  spRevealAnim.key = revealKey;
+  spRevealAnim.active = true;
+  spRevealAnim.done = false;
+  spRevealAnim.currentIndex = -1;
+  spRevealAnim.revealedSet = new Set();
+  spRevealAnim.displayPrices = {};
+  spRevealAnim.trailCells = {};
+  spRevealAnim.callouts = {};
+
+  for (const fr of results) {
+    spRevealAnim.displayPrices[fr.companyId] = fr.beforePrice;
+    spRevealAnim.trailCells[fr.companyId] = {};
+  }
+
+  spAuctionPopupOpen = false;
+  spIntelPopupOpen = false;
+  clearTimeout(spIntelPopupTimer);
+  spIntelPopupTimer = null;
+  spMobTab = 'board';
+
+  const guardAlive = () => document.body.contains(root) && spRevealAnim.key === revealKey && spRevealAnim.active;
+
+  let tCursor = 260;
+  results.forEach((fr, idx) => {
+    const cid = fr.companyId;
+    const targetCell = fr.isDiv ? fr.beforePrice : Math.max(0, Math.min(11, fr.rawAfter));
+    const stepDir = targetCell > fr.beforePrice ? 1 : targetCell < fr.beforePrice ? -1 : 0;
+    const stepsCount = Math.abs(targetCell - fr.beforePrice);
+    const hasBounce = fr.event?.kind === 'split' || fr.event?.kind === 'bankrupt';
+
+    // Step A: Highlight row + Flip 3D Forecast Card
+    spRevealAnim.timers.push(setTimeout(() => {
+      if (!guardAlive()) return;
+      spRevealAnim.currentIndex = idx;
+      spRevealAnim.revealedSet.add(cid);
+      ctx.SFX?.cardFlip?.();
+      applyRevealDomFrame(root, game, ctx);
+    }, tCursor));
+
+    // Step B: Move price marker cell-by-cell
+    let stepAt = tCursor + 180;
+    for (let s = 1; s <= stepsCount; s += 1) {
+      const prevCell = fr.beforePrice + stepDir * (s - 1);
+      const nextCell = fr.beforePrice + stepDir * s;
+      spRevealAnim.timers.push(setTimeout(() => {
+        if (!guardAlive()) return;
+        spRevealAnim.trailCells[cid][prevCell] = stepDir > 0 ? 'up' : 'down';
+        spRevealAnim.displayPrices[cid] = nextCell;
+        applyRevealDomFrame(root, game, ctx);
+      }, stepAt));
+      stepAt += 105;
+    }
+
+    // Step C: Arrival SFX + Callout + Bounce reset on Split/Bankrupt
+    spRevealAnim.timers.push(setTimeout(() => {
+      if (!guardAlive()) return;
+      if (fr.event?.kind === 'split') {
+        spRevealAnim.callouts[cid] = { text: '💥 SPLIT ×2 → $6k!', cls: 'is-split' };
+        ctx.SFX?.fanfare?.();
+      } else if (fr.event?.kind === 'bankrupt') {
+        spRevealAnim.callouts[cid] = { text: '💀 ล้มละลาย → $5k', cls: 'is-bankrupt' };
+        ctx.SFX?.bustDrop?.();
+      } else if (fr.isDiv) {
+        const payNote = (fr.payouts || []).length ? ` 💰` : '';
+        spRevealAnim.callouts[cid] = { text: `💰 DIV +$2k+${payNote}`, cls: 'is-div' };
+        ctx.SFX?.cashRegister?.() || ctx.SFX?.coin?.();
+      } else if ((fr.delta || 0) > 0) {
+        spRevealAnim.callouts[cid] = { text: `${fr.label} ▲`, cls: 'is-up' };
+        ctx.SFX?.stockBell?.();
+      } else {
+        spRevealAnim.callouts[cid] = { text: `${fr.label} ▼`, cls: 'is-down' };
+        ctx.SFX?.bustDrop?.();
+      }
+      applyRevealDomFrame(root, game, ctx);
+    }, stepAt));
+
+    if (hasBounce) {
+      spRevealAnim.timers.push(setTimeout(() => {
+        if (!guardAlive()) return;
+        spRevealAnim.displayPrices[cid] = fr.afterPrice;
+        applyRevealDomFrame(root, game, ctx);
+      }, stepAt + 260));
+    }
+
+    tCursor = stepAt + (hasBounce ? 260 : 0) + 260;
+  });
+
+  // Step D: Finish animation -> reveal Round Summary modal
+  spRevealAnim.timers.push(setTimeout(() => {
+    if (!guardAlive()) return;
+    clearRevealTimers();
+    spRevealAnim.active = false;
+    spRevealAnim.done = true;
+    spRevealAnim.currentIndex = -1;
+    renderStockpileGame(root, snapshot, ctx);
+    openModalIfNeeded(game, snapshot, ctx, true);
+  }, tCursor + 350));
+}
+
+function skipMarketReveal(root, snapshot, ctx) {
+  const game = snapshot.game;
+  const results = game.roundSummary?.forecastResults || [];
+  clearRevealTimers();
+  spRevealAnim.active = false;
+  spRevealAnim.done = true;
+  spRevealAnim.currentIndex = -1;
+  spRevealAnim.callouts = {};
+  for (const fr of results) {
+    spRevealAnim.revealedSet.add(fr.companyId);
+    spRevealAnim.displayPrices[fr.companyId] = fr.afterPrice;
+    spRevealAnim.trailCells[fr.companyId] = {};
+  }
+  renderStockpileGame(root, snapshot, ctx);
+  openModalIfNeeded(game, snapshot, ctx, true);
+}
+
+function replayMarketReveal(root, snapshot, ctx) {
+  ctx.closeModal?.();
+  clearRevealTimers();
+  spRevealAnim.key = '';
+  spRevealAnim.active = false;
+  spRevealAnim.done = false;
+  renderStockpileGame(root, snapshot, ctx);
+}
 function openModalIfNeeded(game, snapshot, ctx, force = false) {
   if (game.phase !== 'round_summary' && game.phase !== 'gameover') return;
   const key = `sp:${game.phase}:${game.round}:${game.winnerIds?.join(',') || ''}`;
@@ -372,18 +723,56 @@ function openModalIfNeeded(game, snapshot, ctx, force = false) {
     const sum = game.roundSummary || {};
     const fRows = (sum.forecastResults || [])
       .map((fr) => {
-        const m = SP_COMP_META[fr.companyId] || { icon: '', name: fr.companyId };
+        const m = SP_COMP_META[fr.companyId] || { icon: '', name: fr.companyId, stripBg: '#f1f5f9', color: '#475569', ink: '#0f172a' };
+        const priceMove = fr.isDiv
+          ? `$${fr.afterPrice}k`
+          : `$${fr.beforePrice}k → $${fr.afterPrice}k`;
         const ev = fr.event?.kind === 'split'
-          ? ` • 💥 SPLIT! (×2 → $6k)`
+          ? ` 💥 SPLIT! (×2)`
           : fr.event?.kind === 'bankrupt'
-            ? ` • 💀 BANKRUPT! (→ $5k)`
+            ? ` 💀 ล้มละลาย!`
             : '';
-        return `<div style="display:flex;justify-content:space-between;padding:4px 8px;border-radius:6px;background:rgba(15,23,42,0.08);margin-bottom:4px;font-size:0.84rem">
-          <span><strong>${m.icon} ${m.name}</strong></span>
-          <span><strong>${fr.label}</strong>${ev}</span>
+        const whoBadge = fr.isPublic
+          ? `<span class="sp-sum-who is-pub">🌐 ${L(ctx, 'สาธารณะ', '公开')}</span>`
+          : (fr.insiderHolders || []).length
+            ? `<span class="sp-sum-who">🕵️ ${fr.insiderHolders.map((h) => ctx.escapeHtml(h.name)).join(', ')}</span>`
+            : `<span class="sp-sum-who is-none">${L(ctx, 'ไม่มีคนรู้', '无人知')}</span>`;
+        return `<div class="sp-sum-forecast-row" style="--strip-bg:${m.stripBg};--sp-color:${m.color};--sp-ink:${m.ink}">
+          <span class="sp-sum-comp"><strong>${m.icon} ${m.name}</strong></span>
+          <span class="sp-sum-move">${priceMove} · <strong>${fr.label}</strong>${ev}</span>
+          ${whoBadge}
         </div>`;
       })
       .join('');
+
+    const insRevealsHtml = (sum.insiderReveals || []).length
+      ? `<div class="sp-sum-insiders-sec">
+          <strong>🕵️ ${L(ctx, 'เฉลยข้อมูลวงในของแต่ละคนในรอบนี้:', '本轮各位玩家的秘密情报揭晓：')}</strong>
+          <div class="sp-sum-insiders-grid">
+            ${sum.insiderReveals
+              .map((ir) => {
+                const pCol = ctx.colorHex?.(ir.color) || '#64748b';
+                const inv = ir.investorId ? SP_INVESTOR_META[ir.investorId] : null;
+                const compBadges = (ir.companies || []).length
+                  ? ir.companies
+                      .map((c) => {
+                        const cm = SP_COMP_META[c.companyId] || { icon: '', name: c.companyId, stripBg: '#f1f5f9', color: '#475569', ink: '#0f172a' };
+                        return `<span class="sp-sum-ins-comp" style="--strip-bg:${cm.stripBg};--sp-color:${cm.color};--sp-ink:${cm.ink}">${cm.icon} ${cm.name} <strong>${c.label}</strong></span>`;
+                      })
+                      .join('')
+                  : `<span class="muted-label">${L(ctx, 'ไม่มี', '无')}</span>`;
+                return `<div class="sp-sum-insider-card">
+                  <div class="sp-sum-ins-player">
+                    <span class="color-dot" style="background:${pCol}"></span>
+                    <span>${inv ? `${inv.icon} ` : ''}<strong>${ctx.escapeHtml(ir.playerName)}</strong></span>
+                  </div>
+                  <div class="sp-sum-ins-list">${compBadges}</div>
+                </div>`;
+              })
+              .join('')}
+          </div>
+        </div>`
+      : '';
 
     const standings = sum.standings || [];
     const winNames = standings.filter((s) => game.winnerIds?.includes(s.id)).map((s) => s.name).join(', ');
@@ -396,9 +785,10 @@ function openModalIfNeeded(game, snapshot, ctx, force = false) {
 
     body.innerHTML = `
       ${isOver ? `<p style="font-size:1rem;margin-bottom:8px">🎉 ${L(ctx, 'ผู้ชนะ:', '冠军：')} <strong>${ctx.escapeHtml(winNames)}</strong></p>` : ''}
-      <div style="margin-bottom:8px"><strong>${L(ctx, 'ผลการเปิดข่าวพยากรณ์:', '本轮预测揭晓：')}</strong>${fRows}</div>
+      <div style="margin-bottom:8px"><strong>📊 ${L(ctx, 'ผลการเปิดข่าวพยากรณ์ (6 บริษัท):', '6家公司预测结果揭晓：')}</strong>${fRows}</div>
+      ${insRevealsHtml}
       ${majHtml}
-      <table style="width:100%;border-collapse:collapse;font-size:0.85rem;margin-top:6px">
+      <table style="width:100%;border-collapse:collapse;font-size:0.85rem;margin-top:8px">
         <thead><tr style="border-bottom:2px solid #cbd5e1;text-align:left">
           <th style="padding:5px">${L(ctx, 'ผู้เล่น', '玩家')}</th>
           <th style="padding:5px;text-align:right">${L(ctx, 'เงินสด', '现金')}</th>
@@ -420,6 +810,16 @@ function openModalIfNeeded(game, snapshot, ctx, force = false) {
         </tbody>
       </table>
     `;
+
+    const replayBtn = document.createElement('button');
+    replayBtn.type = 'button';
+    replayBtn.className = 'btn btn-outline';
+    replayBtn.textContent = L(ctx, '🎬 ดูอนิเมชันเฉลยอีกครั้ง', '🎬 重播揭晓动画');
+    replayBtn.onclick = () => {
+      const rootEl = document.querySelector('#stockpile-game-view');
+      if (rootEl) replayMarketReveal(rootEl, snapshot, ctx);
+    };
+    footer.appendChild(replayBtn);
 
     if (!isOver && snapshot.viewerRole !== 'spectator') {
       const btn = document.createElement('button');
@@ -551,7 +951,7 @@ export function renderStockpileGame(root, snapshot, ctx) {
 
   // Trigger round-start Insider Intel Pop-up once per round (flicker-free)
   const intelKey = `${snapshot.code}:${game.round}`;
-  if (!isSpec && self && (self.privateForecasts?.length || 0) > 0 && game.phase !== 'gameover' && spLastIntelPopupKey !== intelKey) {
+  if (!isSpec && self && (self.privateForecasts?.length || 0) > 0 && game.phase === 'supply' && spLastIntelPopupKey !== intelKey) {
     spLastIntelPopupKey = intelKey;
     spIntelPopupOpen = true;
     spIntelAnimateOnce = true;
@@ -561,6 +961,37 @@ export function renderStockpileGame(root, snapshot, ctx) {
       spIntelAnimateOnce = false;
       root.querySelector('#sp-intel-backdrop')?.remove();
     }, 5500);
+  }
+
+  // Trigger Big Auction Summary Pop-up once per round right after Demand resolves
+  const auctionKey = `${snapshot.code}:au:${game.round}`;
+  const hasAuctionSummary = Boolean(game.lastAuctionSummary?.round === game.round && (game.phase === 'action' || game.phase === 'selling'));
+  if (hasAuctionSummary && spLastAuctionPopupKey !== auctionKey) {
+    spLastAuctionPopupKey = auctionKey;
+    spAuctionPopupOpen = true;
+    spAuctionAnimateOnce = true;
+    spIntelPopupOpen = false;
+    clearTimeout(spIntelPopupTimer);
+    spIntelPopupTimer = null;
+  }
+
+  // Step-by-step Animated Market Reveal on entering round_summary or gameover
+  const isRevealView = (game.phase === 'round_summary' || game.phase === 'gameover') && (game.roundSummary?.forecastResults?.length === 6);
+  const revealKey = isRevealView ? `${snapshot.code}:reveal:${game.round}` : '';
+  let justStartedReveal = false;
+  if (isRevealView) {
+    spAuctionPopupOpen = false;
+    spIntelPopupOpen = false;
+    clearTimeout(spIntelPopupTimer);
+    spIntelPopupTimer = null;
+    if (spRevealAnim.key !== revealKey) {
+      justStartedReveal = true;
+    }
+  } else if (spRevealAnim.key) {
+    clearRevealTimers();
+    spRevealAnim.key = '';
+    spRevealAnim.active = false;
+    spRevealAnim.done = false;
   }
 
   const isMySupply = !isSpec && game.phase === 'supply' && !self.supplyDone && (self.supplyHand?.length || 0) === 2;
@@ -617,8 +1048,11 @@ export function renderStockpileGame(root, snapshot, ctx) {
       const avatarHtml = inv
         ? `<img class="sp-inv-avatar" src="${inv.img}" alt="" style="--p-col:${dotColor}" />`
         : `<span class="sp-inv-monogram" style="--p-col:${dotColor}">${ctx.escapeHtml((p.name || 'P')[0].toUpperCase())}</span>`;
-      const holdBrief = SP_COMP_ORDER.filter((c) => p.holdings[c] > 0)
-        .map((c) => `<span class="sp-p-hchip" style="--mc-color:${SP_COMP_META[c].color}">${SP_COMP_META[c].icon}${p.holdings[c]}</span>`)
+      const holdBrief = SP_COMP_ORDER.filter((c) => (p.holdings[c] || 0) > 0)
+        .map((c) => {
+          const m = SP_COMP_META[c];
+          return `<span class="sp-p-hchip" data-sp-hover-comp="${c}" style="--mc-color:${m.color};--strip-bg:${m.stripBg};--mc-ink:${m.ink}" title="${m.name} ×${p.holdings[c]}">${m.icon} ${m.name} ×${p.holdings[c]}</span>`;
+        })
         .join('');
       return `<div class="sp-player-card ${isTurn ? 'is-turn' : ''} ${p.id === self?.id ? 'is-me' : ''}" data-player-id="${p.id}">
         ${avatarHtml}
@@ -751,7 +1185,10 @@ export function renderStockpileGame(root, snapshot, ctx) {
     phaseBannerHtml = `<div class="sp-action-box is-compact-banner">
       <div class="sp-action-hdr">
         <span>⚡ ${L(ctx, '3. ใช้การ์ดข่าวด่วน:', '3. 使用事件卡：')} <strong>${card.kind === 'boom' ? '🚀 BOOM (+2)' : '💣 BUST (-2)'}</strong> — ${L(ctx, 'แตะเลือกบริษัทบนตารางราคาด้านล่างทันที!', '直接点击下方对应公司行即可生效！')}</span>
-        <span class="sp-pill">${L(ctx, `เหลือ ${self.actionCards.length} ใบ`, `剩余 ${self.actionCards.length} 张`)}</span>
+        <div class="sp-row-btns">
+          ${hasAuctionSummary ? `<button type="button" class="btn btn-sm btn-outline" id="sp-reopen-auction">📦 ${L(ctx, 'ดูสรุปผลประมูลรอบนี้', '查看本轮竞拍结果')}</button>` : ''}
+          <span class="sp-pill">${L(ctx, `เหลือ ${self.actionCards.length} ใบ`, `剩余 ${self.actionCards.length} 张`)}</span>
+        </div>
       </div>
     </div>`;
   } else if (isMySell) {
@@ -767,7 +1204,10 @@ export function renderStockpileGame(root, snapshot, ctx) {
     phaseBannerHtml = `<div class="sp-action-box${ringCls('selling-box')}">
       <div class="sp-action-hdr">
         <span>💵 ${L(ctx, '4. ช่วงขายหุ้น — เลือกขายทำกำไร/หนีหุ้นร่วงก่อนเปิดข่าว!', '4. 出售阶段 — 趁预测揭晓前高抛或避险！')}</span>
-        <button type="button" class="btn btn-primary" id="sp-submit-sell">✓ ${totalProceeds > 0 ? L(ctx, `ยืนยันขายรับ +$${totalProceeds + sharkBonus}k`, `确认卖出 +$${totalProceeds + sharkBonus}k`) : L(ctx, 'ถือหุ้นทั้งหมด (ไม่ขาย)', '全部持有（不卖）')}</button>
+        <div class="sp-row-btns">
+          ${hasAuctionSummary ? `<button type="button" class="btn btn-sm btn-outline" id="sp-reopen-auction">📦 ${L(ctx, 'ดูสรุปผลประมูลรอบนี้', '查看本轮竞拍结果')}</button>` : ''}
+          <button type="button" class="btn btn-primary" id="sp-submit-sell">✓ ${totalProceeds > 0 ? L(ctx, `ยืนยันขายรับ +$${totalProceeds + sharkBonus}k`, `确认卖出 +$${totalProceeds + sharkBonus}k`) : L(ctx, 'ถือหุ้นทั้งหมด (ไม่ขาย)', '全部持有（不卖）')}</button>
+        </div>
       </div>
       ${ownedComps.length === 0
         ? `<div style="font-size:0.84rem;color:#cbd5e1">${L(ctx, 'คุณยังไม่มีหุ้นในพอร์ตตอนนี้ กดยืนยันเพื่อเปิดข่าวพยากรณ์ได้เลยครับ', '当前暂无持股，点击右侧按钮直接进入结算')}</div>`
@@ -788,7 +1228,7 @@ export function renderStockpileGame(root, snapshot, ctx) {
               }
               return `<div class="sp-sell-card" style="--sp-color:${m.color}">
                 <div class="sp-sell-top">
-                  <div class="sp-sell-who"><img class="sp-sell-thumb" src="${m.img}" alt="" /><strong>${m.name} ($${p}k)</strong></div>
+                  <div class="sp-sell-who"><img class="sp-sell-thumb" src="${m.img}" alt="" /><strong>${m.icon} ${m.name} ($${p}k)</strong></div>
                   <span>×${qty} ($${qty * p}k)</span>
                 </div>
                 ${warn}
@@ -802,85 +1242,93 @@ export function renderStockpileGame(root, snapshot, ctx) {
             })
             .join('')}</div>`}
     </div>`;
+  } else if (hasAuctionSummary) {
+    phaseBannerHtml = `<div class="sp-action-box is-compact-banner">
+      <div class="sp-action-hdr">
+        <span>⏳ ${turnText}</span>
+        <button type="button" class="btn btn-sm btn-outline" id="sp-reopen-auction">📦 ${L(ctx, 'ดูสรุปผลประมูลรอบนี้', '查看本轮竞拍结果')}</button>
+      </div>
+    </div>`;
   } else if (game.phase === 'round_summary' && !isSpec) {
+    const revSum = game.roundSummary?.insiderReveals || [];
+    const insBarHtml = revSum.length
+      ? `<div class="sp-inline-insiders">${revSum
+          .map((ir) => {
+            const cText = (ir.companies || []).map((c) => `${SP_COMP_META[c.companyId]?.icon || ''} ${SP_COMP_META[c.companyId]?.name || c.companyId} ${c.label}`).join(', ') || '—';
+            return `<span class="sp-inline-ins-chip"><span class="color-dot" style="background:${ctx.colorHex?.(ir.color) || '#64748b'}"></span> <strong>${ctx.escapeHtml(ir.playerName)}:</strong> ${ctx.escapeHtml(cText)}</span>`;
+          })
+          .join('')}</div>`
+      : '';
     phaseBannerHtml = `<div class="sp-action-box${ringCls('summary-box')}">
       <div class="sp-action-hdr"><span>📊 ${L(ctx, `สรุปผลพยากรณ์รอบที่ ${game.round}/${game.totalRounds} เรียบร้อยแล้ว`, `第 ${game.round}/${game.totalRounds} 轮预测已结算`)}</span></div>
+      ${insBarHtml}
       <div class="sp-row-btns">
         <button type="button" class="btn btn-primary" id="sp-inline-next-round">▶ ${L(ctx, 'เริ่มรอบถัดไป', '开始下一轮')}</button>
         <button type="button" class="btn btn-outline" id="sp-inline-open-summary">📊 ${L(ctx, 'ดูสรุปผลรอบ', '查看结算')}</button>
+        <button type="button" class="btn btn-outline" id="sp-replay-reveal">🎬 ${L(ctx, 'ดูอนิเมชันเฉลยอีกครั้ง', '重播揭晓动画')}</button>
       </div>
     </div>`;
   } else if (game.phase === 'gameover') {
     phaseBannerHtml = `<div class="sp-action-box">
       <div class="sp-action-hdr"><span>🏆 ${L(ctx, 'จบเกม Stockpile แล้ว!', 'Stockpile 已结束！')}</span>
-      <button type="button" class="btn btn-primary" id="sp-inline-open-summary">🏆 ${L(ctx, 'ดูสรุปผลผู้ชนะ', '查看冠军榜')}</button></div>
+      <div class="sp-row-btns">
+        <button type="button" class="btn btn-outline" id="sp-replay-reveal">🎬 ${L(ctx, 'ดูอนิเมชันเฉลยรอบสุดท้าย', '重播最终揭晓动画')}</button>
+        <button type="button" class="btn btn-primary" id="sp-inline-open-summary">🏆 ${L(ctx, 'ดูสรุปผลผู้ชนะ', '查看冠军榜')}</button>
+      </div></div>
     </div>`;
   }
 
-  // Authentic Pastel Stock Price Board + Black Ring Markers + Mini Forecast Cards
+  // Authentic Pastel Stock Price Board + Black Ring Markers + Animated Market Reveal
   const activeCard = isMyAction ? self.actionCards[0] : null;
-  const tracksHtml = SP_COMP_ORDER.map((cid) => {
-    const m = SP_COMP_META[cid];
-    const price = game.prices[cid] || 5;
-    const f = game.forecasts[cid];
-    let fClass = '';
-    let fArrow = '';
-    let fText = '?';
-    if (f && !f.hidden) {
-      if (f.isDiv) {
-        fClass = 'is-div';
-        fArrow = '$$';
-        fText = 'DIV';
-      } else if (f.delta > 0) {
-        fClass = 'is-up';
-        fArrow = '↗';
-        fText = f.label;
-      } else {
-        fClass = 'is-down';
-        fArrow = '↘';
-        fText = f.label;
-      }
-      if (f.isPrivate) fClass += ' is-private';
-    } else {
-      fClass = 'is-secret';
-    }
+  const useRevealSnapshot = isRevealView && spRevealAnim.key === revealKey && (spRevealAnim.active || justStartedReveal);
+  const forecastMap = {};
+  for (const fr of game.roundSummary?.forecastResults || []) forecastMap[fr.companyId] = fr;
 
-    const cells = [`<div class="sp-cell is-bankrupt" title="${L(ctx, 'ล้มละลาย ($0 → ริบหุ้น & รีเซ็ต $5k)', '破产')}">🗑️</div>`];
+  const tracksHtml = SP_COMP_ORDER.map((cid, idx) => {
+    const m = SP_COMP_META[cid];
+    const fr = forecastMap[cid] || game.forecasts[cid];
+    const displayPrice = useRevealSnapshot
+      ? (justStartedReveal ? (fr?.beforePrice ?? game.prices[cid]) : (spRevealAnim.displayPrices[cid] ?? game.prices[cid]))
+      : (game.prices[cid] || 5);
+    const trails = useRevealSnapshot && !justStartedReveal ? (spRevealAnim.trailCells[cid] || {}) : {};
+    const callout = useRevealSnapshot && !justStartedReveal ? (spRevealAnim.callouts[cid] || null) : null;
+    const isRev = useRevealSnapshot
+      ? (!justStartedReveal && spRevealAnim.revealedSet.has(cid))
+      : Boolean(fr && !fr.hidden);
+    const isCurRow = useRevealSnapshot && !justStartedReveal && spRevealAnim.active && spRevealAnim.currentIndex === idx;
+
+    const cells = [
+      `<div class="sp-cell is-bankrupt ${0 === displayPrice ? 'is-active' : ''} ${trails[0] === 'down' ? 'is-trail-down' : ''}" data-sp-val="0" title="${L(ctx, 'ล้มละลาย ($0 → ริบหุ้น & รีเซ็ต $5k)', '破产')}">🗑️</div>`,
+    ];
     for (let v = 1; v <= 10; v += 1) {
-      cells.push(`<div class="sp-cell ${v === price ? 'is-active' : ''}"><span>${v}</span></div>`);
+      const trCls = trails[v] === 'up' ? ' is-trail-up' : trails[v] === 'down' ? ' is-trail-down' : '';
+      cells.push(`<div class="sp-cell ${v === displayPrice ? 'is-active' : ''}${trCls}" data-sp-val="${v}"><span>${v}</span></div>`);
     }
-    cells.push(`<div class="sp-cell is-split" title="${L(ctx, 'แตกพาร์ (11+ → หุ้น ×2 & รีเซ็ต $6k)', '拆股 ×2')}">💲</div>`);
+    cells.push(
+      `<div class="sp-cell is-split ${11 === displayPrice ? 'is-active' : ''} ${trails[11] === 'up' ? 'is-trail-up' : ''}" data-sp-val="11" title="${L(ctx, 'แตกพาร์ (11+ → หุ้น ×2 & รีเซ็ต $6k)', '拆股 ×2')}">💲</div>`
+    );
 
     let actionImpactHtml = '';
     if (activeCard) {
-      const nxtRaw = price + activeCard.delta;
+      const nxtRaw = (game.prices[cid] || 5) + activeCard.delta;
       if (nxtRaw > 10) actionImpactHtml = `<span class="sp-impact-badge is-good">💥 SPLIT ×2</span>`;
       else if (nxtRaw < 1) actionImpactHtml = `<span class="sp-impact-badge is-danger">💀 BANKRUPT</span>`;
       else actionImpactHtml = `<span class="sp-impact-badge">${activeCard.delta > 0 ? '▲' : '▼'} $${nxtRaw}k</span>`;
     }
 
-    const forecastCardHtml =
-      f && !f.hidden
-        ? `<div class="sp-forecast-card ${fClass}">
-            ${f.isPrivate ? '<span class="sp-fc-eye">👁️</span>' : ''}
-            <span class="sp-fc-arrow">${fArrow}</span>
-            <span class="sp-fc-val">${fText}</span>
-          </div>`
-        : `<div class="sp-forecast-card is-secret">
-            <img src="${SP_SPECIAL_ART.back}" alt="" />
-            <span class="sp-fc-q">?</span>
-          </div>`;
+    const forecastRightHtml = actionImpactHtml || buildForecastVisualHtml(cid, fr, game, { showForecast: isRev, isFlipping: false, callout }, ctx);
+    const heldQty = self?.holdings?.[cid] || 0;
 
-    return `<div class="sp-track-row ${activeCard ? 'is-action-target' : ''}" ${activeCard ? `data-sp-play-comp="${cid}"` : ''} style="--sp-color:${m.color};--strip-bg:${m.stripBg}">
+    return `<div class="sp-track-row ${activeCard ? 'is-action-target' : ''} ${isCurRow ? 'is-revealing' : ''}" data-sp-company="${cid}" ${activeCard ? `data-sp-play-comp="${cid}"` : ''} style="--sp-color:${m.color};--strip-bg:${m.stripBg};--sp-ink:${m.ink}">
       <div class="sp-track-label">
         <img class="sp-track-emblem" src="${m.img}" alt="" />
         <div class="sp-track-txt">
-          <strong>${m.name}</strong>
-          <span class="sp-track-sub">$${price}k · ${L(ctx, 'ถือ', '持')} ${self?.holdings?.[cid] || 0}</span>
+          <strong>${m.icon} ${m.name}</strong>
+          <span class="sp-track-sub"><span class="sp-track-price-val">$${displayPrice}k</span> · <span class="sp-track-held ${heldQty > 0 ? 'has-shares' : ''}">${L(ctx, 'ถือ', '持')} ×${heldQty}</span></span>
         </div>
       </div>
       <div class="sp-track-cells">${cells.join('')}</div>
-      ${actionImpactHtml || forecastCardHtml}
+      <div class="sp-track-right-slot" data-rev-done="${isRev ? '1' : '0'}">${forecastRightHtml}</div>
     </div>`;
   }).join('');
 
@@ -971,12 +1419,12 @@ export function renderStockpileGame(root, snapshot, ctx) {
     ? SP_COMP_ORDER.map((cid) => {
         const m = SP_COMP_META[cid];
         const qty = self.holdings[cid] || 0;
-        return `<div class="sp-hold-chip ${qty > 0 ? 'has-shares' : ''}" style="--sp-color:${m.color}">
+        return `<div class="sp-hold-chip ${qty > 0 ? 'has-shares' : ''}" data-sp-hover-comp="${cid}" style="--sp-color:${m.color};--strip-bg:${m.stripBg};--sp-ink:${m.ink}">
           <div class="sp-hold-row">
             <img class="sp-hold-thumb" src="${m.img}" alt="" />
             <div style="flex:1;min-width:0">
-              <div class="sp-hold-top"><span class="sp-hold-name">${m.name}</span><span class="sp-hold-qty">×${qty}</span></div>
-              <div class="sp-hold-sub">$${game.prices[cid]}k · <strong>$${qty * game.prices[cid]}k</strong></div>
+              <div class="sp-hold-top"><span class="sp-hold-name">${m.icon} ${m.name}</span><span class="sp-hold-qty">×${qty}</span></div>
+              <div class="sp-hold-sub">$${game.prices[cid]}k → <strong>$${qty * game.prices[cid]}k</strong></div>
             </div>
           </div>
         </div>`;
@@ -1001,8 +1449,16 @@ export function renderStockpileGame(root, snapshot, ctx) {
     <div class="sp-piles-grid">${pilesHtml}</div>
   </section>`;
 
+  const revealStageBarHtml = isRevealView && (justStartedReveal || spRevealAnim.active)
+    ? `<div id="sp-reveal-stage-bar" class="sp-reveal-stage-bar">
+        <span id="sp-reveal-progress-txt">📢 ${L(ctx, `กำลังเปิดข่าวเฉลยราคาหุ้นรอบที่ ${game.round}...`, `正在揭晓第 ${game.round} 轮市场走势...`)}</span>
+        <button type="button" class="btn btn-sm btn-outline" id="sp-reveal-skip">⏭️ ${L(ctx, 'ข้ามไปสรุปรอบเลย', '跳过至结算')}</button>
+      </div>`
+    : '';
+
   const tracksSectionHtml = `<section class="sp-panel sp-board-panel ${spMobTab === 'board' ? '' : 'sp-hide-mob'}${ringCls('action-board')}">
     ${renderLedgerHeader(game, ctx)}
+    ${revealStageBarHtml}
     <div class="sp-tracks">${tracksHtml}</div>
     <div class="sp-board-foot">
       <span>💀 0 = ${L(ctx, 'ล้มละลาย', '破产')}</span>
@@ -1011,10 +1467,14 @@ export function renderStockpileGame(root, snapshot, ctx) {
     </div>
   </section>`;
 
-  const prioritizeBoard = game.phase === 'action' || game.phase === 'selling';
+  const prioritizeBoard = game.phase === 'action' || game.phase === 'selling' || game.phase === 'round_summary' || game.phase === 'gameover';
   const orderedBoardAndPiles = prioritizeBoard
     ? `${tracksSectionHtml}${pilesSectionHtml}`
     : `${pilesSectionHtml}${tracksSectionHtml}`;
+
+  const auctionPopupHtml = spAuctionPopupOpen && hasAuctionSummary
+    ? renderAuctionSummaryModalHtml(game.lastAuctionSummary, game, ctx, spAuctionAnimateOnce)
+    : '';
 
   const logHtml = (game.log || [])
     .map((l) => `<div class="sp-log-item ${l.kind || 'info'}"><span class="log-yr">R${l.round}</span>${ctx.escapeHtml(l.text)}</div>`)
@@ -1079,12 +1539,14 @@ export function renderStockpileGame(root, snapshot, ctx) {
         ${spFeedTab === 'log' ? `<div class="sp-log-list">${logHtml}</div>` : chatHtml}
       </aside>
     </main>
+    ${auctionPopupHtml}
     ${intelPopupHtml}
     ${guideWidgetHtml}
   `;
 
   // Play pop-in entrance animation strictly once per opening
   spIntelAnimateOnce = false;
+  spAuctionAnimateOnce = false;
 
   // Topbar & floating widget bindings
   root.querySelector('#sp-btn-guide')?.addEventListener('click', () => ctx.openGuide?.('stockpile'));
@@ -1095,8 +1557,38 @@ export function renderStockpileGame(root, snapshot, ctx) {
   root.querySelector('#sp-btn-menu')?.addEventListener('click', () => ctx.openMenu?.());
   root.querySelector('#sp-inline-next-round')?.addEventListener('click', async (ev) => { ev.target.disabled = true; await ctx.sendAction({ type: 'next_round' }); });
   root.querySelector('#sp-inline-open-summary')?.addEventListener('click', () => openModalIfNeeded(game, snapshot, ctx, true));
+  root.querySelector('#sp-replay-reveal')?.addEventListener('click', () => replayMarketReveal(root, snapshot, ctx));
+  root.querySelector('#sp-reveal-skip')?.addEventListener('click', () => skipMarketReveal(root, snapshot, ctx));
   ctx.bindLangSwitchers?.(root);
   ctx.bindChatForm?.(root, snapshot);
+
+  // Unified Company Cross-Highlight (Player Strip + Portfolio -> Market Price Table)
+  root.querySelectorAll('[data-sp-hover-comp]').forEach((el) => {
+    const cid = el.getAttribute('data-sp-hover-comp');
+    el.addEventListener('mouseenter', () => {
+      root.querySelector(`.sp-track-row[data-sp-company="${cid}"]`)?.classList.add('is-linked-hover');
+    });
+    el.addEventListener('mouseleave', () => {
+      root.querySelector(`.sp-track-row[data-sp-company="${cid}"]`)?.classList.remove('is-linked-hover');
+    });
+  });
+
+  // Big Auction Summary Pop-up controls (direct DOM removal — zero flicker!)
+  const dismissAuctionPopup = () => {
+    spAuctionPopupOpen = false;
+    spAuctionAnimateOnce = false;
+    root.querySelector('#sp-auction-summary-backdrop')?.remove();
+  };
+  root.querySelector('#sp-auction-ok')?.addEventListener('click', dismissAuctionPopup);
+  root.querySelector('#sp-auction-summary-backdrop')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) dismissAuctionPopup();
+  });
+  root.querySelector('#sp-reopen-auction')?.addEventListener('click', () => {
+    if (!hasAuctionSummary) return;
+    spAuctionPopupOpen = true;
+    spAuctionAnimateOnce = true;
+    renderStockpileGame(root, snapshot, ctx);
+  });
 
   // Insider Intel pop-up controls (direct DOM removal — zero full re-render / zero flicker!)
   const dismissIntelPopup = () => {
@@ -1339,5 +1831,9 @@ export function renderStockpileGame(root, snapshot, ctx) {
     });
   }
 
-  openModalIfNeeded(game, snapshot, ctx);
+  if (justStartedReveal) {
+    startMarketRevealAnimation(root, snapshot, ctx, revealKey);
+  } else if (!isRevealView || spRevealAnim.done) {
+    openModalIfNeeded(game, snapshot, ctx);
+  }
 }

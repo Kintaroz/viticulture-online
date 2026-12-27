@@ -342,6 +342,13 @@
   box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.72), 0 8px 22px rgba(0, 0, 0, 0.55);
 }
 
+.arch-hotspot.is-pending-loc {
+  border-color: #facc15;
+  box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.85), 0 10px 26px rgba(0, 0, 0, 0.65);
+  z-index: 10;
+  cursor: pointer;
+}
+
 .arch-hotspot.just-acted {
   border-color: #facc15;
   box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.85), 0 8px 22px rgba(0, 0, 0, 0.58);
@@ -1240,4 +1247,72 @@
   .arch-hud-bar .turn-hero-objective {
     display: none;
   }
+}
+
+/* PENDING ACTION BANNER & CANCEL PLACEMENT CONTROLS */
+.arch-pending-banner {
+  position: sticky;
+  top: 8px;
+  z-index: 45;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.96), rgba(69, 26, 3, 0.96));
+  border: 2px solid #facc15;
+  color: #fef3c7;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+  margin-bottom: 8px;
+}
+
+.arch-pending-banner.pulse {
+  animation: archBannerPulse 0.65s ease-out;
+}
+
+@keyframes archBannerPulse {
+  0% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.85), 0 8px 24px rgba(0, 0, 0, 0.48); }
+  50% { box-shadow: 0 0 0 10px rgba(250, 204, 21, 0.25), 0 8px 24px rgba(0, 0, 0, 0.48); }
+  100% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48); }
+}
+
+.arch-pending-banner-text {
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.arch-pending-banner-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.arch-btn-cancel-place {
+  border-color: #f87171 !important;
+  color: #991b1b !important;
+  background: #fef2f2 !important;
+  font-weight: 700;
+}
+
+.arch-btn-cancel-place:hover {
+  background: #fee2e2 !important;
+  border-color: #ef4444 !important;
+  color: #7f1d1d !important;
+}
+
+.arch-pending-banner .arch-btn-cancel-place,
+.arch-hud-bar .arch-btn-cancel-place {
+  background: rgba(127, 29, 29, 0.9) !important;
+  border-color: #fca5a5 !important;
+  color: #fee2e2 !important;
+}
+
+.arch-pending-banner .arch-btn-cancel-place:hover,
+.arch-hud-bar .arch-btn-cancel-place:hover {
+  background: #b91c1c !important;
+  border-color: #fecaca !important;
+  color: #ffffff !important;
 }

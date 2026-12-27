@@ -1,5 +1,5 @@
-// Shark (ชาร์ค) — 2.5D Isometric Skyscrapers, 10x10 Financial Metropolis, True 3D Dice Roll w/ Suspense Effects, Hover Ghost & Interactive Trade Cart
-import { render3dCustomDieHtml } from './dice-3d.js';
+// Shark (ชาร์ค) — 2.5D Isometric Skyscrapers, 12x12 Real-Board Financial Metropolis, 60fps Physics 3D Dice, Hover Ghost & Interactive Trade Cart
+import { create3dDiceTrayHtml, animate3dDiceThrow } from './dice-3d.js';
 
 let sharkFeedMode = 'all';
 let sharkDismissedGameOver = false;
@@ -25,6 +25,7 @@ function clearSharkEndgameTimers() {
 
 function clearSharkDiceAnim() {
   if (!sharkDiceAnim) return;
+  sharkDiceAnim.raf?.cancel?.();
   for (const t of sharkDiceAnim.timers || []) clearTimeout(t);
   sharkDiceAnim = null;
 }
@@ -101,10 +102,12 @@ function getSharkPhaseShort(phase, ctx) {
 }
 
 function getCellZone(r, c) {
-  if (r >= 3 && r <= 6 && c >= 3 && c <= 6) return 'shark';
-  if (r < 5 && c < 5) return '1';
-  if (r < 5 && c >= 5) return '2';
-  if (r >= 5 && c < 5) return '3';
+  const dr = Math.max(0, 5 - r, r - 6);
+  const dc = Math.max(0, 5 - c, c - 6);
+  if (dr + dc <= 2) return 'shark';
+  if (r < 6 && c < 6) return '1';
+  if (r < 6 && c >= 6) return '2';
+  if (r >= 6 && c < 6) return '3';
   return '4';
 }
 
@@ -340,7 +343,7 @@ function computeClientLegalMap(game, pieceType, companies, allowFallback = true)
   return { map, fellBackToAnyZone };
 }
 
-// 3D Tumbling Dual-Dice Stage Overlay (Company Die + Zone Die)
+// Smooth 60fps Physics 3D Dual-Dice Throw (Company Die + Zone Die)
 function triggerSharkDiceRollAnimation(root, game, ctx) {
   const roll = game.lastRoll;
   if (!roll) return;
@@ -350,11 +353,11 @@ function triggerSharkDiceRollAnimation(root, game, ctx) {
   clearSharkDiceAnim();
   boardPanel.querySelectorAll('.shark-dice-roll-overlay').forEach((el) => el.remove());
 
-  const compPool =
+  const compFaces6 =
     game.sharkMode === 'modern'
       ? ['red', 'blue', 'green', 'yellow', 'black', 'gray']
-      : ['red', 'blue', 'green', 'yellow', 'any'];
-  const zonePool = ['1', '2', '3', '4', 'shark', 'shark'];
+      : ['red', 'blue', 'green', 'yellow', 'any', 'any'];
+  const zoneFaces6 = ['1', '2', '3', '4', 'shark', 'shark'];
   const rollerName = ctx.localizeText?.(roll.playerName || '') || roll.playerName || '';
 
   const overlay = document.createElement('div');
@@ -366,20 +369,6 @@ function triggerSharkDiceRollAnimation(root, game, ctx) {
     overlay.remove();
   };
   boardPanel.appendChild(overlay);
-
-  sharkDiceAnim = {
-    seq: roll.rollSeq,
-    compFace: compPool[Math.floor(Math.random() * compPool.length)],
-    zoneFace: zonePool[Math.floor(Math.random() * zonePool.length)],
-    timers: [],
-  };
-
-  const compFaces6 = compPool.length >= 6
-    ? compPool.slice(0, 6)
-    : [...compPool, compPool[compPool.length - 1] || 'any'];
-  const zoneFaces6 = zonePool.length >= 6
-    ? zonePool.slice(0, 6)
-    : [...zonePool, ...Array(6 - zonePool.length).fill(zonePool[0] || 1)];
 
   const compTargetIdx = Math.max(0, compFaces6.indexOf(roll.companyFace));
   const zoneTargetIdx = Math.max(0, zoneFaces6.indexOf(roll.zoneFace));
@@ -410,83 +399,105 @@ function triggerSharkDiceRollAnimation(root, game, ctx) {
     return { icon: m.icon, label: ctx.escapeHtml(m.label), bg: m.bg };
   });
   const zoneMeta6 = zoneFaces6.map((f) => {
-    const m = formatZoneFace(f, ctx);
-    return { icon: m.stageIcon || m.icon, label: ctx.escapeHtml(m.label), bg: m.bg };
+    if (f === 'shark') return { icon: '🦈', label: 'Shark', bg: '#065f46' };
+    return { icon: f, label: L(ctx, `เขต ${f}`, `区 ${f}`), bg: '#15803d' };
   });
 
-  const paintOverlay = (landed) => {
-    if (!overlay.isConnected) return;
-    overlay.innerHTML = `
-      <div class="shark-dice-stage ${landed ? 'is-landed' : 'is-rolling'} ${isDramatic ? `d3-stage-${rarity}` : ''}">
-        ${isDramatic ? `<div class="d3-suspense-banner d3-banner-${rarity}">${landed ? landedBadge : suspenseText}</div>` : ''}
-        <div class="shark-dice-stage-hdr">
-          ${
-            landed
-              ? `✨ ${ctx.escapeHtml(rollerName)} ${L(ctx, 'ทอยลูกเต๋า 3D ได้ผลลัพธ์แล้ว!', '3D 掷骰结果出炉！')}`
-              : `🎲 ${ctx.escapeHtml(rollerName)} ${L(ctx, 'กำลังโยนลูกเต๋า 3D 2 ลูก...', '正在投掷 3D 双骰...')}`
-          }
-        </div>
-        <div class="shark-dice-stage-pair">
-          ${render3dCustomDieHtml({
-            faces: compMeta6,
-            targetIndex: compTargetIdx,
-            label: L(ctx, 'เต๋าบริษัท', '公司骰'),
-            tumbling: !landed,
-            rarity: landed || isDramatic ? rarity : 'normal',
-            delayMs: 0,
-          })}
-          <div class="shark-dice-stage-plus">+</div>
-          ${render3dCustomDieHtml({
-            faces: zoneMeta6,
-            targetIndex: zoneTargetIdx,
-            label: L(ctx, 'เต๋าเขตเมือง', '区域骰'),
-            tumbling: !landed,
-            rarity: landed || isDramatic ? rarity : 'normal',
-            delayMs: 90,
-          })}
-        </div>
-        <div class="shark-dice-stage-foot">
-          ${
-            landed
-              ? L(ctx, '🏗️ ช่องสีทองบนผังเมืองพร้อมให้วางตึกแล้ว!', '🏗️ 城市地图金色高亮格已就绪！')
-              : L(ctx, 'กำลังสุ่มบริษัทและเขตพื้นที่...', '正在随机公司与区域...')
-          }
-        </div>
-      </div>
-    `;
-  };
+  const diceSpecs = [
+    {
+      kind: 'custom',
+      faces: compMeta6,
+      targetIndex: compTargetIdx,
+      skin: 'wood',
+      label: L(ctx, 'เต๋าบริษัท', '公司骰'),
+      landedLabel: `${L(ctx, 'เต๋าบริษัท', '公司骰')}: <strong>${ctx.escapeHtml(formatCompFace(roll.companyFace, ctx).label)}</strong>`,
+      rarity: isDramatic ? rarity : 'normal',
+    },
+    {
+      kind: 'custom',
+      faces: zoneMeta6,
+      targetIndex: zoneTargetIdx,
+      skin: 'emerald',
+      label: L(ctx, 'เต๋าเขตเมือง', '区域骰'),
+      landedLabel: `${L(ctx, 'เต๋าเขตเมือง', '区域骰')}: <strong>${ctx.escapeHtml(formatZoneFace(roll.zoneFace, ctx).label)}</strong>`,
+      rarity: isDramatic ? rarity : 'normal',
+    },
+  ];
 
-  paintOverlay(false);
+  overlay.innerHTML = `
+    <div class="shark-dice-stage is-rolling ${isDramatic ? `d3-stage-${rarity}` : ''}">
+      ${isDramatic ? `<div class="d3-suspense-banner d3-banner-${rarity}">${suspenseText}</div>` : ''}
+      <div class="shark-dice-stage-hdr">
+        🎲 ${ctx.escapeHtml(rollerName)} ${L(ctx, 'กำลังโยนลูกเต๋า 3D 2 ลูก...', '正在投掷 3D 双骰...')}
+      </div>
+      <div class="shark-dice-stage-tray">${create3dDiceTrayHtml(diceSpecs)}</div>
+      <div class="shark-dice-stage-foot">
+        ${L(ctx, 'กำลังสุ่มบริษัทและเขตพื้นที่...', '正在随机公司与区域...')}
+      </div>
+    </div>
+  `;
+
   if (isDramatic) ctx.SFX?.suspenseRoll?.();
   else ctx.SFX?.diceClatter?.();
 
-  const landAtMs = isDramatic ? 1700 : 940;
-  const hideAtMs = isDramatic ? 2800 : 1700;
+  const stateObj = { seq: roll.rollSeq, raf: null, timers: [] };
+  sharkDiceAnim = stateObj;
 
-  sharkDiceAnim.timers.push(
-    setTimeout(() => {
-      if (!sharkDiceAnim || sharkDiceAnim.seq !== roll.rollSeq) return;
-      paintOverlay(true);
+  const trayEl = overlay.querySelector('.d3-tray');
+  const stageEl = overlay.querySelector('.shark-dice-stage');
+  const hdrEl = overlay.querySelector('.shark-dice-stage-hdr');
+  const footEl = overlay.querySelector('.shark-dice-stage-foot');
+  const bannerEl = overlay.querySelector('.d3-suspense-banner');
+
+  stateObj.raf = animate3dDiceThrow(trayEl, diceSpecs, {
+    dramatic: isDramatic,
+    onBounce: (bounceNum, dieIdx) => {
+      if (dieIdx === 0) {
+        if (bounceNum === 1) ctx.SFX?.woodThock?.();
+        else ctx.SFX?.tileClack?.(1.06 + bounceNum * 0.14);
+      } else if (bounceNum === 1) {
+        ctx.SFX?.tileClack?.(0.95);
+      }
+    },
+    onLanded: () => {
+      if (!overlay.isConnected || !sharkDiceAnim || sharkDiceAnim.seq !== roll.rollSeq) return;
+      stageEl?.classList.remove('is-rolling');
+      stageEl?.classList.add('is-landed');
+      if (bannerEl) bannerEl.textContent = landedBadge;
+      if (hdrEl) {
+        hdrEl.innerHTML = `✨ ${ctx.escapeHtml(rollerName)} ${L(ctx, 'ทอยลูกเต๋า 3D ได้ผลลัพธ์แล้ว!', '3D 掷骰结果出炉！')}`;
+      }
+      if (footEl) {
+        footEl.textContent = L(ctx, '🏗️ ช่องสีทองบนผังเมืองพร้อมให้วางตึกแล้ว!', '🏗️ 城市地图金色高亮格已就绪！');
+      }
       if (rarity === 'miracle' || rarity === 'rare') ctx.SFX?.rareHit?.();
       else if (rarity === 'danger') ctx.SFX?.dramaticSting?.();
       else ctx.SFX?.stockBell?.();
+
       root.querySelectorAll('.shark-die-cube').forEach((c) => {
         c.classList.remove('just-landed');
         void c.offsetWidth;
         c.classList.add('just-landed');
       });
-    }, landAtMs)
-  );
 
-  sharkDiceAnim.timers.push(
-    setTimeout(() => {
-      if (overlay.isConnected) {
-        overlay.classList.add('fade-out');
-        setTimeout(() => overlay.remove(), 280);
-      }
-      sharkDiceAnim = null;
-    }, hideAtMs)
-  );
+      const fadeWait = isDramatic ? 1350 : 1050;
+      stateObj.timers.push(
+        setTimeout(() => {
+          if (overlay.isConnected) {
+            overlay.classList.add('fade-out');
+            stateObj.timers.push(
+              setTimeout(() => {
+                overlay.remove();
+                if (sharkDiceAnim === stateObj) sharkDiceAnim = null;
+              }, 280)
+            );
+          } else if (sharkDiceAnim === stateObj) {
+            sharkDiceAnim = null;
+          }
+        }, fadeWait)
+      );
+    },
+  });
 }
 
 function triggerSharkMarketToast(root, placement, selfId, ctx) {
@@ -1111,7 +1122,7 @@ export function renderSharkGame(root, snapshot, ctx) {
     })
     .join('');
 
-  // Build 10x10 Grid HTML (with Active Rolled-Zone Spotlight & single-building rise animation!)
+  // Build 12x12 Real-Board Stepped-Diamond Grid HTML (with Active Rolled-Zone Spotlight & single-building rise animation!)
   const lastPl = game.lastPlacement;
   const rolledZone = game.phase === 'place_building' && game.lastRoll && !legalResult.fellBackToAnyZone ? game.lastRoll.zoneFace : null;
   const cellsHtml = [];
@@ -1123,28 +1134,34 @@ export function renderSharkGame(root, snapshot, ctx) {
       const isLast = Boolean(lastPl && lastPl.r === r && lastPl.c === c);
       const cid = analysis.compIdAt[r][c];
       const clusterSize = cid !== -1 ? analysis.components[cid].size : 1;
-      const zoneTag =
-        r === 0 && c === 0
-          ? '1'
-          : r === 0 && c === 9
-            ? '2'
-            : r === 9 && c === 0
-              ? '3'
-              : r === 9 && c === 9
-                ? '4'
-                : r === 3 && c === 3
-                  ? '🦈'
-                  : '';
+
+      const dist = Math.hypot(r - 5.5, c - 5.5);
+      const ringCls = zone === 'shark' ? '' : dist < 4.3 ? 'ring-in' : dist < 6.1 ? 'ring-mid' : 'ring-out';
+      const sbClasses = [];
+      if (zone === 'shark') {
+        if (r === 0 || getCellZone(r - 1, c) !== 'shark') sbClasses.push('sb-t');
+        if (c === S.GRID_SIZE - 1 || getCellZone(r, c + 1) !== 'shark') sbClasses.push('sb-r');
+        if (r === S.GRID_SIZE - 1 || getCellZone(r + 1, c) !== 'shark') sbClasses.push('sb-b');
+        if (c === 0 || getCellZone(r, c - 1) !== 'shark') sbClasses.push('sb-l');
+      }
+      const qDivCls = [
+        zone !== 'shark' && c === 5 && getCellZone(r, 6) !== 'shark' ? 'qdiv-r' : '',
+        zone !== 'shark' && r === 5 && getCellZone(6, c) !== 'shark' ? 'qdiv-b' : '',
+      ].filter(Boolean).join(' ');
 
       const isTakeoverCell = Boolean(legal && legal.swallowed.length > 0);
       const isRolledZone = Boolean(rolledZone && rolledZone !== 'any' && zone === rolledZone);
       const isDimmedZone = Boolean(rolledZone && rolledZone !== 'any' && zone !== rolledZone);
+      const numWatermark =
+        zone !== 'shark' && !val
+          ? `<span class="shark-cell-num ${legal ? 'is-faint' : ''}">${zone}</span>`
+          : '';
       cellsHtml.push(`
         <button type="button"
-          class="shark-cell zone-${zone} ${val ? `has-tower tower-${val}` : ''} ${legal ? 'is-legal' : ''} ${isTakeoverCell ? 'is-takeover' : ''} ${isLast ? 'is-last-placed' : ''} ${isLast && isJustPlaced ? 'is-just-placed' : ''} ${isRolledZone ? 'is-rolled-zone' : ''} ${isDimmedZone ? 'is-dimmed-zone' : ''}"
+          class="shark-cell zone-${zone} ${ringCls} ${sbClasses.join(' ')} ${qDivCls} ${val ? `has-tower tower-${val}` : ''} ${legal ? 'is-legal' : ''} ${isTakeoverCell ? 'is-takeover' : ''} ${isLast ? 'is-last-placed' : ''} ${isLast && isJustPlaced ? 'is-just-placed' : ''} ${isRolledZone ? 'is-rolled-zone' : ''} ${isDimmedZone ? 'is-dimmed-zone' : ''}"
           data-shark-cell="${r},${c}"
           ${legal ? '' : 'disabled'}>
-          ${zoneTag ? `<span class="shark-zone-wm">${zoneTag}</span>` : ''}
+          ${numWatermark}
           ${val ? skyscraperSvg(val, clusterSize, ctx) : legal ? `<span class="shark-legal-dot">${isTakeoverCell ? '🦈' : '+'}</span>` : ''}
         </button>
       `);
@@ -1397,7 +1414,7 @@ export function renderSharkGame(root, snapshot, ctx) {
           '✨ ชี้เมาส์บนช่องสีทองเพื่อดูตึกตัวอย่าง, เงินโบนัส + ปันผล และเป้ากลืนกิจการ!',
           '✨ 悬停金色格可预览大楼、奖金+分红与吞并目标！'
         )
-      : L(ctx, '🏙️ ผังเมือง 10×10 • เขต 1–4 + 🦈 Shark Plaza', '🏙️ 10×10 金融都市 • 1–4区 + 🦈 鲨鱼广场');
+      : L(ctx, '🏙️ ผังเมือง 12×12 • เขต 1–4 + 🦈 วงล้อมฉลาม (24 ช่อง)', '🏙️ 12×12 金融都市 • 1–4区 + 🦈 鲨鱼广场 (24 格)');
 
   root.innerHTML = `
     <header class="shark-hud-bar" data-no-i18n="1">

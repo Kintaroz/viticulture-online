@@ -12,6 +12,7 @@ let archLastRoomCode = null;
 let archLastEventSeq = -1;
 let archLastAutoModalKey = null;
 let archGuildModalTab = 'build';
+let archDismissedByAction = false;
 
 export function resetArchitectsUiState() {
   archMobTab = 'board';
@@ -26,6 +27,7 @@ export function resetArchitectsUiState() {
   archLastEventSeq = -1;
   archLastAutoModalKey = null;
   archGuildModalTab = 'build';
+  archDismissedByAction = false;
 }
 
 const L = (ctx, th, zh) => (ctx.isZh?.() ? zh : th);
@@ -293,8 +295,49 @@ function openArchitectsModalIfNeeded(game, self, isMyTurn, snapshot, ctx) {
   openCurrentActionModal(game, self, ctx);
 }
 
+function sendArchModalAction(ctx, action, opts = {}) {
+  archDismissedByAction = true;
+  return ctx.sendAction(action, opts).then((ok) => {
+    if (!ok) archDismissedByAction = false;
+    return ok;
+  });
+}
+
+function appendCancelPlacementBtn(footer, pnd, ctx) {
+  if (!pnd?.canCancel || !footer) return;
+  const cancelBtn = document.createElement('button');
+  cancelBtn.type = 'button';
+  cancelBtn.id = 'arch-modal-cancel-placement';
+  cancelBtn.className = 'btn btn-outline arch-btn-cancel-place';
+  cancelBtn.textContent = L(ctx, '↩️ ยกเลิกวางคนงาน (เปลี่ยนช่อง)', '↩️ 取消放置工人（换地点）');
+  cancelBtn.onclick = () => {
+    ctx.SFX?.click();
+    sendArchModalAction(ctx, { type: 'cancel_pending' }, { skipConfirm: true });
+  };
+  footer.appendChild(cancelBtn);
+}
+
+function pendingModalOnClose(pnd, ctx) {
+  return () => {
+    if (archDismissedByAction) return;
+    const msg = pnd?.canCancel
+      ? L(
+          ctx,
+          'ปิดหน้าต่างชั่วคราว — แตะแถบสีทองด้านบนหรือคลิกช่องเดิมเพื่อทำต่อ หรือกด "↩️ ยกเลิกวางคนงาน" เพื่อเปลี่ยนช่อง',
+          '已暂时关闭窗口 — 点击顶部金色横幅或原地点即可继续，或点"取消放置工人"换地点'
+        )
+      : L(
+          ctx,
+          'ปิดหน้าต่างชั่วคราว — แตะแถบสีทองด้านบนหรือคลิกช่องเดิมเพื่อทำรายการต่อให้จบเทิร์น',
+          '已暂时关闭窗口 — 请点击顶部金色横幅继续完成本回合操作'
+        );
+    ctx.showToast?.(msg);
+  };
+}
+
 function openCurrentActionModal(game, self, ctx) {
   if (!self) return;
+  archDismissedByAction = false;
 
   if (game.phase === 'draft_buildings') {
     ctx.openModal(
@@ -316,12 +359,13 @@ function openCurrentActionModal(game, self, ctx) {
             <div style="font-size:0.78rem">${L(ctx, 'ราคา', '费用')}: ${formatCostIconsHtml(c.cost, ctx)}</div>
             <div class="muted-label">${ctx.escapeHtml(ctx.isZh?.() ? c.descZh : c.desc)}</div>
           `;
-          btn.onclick = () => ctx.sendAction({ type: 'draft_pick', cardId: c.id });
+          btn.onclick = () => sendArchModalAction(ctx, { type: 'draft_pick', cardId: c.id });
           grid.appendChild(btn);
         }
         body.appendChild(grid);
       },
-      true
+      true,
+      pendingModalOnClose(null, ctx)
     );
     return;
   }
@@ -347,12 +391,13 @@ function openCurrentActionModal(game, self, ctx) {
             </div>
             <div class="muted-label">${ctx.escapeHtml(ctx.isZh?.() ? a.descZh : a.desc)}</div>
           `;
-          btn.onclick = () => ctx.sendAction({ type: 'draft_apprentice_pick', cardId: a.id });
+          btn.onclick = () => sendArchModalAction(ctx, { type: 'draft_apprentice_pick', cardId: a.id });
           grid.appendChild(btn);
         }
         body.appendChild(grid);
       },
-      true
+      true,
+      pendingModalOnClose(null, ctx)
     );
     return;
   }
@@ -365,7 +410,7 @@ function openCurrentActionModal(game, self, ctx) {
     const goldGain = Math.floor(w / 2);
     ctx.openModal(
       L(ctx, `⛏️ เหมืองแร่ (${w} คนงาน)`, `⛏️ 矿山（${w} 名工人）`),
-      (body) => {
+      (body, footer) => {
         body.innerHTML = `<div class="arch-modal-grid">
           <button type="button" class="arch-modal-card-btn" id="arch-mine-clay">
             <strong>🧱 ${L(ctx, `ขุดดินเหนียว: รับ ${w} ดินเหนียว`, `采集黏土：获得 ${w} 黏土`)}</strong>
@@ -376,10 +421,12 @@ function openCurrentActionModal(game, self, ctx) {
             <span class="muted-label">${L(ctx, '1 ทองคำ ต่อคนงานทุก 2 ตัว', '每 2 名工人产出 1 黄金')}</span>
           </button>
         </div>`;
-        body.querySelector('#arch-mine-clay').onclick = () => ctx.sendAction({ type: 'resolve_mines', choice: 'clay' });
-        body.querySelector('#arch-mine-gold').onclick = () => ctx.sendAction({ type: 'resolve_mines', choice: 'gold' });
+        body.querySelector('#arch-mine-clay').onclick = () => sendArchModalAction(ctx, { type: 'resolve_mines', choice: 'clay' });
+        body.querySelector('#arch-mine-gold').onclick = () => sendArchModalAction(ctx, { type: 'resolve_mines', choice: 'gold' });
+        appendCancelPlacementBtn(footer, pnd, ctx);
       },
-      true
+      true,
+      pendingModalOnClose(pnd, ctx)
     );
     return;
   }
@@ -422,7 +469,7 @@ function openCurrentActionModal(game, self, ctx) {
             };
           });
           vControls.querySelector('#arch-st-virtue-go').onclick = () =>
-            ctx.sendAction({ type: 'resolve_storehouse', mode: 'virtue', pay: vPay });
+            sendArchModalAction(ctx, { type: 'resolve_storehouse', mode: 'virtue', pay: vPay });
         };
         if (sumBasic >= 2) renderV();
         else vControls.innerHTML = `<span class="muted-label">${L(ctx, 'วัตถุดิบไม่ครบ 2 ชิ้น', '原料不足 2 份')}</span>`;
@@ -453,7 +500,7 @@ function openCurrentActionModal(game, self, ctx) {
             };
           });
           mControls.querySelector('#arch-st-marble-go').onclick = () =>
-            ctx.sendAction({ type: 'resolve_storehouse', mode: 'marble_basic', pay: mPay });
+            sendArchModalAction(ctx, { type: 'resolve_storehouse', mode: 'marble_basic', pay: mPay });
         };
         if (sumWS >= 3) renderM();
         else mControls.innerHTML = `<span class="muted-label">${L(ctx, 'ไม้+หิน ไม่ครบ 3 ชิ้น', '木+石不足 3 份')}</span>`;
@@ -466,17 +513,19 @@ function openCurrentActionModal(game, self, ctx) {
         gBtn.style.marginTop = '8px';
         gBtn.disabled = (res.gold || 0) < 1;
         gBtn.innerHTML = `<strong>🥇 ${L(ctx, 'แลก 1 ทองคำ → +1 หินอ่อน', '兑换 1 黄金 → +1 大理石')}</strong>`;
-        gBtn.onclick = () => ctx.sendAction({ type: 'resolve_storehouse', mode: 'marble_gold' });
+        gBtn.onclick = () => sendArchModalAction(ctx, { type: 'resolve_storehouse', mode: 'marble_gold' });
 
         body.append(vBox, mBox, gBtn);
+        appendCancelPlacementBtn(footer, pnd, ctx);
         const doneBtn = document.createElement('button');
         doneBtn.type = 'button';
         doneBtn.className = 'btn btn-outline';
         doneBtn.textContent = L(ctx, '✓ เสร็จสิ้น / จบเทิร์น', '✓ 完成兑换');
-        doneBtn.onclick = () => ctx.sendAction({ type: 'end_subaction' });
+        doneBtn.onclick = () => sendArchModalAction(ctx, { type: 'end_subaction' });
         footer.appendChild(doneBtn);
       },
-      true
+      true,
+      pendingModalOnClose(pnd, ctx)
     );
     return;
   }
@@ -489,7 +538,7 @@ function openCurrentActionModal(game, self, ctx) {
     }
     ctx.openModal(
       L(ctx, `🛠️ โรงช่าง (${w} คนงาน • มี ${self.silver} 🪙)`, `🛠️ 工坊（${w} 工人 • 持有 ${self.silver} 银）`),
-      (body) => {
+      (body, footer) => {
         const drawBtn = document.createElement('button');
         drawBtn.type = 'button';
         drawBtn.className = 'arch-modal-card-btn';
@@ -497,7 +546,7 @@ function openCurrentActionModal(game, self, ctx) {
         drawBtn.style.marginBottom = '10px';
         drawBtn.innerHTML = `<strong>🃏 ${L(ctx, `จั่วการ์ดสิ่งก่อสร้าง +${drawCount} ใบ`, `摸取 +${drawCount} 张建筑卡`)}</strong>
           <span class="muted-label">${L(ctx, `สูตร: 1 + ⌊คนงาน/2⌋ (ถือในมือตอนนี้ ${self.hand?.length || 0}/6 ใบ)`, `公式：1 + ⌊工人数/2⌋（当前手牌 ${self.hand?.length || 0}/6）`)}</span>`;
-        drawBtn.onclick = () => ctx.sendAction({ type: 'resolve_workshop', mode: 'draw_buildings' });
+        drawBtn.onclick = () => sendArchModalAction(ctx, { type: 'resolve_workshop', mode: 'draw_buildings' });
         body.appendChild(drawBtn);
 
         const hdr = document.createElement('div');
@@ -530,12 +579,14 @@ function openCurrentActionModal(game, self, ctx) {
               ${prev.coinsOnCard ? ` • 🎁 +${prev.coinsOnCard}🪙` : ''}
             </div>
           `;
-          btn.onclick = () => ctx.sendAction({ type: 'resolve_workshop', mode: 'hire_apprentice', slotIndex: i });
+          btn.onclick = () => sendArchModalAction(ctx, { type: 'resolve_workshop', mode: 'hire_apprentice', slotIndex: i });
           grid.appendChild(btn);
         }
         body.appendChild(grid);
+        appendCancelPlacementBtn(footer, pnd, ctx);
       },
-      true
+      true,
+      pendingModalOnClose(pnd, ctx)
     );
     return;
   }
@@ -580,7 +631,7 @@ function openCurrentActionModal(game, self, ctx) {
               </div>
             `;
             btn.onclick = () =>
-              ctx.sendAction({ type: 'resolve_town_centre', locationId: locId, targetPlayerId: pl.id });
+              sendArchModalAction(ctx, { type: 'resolve_town_centre', locationId: locId, targetPlayerId: pl.id });
             grid.appendChild(btn);
           }
         }
@@ -589,14 +640,16 @@ function openCurrentActionModal(game, self, ctx) {
         } else {
           body.appendChild(grid);
         }
+        appendCancelPlacementBtn(footer, pnd, ctx);
         const doneBtn = document.createElement('button');
         doneBtn.type = 'button';
         doneBtn.className = 'btn btn-outline';
         doneBtn.textContent = L(ctx, '✓ เสร็จสิ้นการจับกุม', '✓ 完成抓捕');
-        doneBtn.onclick = () => ctx.sendAction({ type: 'end_subaction' });
+        doneBtn.onclick = () => sendArchModalAction(ctx, { type: 'end_subaction' });
         footer.appendChild(doneBtn);
       },
-      true
+      true,
+      pendingModalOnClose(pnd, ctx)
     );
     return;
   }
@@ -619,21 +672,21 @@ function openCurrentActionModal(game, self, ctx) {
         b1.className = 'arch-modal-card-btn';
         b1.disabled = totalCaptured === 0;
         b1.innerHTML = `<strong>⛓️ ${L(ctx, `ส่งเชลยทั้งหมด (${totalCaptured} ตัว) เข้าคุก → รับ +${totalCaptured}🪙+`, `将全部俘虏 (${totalCaptured}) 送入监狱 → 获得 +${totalCaptured} 银+`)}</strong>`;
-        b1.onclick = () => ctx.sendAction({ type: 'resolve_guardhouse', mode: 'imprison_captured' });
+        b1.onclick = () => sendArchModalAction(ctx, { type: 'resolve_guardhouse', mode: 'imprison_captured' });
 
         const b2 = document.createElement('button');
         b2.type = 'button';
         b2.className = 'arch-modal-card-btn';
         b2.disabled = ownPrison === 0;
         b2.innerHTML = `<strong>🕊️ ${L(ctx, `ปล่อยคนงานของเราทั้งหมดออกจากคุกฟรี (${ownPrison} ตัว)`, `免费释放狱中全部己方工人 (${ownPrison})`)}</strong>`;
-        b2.onclick = () => ctx.sendAction({ type: 'resolve_guardhouse', mode: 'release_own_prison' });
+        b2.onclick = () => sendArchModalAction(ctx, { type: 'resolve_guardhouse', mode: 'release_own_prison' });
 
         const b3 = document.createElement('button');
         b3.type = 'button';
         b3.className = 'arch-modal-card-btn';
         b3.disabled = (self.unpaidDebts || 0) === 0 || (self.silver || 0) < debtSilver;
         b3.innerHTML = `<strong>📜 ${L(ctx, `ชำระหนี้ 1 ใบ (จ่าย ${debtSilver} เงิน → +1 คุณธรรม, เหลือหนี้ ${self.unpaidDebts || 0})`, `偿还 1 张债务（付 ${debtSilver} 银 → +1 美德，欠债 ${self.unpaidDebts || 0}）`)}</strong>`;
-        b3.onclick = () => ctx.sendAction({ type: 'resolve_guardhouse', mode: 'pay_debt' });
+        b3.onclick = () => sendArchModalAction(ctx, { type: 'resolve_guardhouse', mode: 'pay_debt' });
 
         list.append(b1, b2, b3);
 
@@ -652,28 +705,30 @@ function openCurrentActionModal(game, self, ctx) {
           payS.disabled = (self.silver || 0) < ransomSilver;
           payS.textContent = L(ctx, `จ่าย ${ransomSilver} เงิน`, `付 ${ransomSilver} 银`);
           payS.onclick = () =>
-            ctx.sendAction({ type: 'resolve_guardhouse', mode: 'ransom_from_opponent', opponentId: opp.id, payWithDebt: false });
+            sendArchModalAction(ctx, { type: 'resolve_guardhouse', mode: 'ransom_from_opponent', opponentId: opp.id, payWithDebt: false });
           const payD = document.createElement('button');
           payD.type = 'button';
           payD.className = 'btn btn-sm btn-outline';
           payD.disabled = (game.debtSupply || 0) <= 0;
           payD.textContent = L(ctx, 'รับ 1 หนี้แทนเงิน', '以 1 债务赎回');
           payD.onclick = () =>
-            ctx.sendAction({ type: 'resolve_guardhouse', mode: 'ransom_from_opponent', opponentId: opp.id, payWithDebt: true });
+            sendArchModalAction(ctx, { type: 'resolve_guardhouse', mode: 'ransom_from_opponent', opponentId: opp.id, payWithDebt: true });
           btns.append(payS, payD);
           row.appendChild(btns);
           list.appendChild(row);
         }
 
         body.appendChild(list);
+        appendCancelPlacementBtn(footer, pnd, ctx);
         const doneBtn = document.createElement('button');
         doneBtn.type = 'button';
         doneBtn.className = 'btn btn-outline';
         doneBtn.textContent = L(ctx, '✓ เสร็จสิ้น', '✓ 完成');
-        doneBtn.onclick = () => ctx.sendAction({ type: 'end_subaction' });
+        doneBtn.onclick = () => sendArchModalAction(ctx, { type: 'end_subaction' });
         footer.appendChild(doneBtn);
       },
-      true
+      true,
+      pendingModalOnClose(pnd, ctx)
     );
     return;
   }
@@ -697,7 +752,7 @@ function openCurrentActionModal(game, self, ctx) {
               <div>${formatCostIconsHtml(c.cost, ctx)}</div>
               <div class="muted-label">${ctx.escapeHtml(ctx.isZh?.() ? c.descZh : c.desc)}</div>`;
             btn.onclick = () =>
-              ctx.sendAction({ type: 'resolve_black_market_slot2', mode: 'keep_building', cardId: c.id });
+              sendArchModalAction(ctx, { type: 'resolve_black_market_slot2', mode: 'keep_building', cardId: c.id });
             g1.appendChild(btn);
           }
           body.appendChild(g1);
@@ -719,12 +774,13 @@ function openCurrentActionModal(game, self, ctx) {
             <div>${Object.entries(e.card.skills || {}).map(([k, v]) => `${skillMeta(k, ctx).emoji}×${v}`).join(' ')}</div>
             <div class="muted-label">${ctx.escapeHtml(ctx.isZh?.() ? e.card.descZh : e.card.desc)}</div>`;
           btn.onclick = () =>
-            ctx.sendAction({ type: 'resolve_black_market_slot2', mode: 'hire_free', slotIndex: i });
+            sendArchModalAction(ctx, { type: 'resolve_black_market_slot2', mode: 'hire_free', slotIndex: i });
           g2.appendChild(btn);
         }
         body.appendChild(g2);
       },
-      true
+      true,
+      pendingModalOnClose(pnd, ctx)
     );
     return;
   }
@@ -737,7 +793,7 @@ function openCurrentActionModal(game, self, ctx) {
 
     ctx.openModal(
       L(ctx, '🏰 หอสมาคมช่าง: ก่อสร้าง / มหาวิหาร', '🏰 行会大厅：建造建筑 / 捐建大教堂'),
-      (body) => {
+      (body, footer) => {
         const tabs = document.createElement('div');
         tabs.style.cssText = 'display:flex;gap:8px;margin-bottom:10px';
         tabs.innerHTML = `
@@ -774,7 +830,7 @@ function openCurrentActionModal(game, self, ctx) {
                 <div>${L(ctx, 'จ่าย:', '费用:')} ${formatCostIconsHtml(effCost, ctx)}</div>
                 <div class="muted-label">${ctx.escapeHtml(ctx.isZh?.() ? b.descZh : b.desc)}</div>
               `;
-              btn.onclick = () => ctx.sendAction({ type: 'resolve_guildhall', mode: 'build', cardId: b.id });
+              btn.onclick = () => sendArchModalAction(ctx, { type: 'resolve_guildhall', mode: 'build', cardId: b.id });
               grid.appendChild(btn);
             }
             content.appendChild(grid);
@@ -796,7 +852,7 @@ function openCurrentActionModal(game, self, ctx) {
               go.type = 'button';
               go.className = 'btn btn-primary';
               go.textContent = L(ctx, '⛪ ยืนยันร่วมสร้างมหาวิหาร (Frederick ไม่ต้องทิ้งการ์ด!)', '⛪ 确认捐建大教堂（弗雷德里克免弃牌！）');
-              go.onclick = () => ctx.sendAction({ type: 'resolve_guildhall', mode: 'cathedral', discardCardId: null });
+              go.onclick = () => sendArchModalAction(ctx, { type: 'resolve_guildhall', mode: 'cathedral', discardCardId: null });
               content.appendChild(go);
             } else {
               const sub = document.createElement('div');
@@ -812,7 +868,7 @@ function openCurrentActionModal(game, self, ctx) {
                 btn.innerHTML = `<strong>${ctx.escapeHtml(ctx.isZh?.() ? b.nameZh : b.name)} (${b.vp} VP)</strong>
                   <div class="muted-label">${L(ctx, 'แตะเพื่อทิ้งใบนี้และขึ้นมหาวิหาร', '点击弃置此卡并升阶')}</div>`;
                 btn.onclick = () =>
-                  ctx.sendAction({ type: 'resolve_guildhall', mode: 'cathedral', discardCardId: b.id });
+                  sendArchModalAction(ctx, { type: 'resolve_guildhall', mode: 'cathedral', discardCardId: b.id });
                 grid.appendChild(btn);
               }
               content.appendChild(grid);
@@ -829,8 +885,10 @@ function openCurrentActionModal(game, self, ctx) {
           renderGhTab();
         };
         renderGhTab();
+        appendCancelPlacementBtn(footer, pnd, ctx);
       },
-      true
+      true,
+      pendingModalOnClose(pnd, ctx)
     );
     return;
   }
@@ -864,12 +922,13 @@ function openCurrentActionModal(game, self, ctx) {
           };
           grid.appendChild(btn);
         }
-        confirmBtn.onclick = () => ctx.sendAction({ type: 'discard_hand', cardIds: [...selected] });
+        confirmBtn.onclick = () => sendArchModalAction(ctx, { type: 'discard_hand', cardIds: [...selected] });
         body.appendChild(grid);
         footer.appendChild(confirmBtn);
         updateConfirm();
       },
-      false
+      true,
+      pendingModalOnClose(pnd, ctx)
     );
     return;
   }
@@ -887,12 +946,13 @@ function openCurrentActionModal(game, self, ctx) {
           btn.innerHTML = `<strong>${ctx.escapeHtml(ctx.isZh?.() ? a.nameZh : a.name)}</strong>
             <div>${Object.entries(a.skills || {}).map(([k, v]) => `${skillMeta(k, ctx).emoji}×${v}`).join(' ')}</div>
             <div class="muted-label">${ctx.escapeHtml(ctx.isZh?.() ? a.descZh : a.desc)}</div>`;
-          btn.onclick = () => ctx.sendAction({ type: 'discard_apprentice', cardId: a.id });
+          btn.onclick = () => sendArchModalAction(ctx, { type: 'discard_apprentice', cardId: a.id });
           grid.appendChild(btn);
         }
         body.appendChild(grid);
       },
-      false
+      true,
+      pendingModalOnClose(pnd, ctx)
     );
   }
 }
@@ -1069,15 +1129,24 @@ export function renderArchitectsGame(root, snapshot, ctx) {
   const hotspotsHtml = locOrder
     .map((locId) => {
       const lm = locMeta(locId, ctx);
-      const preview = isMyTurn && !game.pending && game.phase !== 'draft_buildings' && game.phase !== 'draft_apprentices'
-        ? getLocationPreview(game, self, locId, ctx)
-        : { ok: true, label: '' };
-      const canClick = Boolean(
+      const isPendingLoc = Boolean(
         isMyTurn &&
-          !game.pending &&
-          (game.phase === 'playing' || game.phase === 'final_round') &&
-          (self?.availableWorkers || 0) > 0 &&
-          preview.ok
+          game.pending &&
+          game.pending.playerId === self?.id &&
+          (game.pending.type === locId || (game.pending.type === 'black_market_slot2' && locId === 'black_market'))
+      );
+      const preview = isPendingLoc
+        ? { ok: true, label: L(ctx, '⚡ แตะเพื่อเลือกต่อ', '⚡ 点击继续') }
+        : isMyTurn && !game.pending && game.phase !== 'draft_buildings' && game.phase !== 'draft_apprentices'
+          ? getLocationPreview(game, self, locId, ctx)
+          : { ok: true, label: '' };
+      const canClick = Boolean(
+        isPendingLoc ||
+          (isMyTurn &&
+            !game.pending &&
+            (game.phase === 'playing' || game.phase === 'final_round') &&
+            (self?.availableWorkers || 0) > 0 &&
+            preview.ok)
       );
 
       let stacksHtml = '';
@@ -1117,7 +1186,7 @@ export function renderArchitectsGame(root, snapshot, ctx) {
           : '';
 
       return `<button type="button"
-        class="arch-hotspot zone-${lm.zone} ${canClick ? 'can-place' : ''} ${preview.ok ? '' : 'is-locked'} ${game.lastEvent?.locationId === locId ? 'just-acted' : ''}"
+        class="arch-hotspot zone-${lm.zone} ${canClick ? 'can-place' : ''} ${isPendingLoc ? 'is-pending-loc' : ''} ${preview.ok ? '' : 'is-locked'} ${game.lastEvent?.kind !== 'cancel_placement' && game.lastEvent?.locationId === locId ? 'just-acted' : ''}"
         data-arch-loc="${locId}"
         style="left:${lm.x}%;top:${lm.y}%"
         title="${ctx.escapeHtml(lm.rule)}">
@@ -1365,6 +1434,7 @@ export function renderArchitectsGame(root, snapshot, ctx) {
           <span class="turn-hero-objective">${ctx.escapeHtml(getPendingPromptText(game, ctx))}</span>
         </div>
         ${hasPendingAct ? `<button type="button" id="arch-reopen-action" class="btn btn-sm btn-primary">⚡ ${L(ctx, 'ดำเนินการต่อ', '继续行动')}</button>` : ''}
+        ${hasPendingAct && game.pending?.canCancel ? `<button type="button" id="arch-hud-cancel" class="btn btn-sm btn-outline arch-btn-cancel-place">↩️ ${L(ctx, 'ยกเลิกวางคนงาน', '取消放置')}</button>` : ''}
         ${isMyTurn && !game.pending && (self?.availableWorkers || 0) < 1 && (game.phase === 'playing' || game.phase === 'final_round')
           ? `<button type="button" id="arch-emergency-recall" class="btn btn-sm btn-secondary">📣 ${L(ctx, 'เรียกคนงานฉุกเฉิน', '紧急召回工人')}</button>`
           : ''}
@@ -1392,6 +1462,15 @@ export function renderArchitectsGame(root, snapshot, ctx) {
 
     <div class="arch-workspace">
       <section class="arch-board-stage">
+        ${hasPendingAct ? `<div id="arch-pending-banner" class="arch-pending-banner">
+          <div class="arch-pending-banner-text">
+            <strong>⚡ ${ctx.escapeHtml(getPendingPromptText(game, ctx))}</strong>
+          </div>
+          <div class="arch-pending-banner-actions">
+            <button type="button" id="arch-banner-reopen" class="btn btn-sm btn-primary">⚡ ${L(ctx, 'เปิดหน้าต่างเลือกต่อ', '继续操作')}</button>
+            ${game.pending?.canCancel ? `<button type="button" id="arch-banner-cancel" class="btn btn-sm btn-outline arch-btn-cancel-place">↩️ ${L(ctx, 'ยกเลิกวางคนงาน (เปลี่ยนช่อง)', '取消放置（换地点）')}</button>` : ''}
+          </div>
+        </div>` : ''}
         <div class="arch-zoom-bar">
           <button type="button" id="arch-btn-expand" class="arch-zbtn arch-zbtn-primary">${archBoardExpanded ? L(ctx, '✕ ย่อกลับ', '✕ 还原') : L(ctx, '⤢ ขยายเต็มจอ', '⤢ 全屏地图')}</button>
           <button type="button" class="arch-zbtn ${archActiveZone === 'all' ? 'active' : ''}" data-arch-zone="all">${L(ctx, 'ทั้งหมด', '全图')}</button>
@@ -1581,6 +1660,22 @@ export function renderArchitectsGame(root, snapshot, ctx) {
       openCurrentActionModal(game, self, ctx);
     };
   }
+  const bannerReopenBtn = root.querySelector('#arch-banner-reopen');
+  if (bannerReopenBtn) {
+    bannerReopenBtn.onclick = () => {
+      ctx.SFX?.click();
+      openCurrentActionModal(game, self, ctx);
+    };
+  }
+  for (const cancelId of ['#arch-banner-cancel', '#arch-hud-cancel']) {
+    const cancelEl = root.querySelector(cancelId);
+    if (cancelEl) {
+      cancelEl.onclick = () => {
+        ctx.SFX?.click();
+        ctx.sendAction({ type: 'cancel_pending' }, { skipConfirm: true });
+      };
+    }
+  }
   const recallBtn = root.querySelector('#arch-emergency-recall');
   if (recallBtn) {
     recallBtn.onclick = () => ctx.sendAction({ type: 'emergency_recall' });
@@ -1659,8 +1754,35 @@ export function renderArchitectsGame(root, snapshot, ctx) {
   // Board hotspot clicks
   root.querySelectorAll('[data-arch-loc]').forEach((btn) => {
     btn.onclick = () => {
-      if (!isMyTurn || game.pending || (game.phase !== 'playing' && game.phase !== 'final_round')) return;
+      if (!isMyTurn) return;
       const locId = btn.dataset.archLoc;
+      if (game.pending && game.pending.playerId === self?.id) {
+        ctx.SFX?.click();
+        if (
+          locId === game.pending.type ||
+          (game.pending.type === 'black_market_slot2' && locId === 'black_market') ||
+          !game.pending.canCancel
+        ) {
+          openCurrentActionModal(game, self, ctx);
+          return;
+        }
+        const banner = root.querySelector('#arch-pending-banner');
+        if (banner) {
+          banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          banner.classList.remove('pulse');
+          void banner.offsetWidth;
+          banner.classList.add('pulse');
+        }
+        ctx.showToast?.(
+          L(
+            ctx,
+            `กำลังเลือกอยู่ที่ ${locMeta(game.pending.type, ctx).label} — กด "↩️ ยกเลิกวางคนงาน" บนแถบด้านบนก่อนเพื่อย้ายไปช่องอื่น`,
+            `正在处理 ${locMeta(game.pending.type, ctx).label} — 请先点顶部"取消放置"后再换地点`
+          )
+        );
+        return;
+      }
+      if (game.pending || (game.phase !== 'playing' && game.phase !== 'final_round')) return;
       const prev = getLocationPreview(game, self, locId, ctx);
       if (!prev.ok) {
         ctx.showToast?.(prev.label, true);

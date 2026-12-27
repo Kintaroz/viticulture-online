@@ -791,6 +791,15 @@ export function getArchitectsCurrentPlayer(state) {
   return state.players[state.currentTurnIndex] || null;
 }
 
+export function canCancelArchitectsPending(pnd) {
+  if (!pnd) return false;
+  if (pnd.type === 'mines' || pnd.type === 'workshop' || pnd.type === 'guildhall') return true;
+  if (pnd.type === 'storehouse') return (pnd.actionsDone || 0) === 0;
+  if (pnd.type === 'town_centre') return (pnd.capturesDone || 0) === 0;
+  if (pnd.type === 'guardhouse') return (pnd.actionsDone || 0) === 0;
+  return false;
+}
+
 function finishDraftPhaseIntoPlaying(state) {
   // Deal Side B extra starting buildings AFTER the draft
   for (const p of state.players) {
@@ -937,6 +946,32 @@ export function applyArchitectsAction(state, playerId, action) {
   if (state.pending) {
     const pnd = state.pending;
 
+    if (type === 'cancel_pending') {
+      if (!canCancelArchitectsPending(pnd)) {
+        throw Object.assign(new Error('ไม่สามารถยกเลิกการวางคนงานในขั้นตอนนี้ได้'), { status: 400 });
+      }
+      if (pnd.type === 'guildhall') {
+        let removeIdx = -1;
+        for (let i = state.guildhall.slots.length - 1; i >= 0; i--) {
+          if (state.guildhall.slots[i]?.playerId === player.id) {
+            removeIdx = i;
+            break;
+          }
+        }
+        if (removeIdx !== -1) state.guildhall.slots.splice(removeIdx, 1);
+        player.availableWorkers += 1;
+      } else {
+        const cur = state.boardWorkers?.[pnd.type]?.[player.id] || 0;
+        if (cur > 0) state.boardWorkers[pnd.type][player.id] = cur - 1;
+        player.availableWorkers += 1;
+      }
+      const cancelledLoc = pnd.type;
+      state.pending = null;
+      setLastEvent(state, 'cancel_placement', { playerId: player.id, locationId: cancelledLoc });
+      updateLivePlayerVps(state);
+      return state;
+    }
+
     if (pnd.type === 'discard_hand') {
       if (type !== 'discard_hand') throw Object.assign(new Error('ต้องทิ้งการ์ดสิ่งก่อสร้างให้เหลือไม่เกิน 6 ใบ'), { status: 400 });
       const ids = Array.isArray(action.cardIds) ? action.cardIds : action.cardId ? [action.cardId] : [];
@@ -995,6 +1030,10 @@ export function applyArchitectsAction(state, playerId, action) {
 
     if (pnd.type === 'storehouse') {
       if (type === 'end_subaction') {
+        if (!pnd.bonusTriggered) {
+          pnd.bonusTriggered = true;
+          triggerApprenticeLocationBonuses(state, player, 'storehouse');
+        }
         advanceTurnOrCleanup(state, player);
         updateLivePlayerVps(state);
         return state;
@@ -1033,6 +1072,11 @@ export function applyArchitectsAction(state, playerId, action) {
       } else {
         throw Object.assign(new Error('โหมดคลังหลวงไม่ถูกต้อง'), { status: 400 });
       }
+      if (!pnd.bonusTriggered) {
+        pnd.bonusTriggered = true;
+        triggerApprenticeLocationBonuses(state, player, 'storehouse');
+      }
+      pnd.actionsDone = (pnd.actionsDone || 0) + 1;
       pnd.remaining -= 1;
       if (pnd.remaining <= 0) {
         advanceTurnOrCleanup(state, player);
@@ -1220,6 +1264,7 @@ export function applyArchitectsAction(state, playerId, action) {
         throw Object.assign(new Error('ตัวเลือกป้อมยามไม่ถูกต้อง'), { status: 400 });
       }
 
+      pnd.actionsDone = (pnd.actionsDone || 0) + 1;
       pnd.remaining -= 1;
       if (pnd.remaining <= 0) {
         advanceTurnOrCleanup(state, player);
@@ -1330,6 +1375,7 @@ export function applyArchitectsAction(state, playerId, action) {
         throw Object.assign(new Error('ตัวเลือกหอสมาคมไม่ถูกต้อง'), { status: 400 });
       }
 
+      triggerApprenticeLocationBonuses(state, player, 'guildhall');
       resolveGuildhallPlacementPostEffects(state, player, pnd.slotInfo);
       advanceTurnOrCleanup(state, player);
       updateLivePlayerVps(state);
@@ -1505,7 +1551,6 @@ export function applyArchitectsAction(state, playerId, action) {
       slotInfo = { playerId: player.id, row: -1, col: -1, overflow: true };
     }
     state.guildhall.slots.push(slotInfo);
-    triggerApprenticeLocationBonuses(state, player, 'guildhall');
     setLastEvent(state, 'place_worker', { playerId: player.id, locationId: locId });
     state.pending = {
       type: 'guildhall',
@@ -1561,8 +1606,14 @@ export function applyArchitectsAction(state, playerId, action) {
     for (const app of player.apprentices || []) {
       if (app.effect?.type === 'extra_action' && app.effect.location === 'storehouse') extra += Number(app.effect.amount || 1);
     }
-    triggerApprenticeLocationBonuses(state, player, 'storehouse');
-    state.pending = { type: 'storehouse', playerId: player.id, workers: w, remaining: w + extra };
+    state.pending = {
+      type: 'storehouse',
+      playerId: player.id,
+      workers: w,
+      remaining: w + extra,
+      actionsDone: 0,
+      bonusTriggered: false,
+    };
     updateLivePlayerVps(state);
     return state;
   }
@@ -1597,7 +1648,7 @@ export function applyArchitectsAction(state, playerId, action) {
     for (const app of player.apprentices || []) {
       if (app.effect?.type === 'extra_action' && app.effect.location === 'guardhouse') extra += Number(app.effect.amount || 1);
     }
-    state.pending = { type: 'guardhouse', playerId: player.id, workers: w, remaining: w + extra };
+    state.pending = { type: 'guardhouse', playerId: player.id, workers: w, remaining: w + extra, actionsDone: 0 };
     updateLivePlayerVps(state);
     return state;
   }
@@ -1646,6 +1697,7 @@ export function sanitizeArchitectsStateForPlayer(state, viewerId) {
     pending: state.pending
       ? {
           ...state.pending,
+          canCancel: canCancelArchitectsPending(state.pending),
           peekCards: peekVisible,
         }
       : null,

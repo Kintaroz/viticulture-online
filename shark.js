@@ -1,6 +1,6 @@
 // Official Shark (ชาร์ค — 2022 Modern 4-Zone + Shark Plaza Edition & Classic Mode) Engine + 4-Tier Bot AI
 
-export const SHARK_GRID_SIZE = 10;
+export const SHARK_GRID_SIZE = 12;
 export const SHARK_COMPANIES = ['red', 'blue', 'green', 'yellow'];
 export const SHARK_MAX_PRICE = 15; // $15K
 export const SHARK_MAX_BUILDINGS = 15;
@@ -127,10 +127,12 @@ export function normalizeSharkMode(raw) {
 }
 
 export function getSharkCellZone(r, c) {
-  if (r >= 3 && r <= 6 && c >= 3 && c <= 6) return 'shark';
-  if (r < 5 && c < 5) return '1';
-  if (r < 5 && c >= 5) return '2';
-  if (r >= 5 && c < 5) return '3';
+  const dr = Math.max(0, 5 - r, r - 6);
+  const dc = Math.max(0, 5 - c, c - 6);
+  if (dr + dc <= 2) return 'shark';
+  if (r < 6 && c < 6) return '1';
+  if (r < 6 && c >= 6) return '2';
+  if (r >= 6 && c < 6) return '3';
   return '4';
 }
 
@@ -410,7 +412,7 @@ export function createSharkGame(
   const mode = normalizeSharkMode(sharkMode);
   const ordered = randomizeOrder ? shuffle(lobbyPlayers) : [...lobbyPlayers];
 
-  // Start with a completely empty 10x10 city grid (all 4 companies begin unopened at $0K until their 1st building is placed)
+  // Start with a completely empty 12x12 city grid (all 4 companies begin unopened at $0K until their 1st building is placed)
   const grid = createEmptyGrid();
   const buildingsLeft = {
     red: SHARK_MAX_BUILDINGS,

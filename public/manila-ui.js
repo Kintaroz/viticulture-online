@@ -1,6 +1,6 @@
 // Manila (มะนิลา) — Enhanced 2.5D Tabletop Bay, Interactive Auction & Setup Popups,
-// True 3D Tumbling Dice with Suspense Rarity Effects, Step-by-Step Sailing Boats, Jumping Meeples & Live Change Feed
-import { render3dPipDieHtml } from './dice-3d.js';
+// 60fps Physics 3D Dice with Suspense Rarity Effects, Step-by-Step Sailing Boats, Jumping Meeples & Live Change Feed
+import { create3dDiceTrayHtml, animate3dDiceThrow } from './dice-3d.js';
 
 let manilaFeedMode = 'all';
 let manilaDismissedGameOver = false;
@@ -22,6 +22,7 @@ let manilaBidInputVal = null;
 let manilaRollAnim = null; // { seq, phase: 'rolling'|'sailing', displayPos: {ware: n}, diceFaces: {ware: n}, timers: [] }
 
 function clearManilaRollAnim() {
+  manilaRollAnim?.raf?.cancel?.();
   if (manilaRollAnim?.timers) {
     for (const id of manilaRollAnim.timers) clearTimeout(id);
   }
@@ -325,34 +326,19 @@ function triggerManilaDiceAndSailAnimation(rollData, root, snapshot, ctx, onComp
   }
   const isDramatic = rarity !== 'normal';
 
-  const paintOverlay = (landed = false) => {
-    if (!overlay) return;
-    overlay.innerHTML = `
-      <div class="manila-dice-stage ${landed ? 'is-landed' : 'is-tumbling'} ${isDramatic ? `d3-stage-${rarity}` : ''}">
-        ${isDramatic ? `<div class="d3-suspense-banner d3-banner-${rarity}">${landed ? landedBadge : suspenseText}</div>` : ''}
-        <div class="manila-dice-stage-title">
-          🎲 ${landed ? L(ctx, `ผลทอยลูกเต๋า 3D ครั้งที่ ${rollData.rollNum}/3 — เรือออกแล่น!`, `第 ${rollData.rollNum}/3 次 3D 掷骰结果 — 货船启航！`) : L(ctx, `กำลังโยนลูกเต๋า 3D ครั้งที่ ${rollData.rollNum}/3...`, `正在投掷第 ${rollData.rollNum}/3 次 3D 骰子...`)}
-        </div>
-        <div class="manila-dice-stage-cubes">
-          ${wares
-            .map((w, idx) => {
-              const meta = M.WARE_META[w];
-              const target = rollData.rolls[w];
-              const label = `${ctx.escapeHtml(wareLabel(w, ctx))}${landed ? ` (+${target})` : ''}`;
-              return render3dPipDieHtml({
-                value: target,
-                color: meta.hex,
-                label,
-                tumbling: !landed,
-                rarity: landed || isDramatic ? rarity : 'normal',
-                delayMs: idx * 75,
-              });
-            })
-            .join('')}
-        </div>
-      </div>
-    `;
-  };
+  const diceSpecs = wares.map((w) => {
+    const meta = M.WARE_META[w];
+    const target = Number(rollData.rolls[w] || 1);
+    const baseName = ctx.escapeHtml(wareLabel(w, ctx));
+    return {
+      kind: 'pip',
+      value: target,
+      color: meta.hex,
+      label: baseName,
+      landedLabel: `${baseName} <strong>(+${target})</strong>`,
+      rarity: isDramatic ? rarity : 'normal',
+    };
+  });
 
   const applyBoatPositionsToDom = (sailing = false) => {
     for (const w of wares) {
@@ -374,67 +360,96 @@ function triggerManilaDiceAndSailAnimation(rollData, root, snapshot, ctx, onComp
     }
   };
 
-  // Start boats visually at prevPositions while 3D dice tumble!
+  // Start boats visually at prevPositions while 3D dice fly across the tray!
   applyBoatPositionsToDom(false);
-  paintOverlay(false);
+  if (overlay) {
+    overlay.innerHTML = `
+      <div class="manila-dice-stage is-tumbling ${isDramatic ? `d3-stage-${rarity}` : ''}">
+        ${isDramatic ? `<div class="d3-suspense-banner d3-banner-${rarity}">${suspenseText}</div>` : ''}
+        <div class="manila-dice-stage-title">
+          🎲 ${L(ctx, `กำลังโยนลูกเต๋า 3D ครั้งที่ ${rollData.rollNum}/3...`, `正在投掷第 ${rollData.rollNum}/3 次 3D 骰子...`)}
+        </div>
+        ${create3dDiceTrayHtml(diceSpecs)}
+      </div>
+    `;
+  }
+
   if (isDramatic) ctx.SFX?.suspenseRoll?.();
   else ctx.SFX?.diceClatter?.();
 
-  const landAtMs = isDramatic ? 1750 : 980;
-  const hideAtMs = isDramatic ? 2850 : 1650;
+  const startSailing = () => {
+    if (overlay) {
+      overlay.classList.add('fade-out');
+      manilaRollAnim?.timers?.push(setTimeout(() => overlay.remove(), 300));
+    }
+    if (!manilaRollAnim || manilaRollAnim.seq !== rollData.seq) return;
 
-  // Land dice!
-  manilaRollAnim.timers.push(
-    setTimeout(() => {
+    const maxSteps = Math.max(
+      1,
+      ...wares.map((w) => Math.max(0, (rollData.nextPositions[w] ?? 0) - (rollData.prevPositions[w] ?? 0)))
+    );
+
+    for (let step = 1; step <= maxSteps; step++) {
+      manilaRollAnim.timers.push(
+        setTimeout(() => {
+          if (!manilaRollAnim || manilaRollAnim.seq !== rollData.seq) return;
+          for (const w of wares) {
+            const target = rollData.nextPositions[w] ?? 0;
+            if (manilaRollAnim.displayPos[w] < target) {
+              manilaRollAnim.displayPos[w] += 1;
+            }
+          }
+          applyBoatPositionsToDom(true);
+          ctx.SFX?.tileClack?.(1.15);
+        }, (step - 1) * 235)
+      );
+    }
+
+    manilaRollAnim.timers.push(
+      setTimeout(() => {
+        applyBoatPositionsToDom(false);
+        manilaRollAnim = null;
+        if (typeof onComplete === 'function') onComplete();
+      }, maxSteps * 235 + 480)
+    );
+  };
+
+  const trayEl = overlay?.querySelector('.d3-tray');
+  const stageEl = overlay?.querySelector('.manila-dice-stage');
+  const titleEl = overlay?.querySelector('.manila-dice-stage-title');
+  const bannerEl = overlay?.querySelector('.d3-suspense-banner');
+
+  if (!trayEl) {
+    startSailing();
+    return;
+  }
+
+  manilaRollAnim.raf = animate3dDiceThrow(trayEl, diceSpecs, {
+    dramatic: isDramatic,
+    onBounce: (bounceNum, dieIdx) => {
+      if (dieIdx === 0) {
+        if (bounceNum === 1) ctx.SFX?.woodThock?.();
+        else ctx.SFX?.tileClack?.(1.06 + bounceNum * 0.14);
+      } else if (bounceNum === 1) {
+        ctx.SFX?.tileClack?.(0.96);
+      }
+    },
+    onLanded: () => {
       if (!manilaRollAnim || manilaRollAnim.seq !== rollData.seq) return;
       manilaRollAnim.phase = 'sailing';
-      paintOverlay(true);
+      stageEl?.classList.remove('is-tumbling');
+      stageEl?.classList.add('is-landed');
+      if (bannerEl) bannerEl.textContent = landedBadge;
+      if (titleEl) {
+        titleEl.textContent = `🎲 ${L(ctx, `ผลทอยลูกเต๋า 3D ครั้งที่ ${rollData.rollNum}/3 — เรือออกแล่น!`, `第 ${rollData.rollNum}/3 次 3D 掷骰结果 — 货船启航！`)}`;
+      }
       if (rarity === 'miracle' || rarity === 'rare') ctx.SFX?.rareHit?.();
       else if (rarity === 'danger') ctx.SFX?.dramaticSting?.();
       else ctx.SFX?.shipBell?.();
-    }, landAtMs)
-  );
 
-  // Hide overlay & begin step-by-step boat sailing!
-  manilaRollAnim.timers.push(
-    setTimeout(() => {
-      if (overlay) {
-        overlay.classList.add('fade-out');
-        setTimeout(() => overlay.remove(), 300);
-      }
-      if (!manilaRollAnim || manilaRollAnim.seq !== rollData.seq) return;
-
-      const maxSteps = Math.max(
-        1,
-        ...wares.map((w) => Math.max(0, (rollData.nextPositions[w] ?? 0) - (rollData.prevPositions[w] ?? 0)))
-      );
-
-      for (let step = 1; step <= maxSteps; step++) {
-        manilaRollAnim.timers.push(
-          setTimeout(() => {
-            if (!manilaRollAnim || manilaRollAnim.seq !== rollData.seq) return;
-            for (const w of wares) {
-              const target = rollData.nextPositions[w] ?? 0;
-              if (manilaRollAnim.displayPos[w] < target) {
-                manilaRollAnim.displayPos[w] += 1;
-              }
-            }
-            applyBoatPositionsToDom(true);
-            ctx.SFX?.tileClack?.(1.15);
-          }, (step - 1) * 235)
-        );
-      }
-
-      // Finish sailing wave motion + reveal finish-line badges & settlement summary!
-      manilaRollAnim.timers.push(
-        setTimeout(() => {
-          applyBoatPositionsToDom(false);
-          manilaRollAnim = null;
-          if (typeof onComplete === 'function') onComplete();
-        }, maxSteps * 235 + 480)
-      );
-    }, hideAtMs)
-  );
+      manilaRollAnim.timers.push(setTimeout(startSailing, isDramatic ? 1050 : 700));
+    },
+  });
 }
 
 function renderVoyageStepperHtml(game, ctx) {

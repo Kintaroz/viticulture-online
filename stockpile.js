@@ -234,6 +234,7 @@ function setupRound(game, roundNum) {
   game.round = roundNum;
   game.phase = 'supply';
   game.roundSummary = null;
+  game.lastAuctionSummary = null;
   game.soldThisRound = {};
   game.supplySubmitted = {};
   game.demandQueue = [];
@@ -363,6 +364,7 @@ export function createStockpileGame(lobbyPlayers, options = {}) {
     actionQueue: [],
     sellingQueue: [],
     soldThisRound: {},
+    lastAuctionSummary: null,
     roundSummary: null,
     winnerIds: [],
     majorityAwards: [],
@@ -431,10 +433,33 @@ function startDemandPhase(game) {
 
 function resolveDemandAndAdvance(game) {
   const claimedLogs = [];
+  const auctionResults = [];
   for (const pile of game.piles) {
+    const revealedCards = pile.cards.map((rawCard) => ({
+      kind: rawCard.kind,
+      companyId: rawCard.companyId || null,
+      amount: rawCard.amount || null,
+      delta: rawCard.delta || null,
+      label: rawCard.label || null,
+      wasFaceDown: !rawCard.faceUp,
+    }));
+
     if (!pile.bidderId) {
       // Unclaimed extra pile goes to discard
       for (const c of pile.cards) game.discard.push({ ...c, faceUp: undefined, placedBy: undefined });
+      auctionResults.push({
+        pileIdx: pile.idx,
+        winnerId: null,
+        winnerName: null,
+        winnerColor: null,
+        winnerInvestorId: null,
+        bidAmount: null,
+        paidAmount: 0,
+        discounted: false,
+        totalFeePaid: 0,
+        cards: revealedCards,
+      });
+      pile.cards = [];
       continue;
     }
     const winner = game.players.find((p) => p.id === pile.bidderId);
@@ -447,6 +472,7 @@ function resolveDemandAndAdvance(game) {
     winner.cash = Math.max(0, winner.cash - cost);
 
     const gained = [];
+    let totalFeePaid = 0;
     for (const rawCard of pile.cards) {
       const c = { ...rawCard };
       delete c.faceUp;
@@ -457,6 +483,7 @@ function resolveDemandAndAdvance(game) {
       } else if (c.kind === 'fee') {
         const fee = c.amount || 1;
         winner.cash = Math.max(0, winner.cash - fee);
+        totalFeePaid += fee;
         gained.push(`-$${fee}k`);
         game.discard.push(c);
       } else if (c.kind === 'boom' || c.kind === 'bust') {
@@ -464,11 +491,24 @@ function resolveDemandAndAdvance(game) {
         gained.push(cardLabel(c));
       }
     }
+    auctionResults.push({
+      pileIdx: pile.idx,
+      winnerId: winner.id,
+      winnerName: winner.name,
+      winnerColor: winner.color,
+      winnerInvestorId: winner.investorId || null,
+      bidAmount: pile.bidAmount,
+      paidAmount: cost,
+      discounted,
+      totalFeePaid,
+      cards: revealedCards,
+    });
     claimedLogs.push(
       `${winner.name} คว้ากอง ${pile.idx + 1} จ่าย $${cost}k${discounted ? ' (ลด -$1k)' : ''} ได้ [${gained.join(', ')}]`
     );
     pile.cards = [];
   }
+  game.lastAuctionSummary = { round: game.round, results: auctionResults };
   for (const line of claimedLogs) addLog(game, `📦 ${line}`, 'info');
 
   // Build action phase queue (players with boom/bust cards)
@@ -503,6 +543,12 @@ function resolveForecastsAndEndRound(game) {
     const f = game.forecasts[cid];
     f.revealed = true;
     const comp = SP_COMPANIES[cid];
+    const beforePrice = game.prices[cid];
+    const isPublic = game.publicForecastCompanies.includes(cid);
+    const insiderHolders = game.players
+      .filter((p) => p.privateForecasts.includes(cid))
+      .map((p) => ({ id: p.id, name: p.name, color: p.color }));
+
     if (f.isDiv) {
       const payouts = [];
       for (const p of game.players) {
@@ -519,15 +565,52 @@ function resolveForecastsAndEndRound(game) {
         `💰 ${comp.icon} ${comp.name} จ่ายปันผล (DIV): ${payouts.length ? payouts.join(', ') : 'ไม่มีผู้ถือหุ้น'}`,
         'victory'
       );
-      forecastResults.push({ companyId: cid, label: 'DIV', isDiv: true, event: null, payouts });
+      forecastResults.push({
+        companyId: cid,
+        label: 'DIV',
+        delta: 0,
+        isDiv: true,
+        beforePrice,
+        afterPrice: game.prices[cid],
+        rawAfter: beforePrice,
+        event: null,
+        payouts,
+        isPublic,
+        insiderHolders,
+      });
     } else {
       const ev = applyPriceDelta(game, cid, f.delta, `พยากรณ์ (${f.label})`);
-      forecastResults.push({ companyId: cid, label: f.label, delta: f.delta, event: ev });
+      forecastResults.push({
+        companyId: cid,
+        label: f.label,
+        delta: f.delta,
+        isDiv: false,
+        beforePrice,
+        afterPrice: game.prices[cid],
+        rawAfter: beforePrice + f.delta,
+        event: ev,
+        payouts: [],
+        isPublic,
+        insiderHolders,
+      });
     }
   }
 
+  const insiderReveals = game.players.map((p) => ({
+    playerId: p.id,
+    playerName: p.name,
+    color: p.color,
+    investorId: p.investorId || null,
+    companies: p.privateForecasts.map((cid) => ({
+      companyId: cid,
+      label: game.forecasts[cid]?.label || '?',
+      delta: game.forecasts[cid]?.delta || 0,
+      isDiv: Boolean(game.forecasts[cid]?.isDiv),
+    })),
+  }));
+
   if (game.round >= game.totalRounds) {
-    finalizeGame(game, forecastResults);
+    finalizeGame(game, forecastResults, insiderReveals);
     return;
   }
 
@@ -543,13 +626,15 @@ function resolveForecastsAndEndRound(game) {
   game.roundSummary = {
     round: game.round,
     forecastResults,
+    insiderReveals,
+    publicForecastCompanies: [...game.publicForecastCompanies],
     standings,
   };
   game.phase = 'round_summary';
   addLog(game, `🔔 จบรอบที่ ${game.round}/${game.totalRounds} — เปิดผลพยากรณ์ครบทั้ง 6 บริษัทแล้ว!`, 'round');
 }
 
-function finalizeGame(game, lastForecastResults = []) {
+function finalizeGame(game, lastForecastResults = [], insiderReveals = []) {
   // Majority Shareholder Bonus (+$10k per company, ties split rounded down to $1k)
   const majorityAwards = [];
   for (const cid of SP_COMPANY_ORDER) {
@@ -612,6 +697,8 @@ function finalizeGame(game, lastForecastResults = []) {
   game.roundSummary = {
     round: game.round,
     forecastResults: lastForecastResults,
+    insiderReveals,
+    publicForecastCompanies: [...game.publicForecastCompanies],
     standings: finalStandings,
     majorityAwards,
     isFinal: true,
@@ -843,7 +930,7 @@ export function sanitizeStockpileStateForPlayer(game, viewerId) {
       actionCardCount: p.actionCards.length,
       supplyHand: isSelf ? p.supplyHand.map((c) => ({ ...c })) : [],
       supplyDone: p.supplyDone,
-      privateForecasts: isSelf ? [...p.privateForecasts] : [],
+      privateForecasts: isSelf || isOver || game.phase === 'round_summary' ? [...p.privateForecasts] : [],
       soldDone: p.soldDone,
     };
   });
@@ -864,6 +951,7 @@ export function sanitizeStockpileStateForPlayer(game, viewerId) {
     demandQueue: [...game.demandQueue],
     actionQueue: [...game.actionQueue],
     sellingQueue: [...game.sellingQueue],
+    lastAuctionSummary: game.lastAuctionSummary,
     roundSummary: game.roundSummary,
     winnerIds: [...game.winnerIds],
     majorityAwards: game.majorityAwards,

@@ -59,11 +59,13 @@ import {
 import {
   SHARK_BOT_DIFFICULTY_ORDER,
   SHARK_COMPANIES,
+  SHARK_GRID_SIZE,
   SHARK_MAX_BUYS_PER_TURN,
   SHARK_SHARES_PER_COMPANY,
   applySharkAction,
   computeSharkBotAction,
   createSharkGame,
+  getSharkCellZone,
   getSharkCurrentPlayer,
   getSharkLegalPlacements,
   sanitizeSharkStateForPlayer,
@@ -3514,6 +3516,14 @@ function testManilaEngineFullRulesAndBotBenchmark() {
 
 function testSharkEngineFullRulesAndBotBenchmark() {
   assert.deepEqual(SHARK_BOT_DIFFICULTY_ORDER, ['easy', 'normal', 'hard', 'master']);
+  assert.equal(SHARK_GRID_SIZE, 12, 'Official Shark board is 12x12 (144 cells)');
+  const zoneCounts = { 1: 0, 2: 0, 3: 0, 4: 0, shark: 0 };
+  for (let r = 0; r < SHARK_GRID_SIZE; r++) {
+    for (let c = 0; c < SHARK_GRID_SIZE; c++) {
+      zoneCounts[getSharkCellZone(r, c)] += 1;
+    }
+  }
+  assert.deepEqual(zoneCounts, { 1: 30, 2: 30, 3: 30, 4: 30, shark: 24 }, '12x12 stepped-diamond geometry has 24 shark + 4x30 quadrant cells');
   const lobby = makeLobby(3).map((p) => ({ ...p, isBot: false }));
   const g = createSharkGame(lobby, { randomizeOrder: false, sharkMode: 'modern', botDifficulty: 'hard' });
   assert.equal(g.phase, 'initial_pick', 'Shark opens with each player picking 1 free share');
@@ -3601,7 +3611,7 @@ function testSharkEngineFullRulesAndBotBenchmark() {
   assert.equal(gShareOut.phase, 'gameover', 'Buying the last share in the bank (0/88) must trigger Shark endgame');
 
   // Hostile takeover simulation test: Red chain of 3 swallows adjacent Green chain of 2; equal 2 vs 2 is illegal!
-  const testGrid = Array.from({ length: 10 }, () => Array(10).fill(null));
+  const testGrid = Array.from({ length: SHARK_GRID_SIZE }, () => Array(SHARK_GRID_SIZE).fill(null));
   testGrid[4][4] = 'red';
   testGrid[4][5] = 'red';
   testGrid[5][6] = 'green';
@@ -3615,7 +3625,7 @@ function testSharkEngineFullRulesAndBotBenchmark() {
   assert.equal(sw.afterPrices.green, 0);
 
   // Equal size collision test: single red at (5,5) creates red size 1? No, (5,5) touches (4,5) red (size 2->3) -> let's test pure 2 vs 2:
-  const eqGrid = Array.from({ length: 10 }, () => Array(10).fill(null));
+  const eqGrid = Array.from({ length: SHARK_GRID_SIZE }, () => Array(SHARK_GRID_SIZE).fill(null));
   eqGrid[2][2] = 'red';
   eqGrid[2][4] = 'green';
   eqGrid[2][5] = 'green';
@@ -3629,8 +3639,8 @@ function testSharkEngineFullRulesAndBotBenchmark() {
   }
   gHalted.players[0].cash = 10;
   // Wipe green completely off the board -> green price becomes $0K
-  for (let r = 0; r < 10; r++) {
-    for (let c = 0; c < 10; c++) {
+  for (let r = 0; r < SHARK_GRID_SIZE; r++) {
+    for (let c = 0; c < SHARK_GRID_SIZE; c++) {
       if (gHalted.grid[r][c] === 'green') gHalted.grid[r][c] = null;
     }
   }
@@ -3675,9 +3685,9 @@ function testSharkEngineFullRulesAndBotBenchmark() {
       applySharkAction(gCrowded, pl.id, { type: 'pick_initial_share', company: 'green' });
     }
     // Fill checkerboard with 2-tall red/blue pairs so every remaining empty square touches a size-2 rival!
-    gCrowded.grid = Array.from({ length: 10 }, () => Array(10).fill(null));
-    for (let r = 0; r < 10; r += 2) {
-      for (let c = 0; c < 10; c++) {
+    gCrowded.grid = Array.from({ length: SHARK_GRID_SIZE }, () => Array(SHARK_GRID_SIZE).fill(null));
+    for (let r = 0; r < SHARK_GRID_SIZE; r += 2) {
+      for (let c = 0; c < SHARK_GRID_SIZE; c++) {
         if ((r + c) % 2 === 0) {
           gCrowded.grid[r][c] = 'red';
           gCrowded.grid[r + 1][c] = 'red';
@@ -3728,9 +3738,9 @@ function testSharkEngineFullRulesAndBotBenchmark() {
   assert.equal(gDice.specialLeft.gray, 6, 'Choosing blue on Gray roll must not consume gray tower supply');
 
   // If Zone 1 allows 'red' adjacent to (1,1) but has NO isolated cells for 'black', keep all moves inside Zone 1!
-  for (let r = 0; r < 5; r++) {
-    for (let c = 0; c < 5; c++) {
-      if (r >= 3 && c >= 3) continue; // Shark Plaza
+  for (let r = 0; r < 6; r++) {
+    for (let c = 0; c < 6; c++) {
+      if (getSharkCellZone(r, c) !== '1') continue; // Shark Plaza
       if (gDice.grid[r][c] === null && !(r === 1 && c === 2)) gDice.grid[r][c] = 'gray';
     }
   }
@@ -3739,7 +3749,7 @@ function testSharkEngineFullRulesAndBotBenchmark() {
   const constrained = getSharkLegalPlacements(gDice);
   assert.ok(constrained.length > 0, 'Red should still be legal at (1,2) in Zone 1');
   assert.ok(
-    constrained.every((m) => m.r < 5 && m.c < 5 && !(m.r >= 3 && m.c >= 3)),
+    constrained.every((m) => getSharkCellZone(m.r, m.c) === '1'),
     'Must not leak off-zone black moves while red has a legal cell inside Zone 1'
   );
   assert.equal(getSharkLegalPlacements(gDice, 'black').length, 0, 'Black has 0 legal moves inside Zone 1');
@@ -4269,6 +4279,78 @@ function testArchitectsCoreRulesAndEdgeCases() {
     applyArchitectsAction(gB, therese.id, { type: 'resolve_guildhall', mode: 'build', cardId: 'bld_35' });
     assert.equal(therese.builtBuildings.length, 1, 'Therese uses Gold in place of Marble!');
     assert.equal(therese.resources.gold, 0);
+  }
+
+  // Test cancel_pending & canCancel (mines, storehouse anti-exploit, guildhall, black_market_slot2)
+  {
+    const gCancel = createArchitectsGame(makeLobby(3).map((p) => ({ ...p, isBot: false })), { boardSide: 'A', bgaTweaks: false });
+    for (let step = 0; step < 3; step++) {
+      for (let i = 0; i < 3; i++) {
+        const cur = getArchitectsCurrentPlayer(gCancel);
+        applyArchitectsAction(gCancel, cur.id, { type: 'draft_pick', cardId: cur.draftHand[0].id });
+      }
+    }
+    const cp0 = getArchitectsCurrentPlayer(gCancel);
+    const startTurnNum = gCancel.turnNumber;
+    const startWorkers = cp0.availableWorkers;
+
+    // 1) Mines place -> canCancel === true -> cancel_pending -> switch to forest
+    applyArchitectsAction(gCancel, cp0.id, { type: 'place_worker', locationId: 'mines' });
+    assert.equal(gCancel.pending?.type, 'mines');
+    assert.equal(cp0.availableWorkers, startWorkers - 1);
+    assert.equal(sanitizeArchitectsStateForPlayer(gCancel, cp0.id).pending.canCancel, true);
+    applyArchitectsAction(gCancel, cp0.id, { type: 'cancel_pending' });
+    assert.equal(gCancel.pending, null);
+    assert.equal(gCancel.boardWorkers.mines[cp0.id] || 0, 0);
+    assert.equal(cp0.availableWorkers, startWorkers);
+    assert.equal(getArchitectsCurrentPlayer(gCancel).id, cp0.id);
+    assert.equal(gCancel.turnNumber, startTurnNum);
+    applyArchitectsAction(gCancel, cp0.id, { type: 'place_worker', locationId: 'forest' });
+    assert.equal(cp0.resources.wood, 1);
+
+    // 2) Storehouse with app_12 (+1 silver bonus) must NOT farm bonus on cancel, and locks after 1 trade
+    const cp1 = getArchitectsCurrentPlayer(gCancel);
+    cp1.apprentices = [ARCH_APPRENTICES.find((a) => a.id === 'app_12')];
+    cp1.resources = { clay: 2, wood: 2, stone: 2, gold: 0, marble: 0 };
+    const cp1SilverBefore = cp1.silver;
+    applyArchitectsAction(gCancel, cp1.id, { type: 'place_worker', locationId: 'storehouse' });
+    assert.equal(cp1.silver, cp1SilverBefore, 'No storehouse bonus granted before completing/ending subaction');
+    applyArchitectsAction(gCancel, cp1.id, { type: 'cancel_pending' });
+    assert.equal(cp1.silver, cp1SilverBefore, 'Cancelling storehouse must not leak bonus silver');
+
+    // Re-place at storehouse (same player turn), grant +1 worker for remaining=2, commit 1 trade -> bonus granted once & canCancel becomes false
+    applyArchitectsAction(gCancel, cp1.id, { type: 'place_worker', locationId: 'storehouse' });
+    gCancel.pending.remaining = 2;
+    applyArchitectsAction(gCancel, cp1.id, { type: 'resolve_storehouse', mode: 'virtue', pay: { clay: 2, wood: 0, stone: 0 } });
+    assert.equal(cp1.silver, cp1SilverBefore + 1, 'Storehouse bonus granted once upon trade');
+    assert.equal(sanitizeArchitectsStateForPlayer(gCancel, cp1.id).pending.canCancel, false);
+    assert.throws(() => applyArchitectsAction(gCancel, cp1.id, { type: 'cancel_pending' }), (e) => e.status === 400);
+    applyArchitectsAction(gCancel, cp1.id, { type: 'end_subaction' });
+    assert.equal(cp1.silver, cp1SilverBefore + 1, 'Ending subaction does not double-grant storehouse bonus');
+
+    // 3) Guildhall place -> cancel removes guildhall slot & avoids app_18 bonus
+    const cp2 = getArchitectsCurrentPlayer(gCancel);
+    cp2.apprentices = [ARCH_APPRENTICES.find((a) => a.id === 'app_18')];
+    cp2.resources = { clay: 5, wood: 5, stone: 5, gold: 5, marble: 5 };
+    cp2.virtue = 7;
+    const ghSlotsBefore = gCancel.guildhall.slots.length;
+    const cp2SilverBefore = cp2.silver;
+    const cp2WorkersBefore = cp2.availableWorkers;
+    applyArchitectsAction(gCancel, cp2.id, { type: 'place_worker', locationId: 'guildhall' });
+    assert.equal(gCancel.guildhall.slots.length, ghSlotsBefore + 1);
+    assert.equal(cp2.silver, cp2SilverBefore, 'No guildhall bonus granted before resolving build/cathedral');
+    applyArchitectsAction(gCancel, cp2.id, { type: 'cancel_pending' });
+    assert.equal(gCancel.guildhall.slots.length, ghSlotsBefore, 'Cancelled guildhall slot must be removed');
+    assert.equal(cp2.availableWorkers, cp2WorkersBefore);
+
+    // 4) Black Market slot 2 peek reveals secret cards -> cannot cancel
+    cp2.silver = 10;
+    cp2.virtue = 7;
+    applyArchitectsAction(gCancel, cp2.id, { type: 'place_worker', locationId: 'black_market', slotIndex: 1 });
+    assert.equal(gCancel.pending?.type, 'black_market_slot2');
+    assert.equal(sanitizeArchitectsStateForPlayer(gCancel, cp2.id).pending.canCancel, false);
+    assert.throws(() => applyArchitectsAction(gCancel, cp2.id, { type: 'cancel_pending' }), (e) => e.status === 400);
+    assertAll20WorkersConserved(gCancel);
   }
 }
 
@@ -4911,13 +4993,56 @@ function testStockpileRulesSplitBankruptAndBots2to5P() {
   assert.equal(g.prices.blue, 5, 'Bankrupt must reset price to $5k');
   assert.equal(g.players[0].holdings.blue, 0, 'Bankrupt must wipe all shares');
 
-  // Privacy check: spectator cannot see private forecast or supplyHand
+  // Privacy check: spectator cannot see private forecast or supplyHand; end-of-round reveals them
   const gPriv = createStockpileGame(makeLobby(3), { investorPowers: true });
   const spec = sanitizeStockpileStateForPlayer(gPriv, null);
   assert.equal(spec.players[0].supplyHand.length, 0);
   assert.equal(spec.players[0].privateForecasts.length, 0);
   const hiddenCount = SP_COMPANY_ORDER.filter((c) => spec.forecasts[c].hidden).length;
   assert.ok(hiddenCount >= 4, 'Spectator must not see hidden forecasts');
+
+  // Verify lastAuctionSummary (incl. wasFaceDown), pre-summary privacy, and roundSummary.insiderReveals
+  {
+    const gRound = createStockpileGame(makeLobby(3), { investorPowers: true, botDifficulty: 'hard' });
+    while (gRound.phase === 'supply') {
+      const cur = getStockpileCurrentPlayer(gRound);
+      applyStockpileAction(gRound, cur.id, computeStockpileBotAction(gRound, cur.id));
+    }
+    assert.equal(gRound.phase, 'demand');
+    assert.equal(gRound.lastAuctionSummary, null);
+
+    while (gRound.phase === 'demand') {
+      const cur = getStockpileCurrentPlayer(gRound);
+      applyStockpileAction(gRound, cur.id, computeStockpileBotAction(gRound, cur.id));
+    }
+    assert.ok(gRound.lastAuctionSummary, 'lastAuctionSummary must exist after Demand');
+    assert.equal(gRound.lastAuctionSummary.round, 1);
+    assert.equal(gRound.lastAuctionSummary.results.length, gRound.piles.length);
+    const allAuCards = gRound.lastAuctionSummary.results.flatMap((r) => r.cards);
+    assert.ok(allAuCards.some((c) => c.wasFaceDown === true), 'Auction summary tracks revealed face-down cards');
+    assert.ok(allAuCards.some((c) => c.wasFaceDown === false), 'Auction summary tracks face-up cards');
+
+    // Privacy guard during action/selling: viewer p0 must NOT see p1's privateForecasts
+    const midSan = sanitizeStockpileStateForPlayer(gRound, gRound.players[0].id);
+    assert.ok(midSan.players[0].privateForecasts.length >= 1);
+    assert.equal(midSan.players[1].privateForecasts.length, 0, 'Other player privateForecasts must remain secret until round_summary');
+
+    while (gRound.phase === 'action' || gRound.phase === 'selling') {
+      const cur = getStockpileCurrentPlayer(gRound);
+      applyStockpileAction(gRound, cur.id, computeStockpileBotAction(gRound, cur.id));
+    }
+    assert.equal(gRound.phase, 'round_summary');
+    assert.equal(gRound.roundSummary.insiderReveals.length, 3);
+    assert.equal(gRound.roundSummary.forecastResults.length, 6);
+    for (const fr of gRound.roundSummary.forecastResults) {
+      assert.equal(typeof fr.beforePrice, 'number');
+      assert.equal(typeof fr.afterPrice, 'number');
+      assert.equal(typeof fr.isPublic, 'boolean');
+      assert.ok(Array.isArray(fr.insiderHolders));
+    }
+    const sumSan = sanitizeStockpileStateForPlayer(gRound, gRound.players[0].id);
+    assert.ok(sumSan.players[1].privateForecasts.length >= 1, 'Round summary must expose insider picks for reveal');
+  }
 
   // Full bot simulations for 2P, 3P, 4P, 5P
   for (const pc of [2, 3, 4, 5]) {
