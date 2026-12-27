@@ -23,6 +23,31 @@ export const CT_BOT_DIFFICULTIES = STANDARD_BOT_DIFFICULTIES;
 export const CT_BOT_DIFFICULTY_ORDER = STANDARD_BOT_DIFFICULTY_ORDER;
 export const normalizeChinatownBotDifficulty = normalizeBotDifficulty;
 
+const BLOCK_NUM = { A: 1, B: 2, C: 3, D: 4, E: 5, F: 6 };
+
+function describeLotShort(game, lotId) {
+  const lot = CT_LOT_MAP[lotId];
+  const dist = lot ? `ข.${BLOCK_NUM[lot.block] || lot.block}` : '';
+  const shop = game.lotShops[lotId];
+  if (shop && CT_SHOPS[shop.type]) {
+    const m = CT_SHOPS[shop.type];
+    return `#${lotId}(${dist} ${m.icon}${m.nameTh})`;
+  }
+  return `#${lotId}(${dist} ที่ดินเปล่า)`;
+}
+
+function describeTradeSide(game, cash, lotIds, shopIds, ownerPlayer) {
+  const parts = [];
+  if (cash > 0) parts.push(`$${cash}k`);
+  for (const lid of lotIds) parts.push(describeLotShort(game, lid));
+  for (const sid of shopIds) {
+    const sh = ownerPlayer?.unplacedShops?.find((s) => s.id === sid);
+    const m = sh ? CT_SHOPS[sh.type] : null;
+    parts.push(m ? `${m.icon}${m.nameTh}(รอเปิด)` : 'ไทล์ร้าน');
+  }
+  return parts.length > 0 ? parts.join(', ') : 'ไม่มี';
+}
+
 function addLog(game, text, kind = 'info') {
   pushCappedLog(game.log, {
     id: `ct-log-${++game.logSeq}`,
@@ -353,7 +378,9 @@ export function applyChinatownAction(game, playerId, action) {
       };
       game.pendingTrades.push(trade);
       player.yearReady = false;
-      addLog(game, `🤝 ${player.name} ส่งข้อเสนอเจรจาให้ ${partner.name}`, 'warn');
+      const giveText = describeTradeSide(game, giveCash, giveLotIds, giveShopIds, player);
+      const wantText = describeTradeSide(game, wantCash, wantLotIds, wantShopIds, partner);
+      addLog(game, `🤝 ${player.name} ส่งข้อเสนอให้ ${partner.name}: ให้ [${giveText}] ⇄ ขอ [${wantText}]`, 'warn');
       return game;
     }
 
@@ -383,6 +410,9 @@ export function applyChinatownAction(game, playerId, action) {
         throw new Error('เงื่อนไขข้อเสนอไม่เป็นจริงแล้ว (ทรัพย์สินเปลี่ยนไป)');
       }
 
+      const giveText = describeTradeSide(game, tr.giveCash, tr.giveLotIds, tr.giveShopIds, sender);
+      const wantText = describeTradeSide(game, tr.wantCash, tr.wantLotIds, tr.wantShopIds, player);
+
       sender.cash -= tr.giveCash;
       player.cash += tr.giveCash;
       player.cash -= tr.wantCash;
@@ -408,7 +438,7 @@ export function applyChinatownAction(game, playerId, action) {
 
       addLog(
         game,
-        `✅ ดีลสำเร็จ! ${sender.name} ⇄ ${player.name} (เงิน $${tr.giveCash}k⇄$${tr.wantCash}k, ที่ดิน ${tr.giveLotIds.length}⇄${tr.wantLotIds.length}, ร้าน ${tr.giveShopIds.length}⇄${tr.wantShopIds.length})`,
+        `✅ ดีลสำเร็จ! ${sender.name} [${giveText}] ⇄ ${player.name} [${wantText}]`,
         'victory'
       );
       return game;

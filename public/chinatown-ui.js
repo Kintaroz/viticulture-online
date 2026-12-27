@@ -90,6 +90,8 @@ const CT_BLOCKS_UI = [
   },
 ];
 
+const CT_BLOCK_NUM = { A: 1, B: 2, C: 3, D: 4, E: 5, F: 6 };
+
 const CT_LOT_BLOCK = {};
 for (const b of CT_BLOCKS_UI) {
   for (const row of b.matrix) {
@@ -100,18 +102,18 @@ for (const b of CT_BLOCKS_UI) {
 }
 
 const CT_SHOP_META = {
-  photo: { icon: '📷', name: 'ถ่ายรูป', en: 'Photo', zh: '照相', max: 3, color: '#65a30d', img: '/assets/ct-shop-photo.svg' },
-  tea: { icon: '🍵', name: 'น้ำชา', en: 'Tea', zh: '茶庄', max: 3, color: '#0f766e', img: '/assets/ct-shop-tea.svg' },
-  seafood: { icon: '🦐', name: 'ซีฟู้ด', en: 'Seafood', zh: '海鲜', max: 3, color: '#4d7c0f', img: '/assets/ct-shop-seafood.svg' },
-  jewelry: { icon: '💍', name: 'ร้านเพชร', en: 'Jewel', zh: '珠宝', max: 4, color: '#0284c7', img: '/assets/ct-shop-jewelry.svg' },
-  tropical_fish: { icon: '🐠', name: 'ปลา', en: 'Fish', zh: '热鱼', max: 4, color: '#1d4ed8', img: '/assets/ct-shop-tropical_fish.svg' },
-  florist: { icon: '🌺', name: 'ดอกไม้', en: 'Florist', zh: '花店', max: 4, color: '#0369a1', img: '/assets/ct-shop-florist.svg' },
-  takeout: { icon: '🥡', name: 'กล่อง', en: 'Takeout', zh: '外卖', max: 5, color: '#ea580c', img: '/assets/ct-shop-takeout.svg' },
-  laundry: { icon: '🧺', name: 'ซักรีด', en: 'Laundry', zh: '洗衣', max: 5, color: '#7c2d12', img: '/assets/ct-shop-laundry.svg' },
-  dimsum: { icon: '🥟', name: 'ติ่มซำ', en: 'DimSum', zh: '点心', max: 5, color: '#b91c1c', img: '/assets/ct-shop-dimsum.svg' },
-  antique: { icon: '🏺', name: 'ของเก่า', en: 'Antique', zh: '古董', max: 6, color: '#a16207', img: '/assets/ct-shop-antique.svg' },
-  factory: { icon: '🧵', name: 'โรงงาน', en: 'Factory', zh: '制衣', max: 6, color: '#92400e', img: '/assets/ct-shop-factory.svg' },
-  restaurant: { icon: '🍜', name: 'ภัตตาคาร', en: 'Rest.', zh: '酒楼', max: 6, color: '#ca8a04', img: '/assets/ct-shop-restaurant.svg' },
+  photo: { icon: '📷', name: 'ร้านถ่ายรูป', en: 'Photo', zh: '照相馆', max: 3, color: '#65a30d', img: '/assets/ct-shop-photo.svg' },
+  tea: { icon: '🍵', name: 'โรงน้ำชา', en: 'Tea House', zh: '茶庄', max: 3, color: '#0f766e', img: '/assets/ct-shop-tea.svg' },
+  seafood: { icon: '🦐', name: 'ซีฟู้ด', en: 'Sea Food', zh: '海鲜楼', max: 3, color: '#4d7c0f', img: '/assets/ct-shop-seafood.svg' },
+  jewelry: { icon: '💍', name: 'ร้านเพชร', en: 'Jewellery', zh: '珠宝行', max: 4, color: '#0284c7', img: '/assets/ct-shop-jewelry.svg' },
+  tropical_fish: { icon: '🐠', name: 'ปลาสวยงาม', en: 'Tropical Fish', zh: '热带鱼店', max: 4, color: '#1d4ed8', img: '/assets/ct-shop-tropical_fish.svg' },
+  florist: { icon: '🌺', name: 'ร้านดอกไม้', en: 'Florist', zh: '花店', max: 4, color: '#0369a1', img: '/assets/ct-shop-florist.svg' },
+  takeout: { icon: '🥡', name: 'อาหารกล่อง', en: 'Take Out', zh: '外卖店', max: 5, color: '#ea580c', img: '/assets/ct-shop-takeout.svg' },
+  laundry: { icon: '🧺', name: 'ซักรีด', en: 'Laundry', zh: '洗衣店', max: 5, color: '#7c2d12', img: '/assets/ct-shop-laundry.svg' },
+  dimsum: { icon: '🥟', name: 'ติ่มซำ', en: 'Dim Sum', zh: '点心轩', max: 5, color: '#b91c1c', img: '/assets/ct-shop-dimsum.svg' },
+  antique: { icon: '🏺', name: 'ของเก่า', en: 'Antiques', zh: '古董店', max: 6, color: '#a16207', img: '/assets/ct-shop-antique.svg' },
+  factory: { icon: '🧵', name: 'โรงงาน', en: 'Factory', zh: '制衣厂', max: 6, color: '#92400e', img: '/assets/ct-shop-factory.svg' },
+  restaurant: { icon: '🍜', name: 'ภัตตาคาร', en: 'Restaurant', zh: '大酒楼', max: 6, color: '#ca8a04', img: '/assets/ct-shop-restaurant.svg' },
 };
 
 let ctFeedTab = 'log';
@@ -129,6 +131,9 @@ let ctGiveLots = [];
 let ctWantLots = [];
 let ctGiveShops = [];
 let ctWantShops = [];
+let ctTradeError = '';
+let ctLastOutgoingSnapshot = null;
+let ctLastRejectedOffer = null;
 let ctLastPhaseKey = '';
 
 export function resetChinatownUiState() {
@@ -147,6 +152,9 @@ export function resetChinatownUiState() {
   ctWantLots = [];
   ctGiveShops = [];
   ctWantShops = [];
+  ctTradeError = '';
+  ctLastOutgoingSnapshot = null;
+  ctLastRejectedOffer = null;
   ctLastPhaseKey = '';
 }
 
@@ -196,11 +204,214 @@ function renderZodiacWheel(yearNum, ctx) {
 
 function renderShopTileChip(shop, ctx, { selected = false, draggable = false, tradeBtnAttr = '' } = {}) {
   const m = CT_SHOP_META[shop.type] || { icon: '🏪', name: shop.type, zh: shop.type, max: 3, color: '#475569', img: '' };
-  return `<button type="button" class="ct-shop-tile-card ${selected ? 'is-selected' : ''}" style="--shop-col:${m.color}" ${draggable ? `draggable="true" data-ct-drag-shop="${shop.id}"` : ''} ${tradeBtnAttr || `data-ct-pick-shop="${shop.id}"`}>
+  const label = L(ctx, m.name, m.zh);
+  return `<button type="button" class="ct-shop-tile-card ${selected ? 'is-selected' : ''}" style="--shop-col:${m.color}" ${draggable ? `draggable="true" data-ct-drag-shop="${shop.id}"` : ''} ${tradeBtnAttr || `data-ct-pick-shop="${shop.id}"`} title="${ctx.escapeHtml(`${m.icon} ${label} (${L(ctx, `ครบชุด ${m.max} ช่อง`, `满组 ${m.max} 格`)})`)}">
     <img src="${m.img}" alt="" draggable="false" />
-    <span class="ct-stc-name">${L(ctx, m.name, m.zh)}</span>
+    <span class="ct-stc-name">${m.icon} ${label}</span>
     <span class="ct-stc-max">${m.max}</span>
   </button>`;
+}
+
+function getLotDistrictNum(lid) {
+  const blk = CT_LOT_BLOCK[lid];
+  return CT_BLOCK_NUM[blk] || blk || '?';
+}
+
+function buildShopTileLookup(game) {
+  const map = new Map();
+  for (const p of game.players || []) {
+    for (const s of p.unplacedShops || []) map.set(s.id, s);
+  }
+  for (const s of Object.values(game.lotShops || {})) {
+    if (s?.id && !map.has(s.id)) map.set(s.id, s);
+  }
+  return map;
+}
+
+function renderLotItemChip(lid, game, ctx, { selected = false, btnAttr = '', compact = false } = {}) {
+  const distNum = getLotDistrictNum(lid);
+  const shop = game.lotShops?.[lid];
+  const info = game.lotClusterInfo?.[lid];
+  const m = shop ? CT_SHOP_META[shop.type] : null;
+  const distLabel = L(ctx, `เขต ${distNum}`, `${distNum}区`);
+  const content = m
+    ? `<img class="ct-lc-thumb" src="${m.img}" alt="" draggable="false" />
+       <span class="ct-lc-text">
+         <span class="ct-lc-top"><strong>#${lid}</strong> <span class="ct-lc-dist">${distLabel}</span></span>
+         <span class="ct-lc-sub is-shop">${m.icon} ${L(ctx, m.name, m.zh)} (${info?.size || 1}/${m.max}${info?.complete ? '★' : ''})</span>
+       </span>`
+    : `<span class="ct-lc-empty-ico">◻️</span>
+       <span class="ct-lc-text">
+         <span class="ct-lc-top"><strong>#${lid}</strong> <span class="ct-lc-dist">${distLabel}</span></span>
+         <span class="ct-lc-sub is-empty">${L(ctx, 'ที่ดินเปล่า', '空地')}</span>
+       </span>`;
+  const cls = `ct-lot-chip ${m ? 'has-shop' : 'is-empty'} ${selected ? 'is-selected' : ''} ${compact ? 'is-compact' : ''}`;
+  if (btnAttr) {
+    return `<button type="button" class="${cls}" style="${m ? `--shop-col:${m.color}` : ''}" ${btnAttr} data-ct-hover-lot="${lid}">${content}</button>`;
+  }
+  return `<span class="${cls}" style="${m ? `--shop-col:${m.color}` : ''}" data-ct-hover-lot="${lid}">${content}</span>`;
+}
+
+function renderShopMiniPill(shop, ctx, { count = 1, badgeLabel = '' } = {}) {
+  const m = shop ? CT_SHOP_META[shop.type] : null;
+  if (!m) {
+    return `<span class="ct-shop-mini-pill">${L(ctx, 'ไทล์ร้านค้า', '店铺牌')}</span>`;
+  }
+  return `<span class="ct-shop-mini-pill" style="--shop-col:${m.color}">
+    <img src="${m.img}" alt="" draggable="false" />
+    <span>${m.icon} ${L(ctx, m.name, m.zh)}</span>
+    <span class="ct-smp-meta">${badgeLabel || (count > 1 ? `×${count} · ` : '') + `${L(ctx, 'เต็ม', '满')}${m.max}`}</span>
+  </span>`;
+}
+
+function renderTradeSideSummary(title, cash, lotIds, shopIds, game, shopById, ctx, variant = 'give') {
+  const hasAnything = cash > 0 || lotIds.length > 0 || shopIds.length > 0;
+  return `<div class="ct-tc-side is-${variant}">
+    <div class="ct-tc-side-hdr">${title}</div>
+    ${!hasAnything ? `<div class="ct-tc-empty">${L(ctx, '— ไม่ได้ระบุ —', '— 无 —')}</div>` : ''}
+    ${cash > 0 ? `<div class="ct-tc-row"><span class="ct-banknote">💵 $${cash}k</span></div>` : ''}
+    ${lotIds.length > 0
+      ? `<div class="ct-tc-section">
+          <div class="ct-tc-sec-lbl">📍 ${L(ctx, `ที่ดิน (${lotIds.length} แปลง)`, `地块 (${lotIds.length})`)}</div>
+          <div class="ct-tc-items">${lotIds.map((lid) => renderLotItemChip(lid, game, ctx, { compact: true })).join('')}</div>
+        </div>`
+      : ''}
+    ${shopIds.length > 0
+      ? `<div class="ct-tc-section">
+          <div class="ct-tc-sec-lbl">🏷️ ${L(ctx, `ไทล์ร้านรอเปิด (${shopIds.length})`, `待建店铺 (${shopIds.length})`)}</div>
+          <div class="ct-tc-items">${shopIds.map((sid) => renderShopMiniPill(shopById.get(sid), ctx)).join('')}</div>
+        </div>`
+      : ''}
+  </div>`;
+}
+
+function renderPlayerSpotlightPanel(player, game, pColor, pInit, ctx, { canTradeWith, isSelf }) {
+  if (!player) return '';
+  const col = pColor.get(player.id);
+  const init = pInit.get(player.id);
+
+  // Group unplaced shops by type
+  const unplacedByType = new Map();
+  for (const s of player.unplacedShops || []) {
+    unplacedByType.set(s.type, (unplacedByType.get(s.type) || 0) + 1);
+  }
+  const unplacedHtml = unplacedByType.size > 0
+    ? [...unplacedByType.entries()]
+        .map(([type, count]) => renderShopMiniPill({ type }, ctx, { count }))
+        .join('')
+    : `<span class="ct-sp-muted">${L(ctx, 'ไม่มีร้านที่รอเปิด', '无待建店铺')}</span>`;
+
+  // Group active shop chains on the board (connected components using game.lotClusterInfo)
+  const visited = new Set();
+  const chains = [];
+  const blkById = {};
+  for (const b of CT_BLOCKS_UI) {
+    for (const row of b.matrix) {
+      for (const lid of row) {
+        if (lid) blkById[lid] = b.id;
+      }
+    }
+  }
+  const ownedLots = player.ownedLots || [];
+  const ownedSet = new Set(ownedLots);
+  for (const lid of ownedLots) {
+    if (visited.has(lid)) continue;
+    const sh = game.lotShops?.[lid];
+    if (!sh) continue;
+    // BFS over same-owner same-shopType same-district neighbors
+    const info = game.lotClusterInfo?.[lid];
+    const blkId = blkById[lid];
+    const blk = CT_BLOCKS_UI.find((b) => b.id === blkId);
+    const coord = new Map();
+    const posByLot = {};
+    if (blk) {
+      for (let r = 0; r < blk.matrix.length; r += 1) {
+        for (let c = 0; c < blk.matrix[r].length; c += 1) {
+          const id = blk.matrix[r][c];
+          if (id) {
+            coord.set(`${r},${c}`, id);
+            posByLot[id] = [r, c];
+          }
+        }
+      }
+    }
+    const comp = [];
+    const q = [lid];
+    visited.add(lid);
+    while (q.length > 0) {
+      const cur = q.shift();
+      comp.push(cur);
+      const pos = posByLot[cur];
+      if (!pos) continue;
+      for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const nb = coord.get(`${pos[0] + dr},${pos[1] + dc}`);
+        if (nb && !visited.has(nb) && ownedSet.has(nb) && game.lotShops?.[nb]?.type === sh.type) {
+          visited.add(nb);
+          q.push(nb);
+        }
+      }
+    }
+    comp.sort((a, b) => a - b);
+    chains.push({
+      type: sh.type,
+      dist: CT_BLOCK_NUM[blkId] || blkId,
+      lots: comp,
+      size: info?.size || comp.length,
+      maxSize: info?.maxSize || CT_SHOP_META[sh.type]?.max || 3,
+      complete: Boolean(info?.complete),
+      income: info?.income || 0,
+    });
+  }
+  chains.sort((a, b) => (b.complete - a.complete) || (b.size / b.maxSize - a.size / a.maxSize) || a.dist - b.dist);
+
+  const chainsHtml = chains.length > 0
+    ? chains
+        .map((c) => {
+          const m = CT_SHOP_META[c.type];
+          return `<span class="ct-sp-chain-pill ${c.complete ? 'is-complete' : ''}" style="--shop-col:${m?.color || '#64748b'}" data-ct-hover-lot="${c.lots[0]}">
+            ${m ? `<img src="${m.img}" alt="" draggable="false" />` : ''}
+            <strong>${m ? `${m.icon} ${L(ctx, m.name, m.zh)}` : c.type}</strong>
+            <span>${c.size}/${c.maxSize}${c.complete ? '★' : ''}</span>
+            <span class="ct-sp-chain-dist">${L(ctx, `เขต ${c.dist}`, `${c.dist}区`)} (#${c.lots.join(', #')})</span>
+            <span class="ct-sp-chain-inc">+$${c.income}k</span>
+          </span>`;
+        })
+        .join('')
+    : `<span class="ct-sp-muted">${L(ctx, 'ยังไม่มีร้านที่เปิดบนกระดาน', '尚未开业')}</span>`;
+
+  const emptyLots = ownedLots.filter((lid) => !game.lotShops?.[lid]);
+  const emptyLotsHtml = emptyLots.length > 0
+    ? emptyLots.map((lid) => renderLotItemChip(lid, game, ctx, { compact: true })).join('')
+    : `<span class="ct-sp-muted">${L(ctx, 'ไม่มีที่ดินเปล่า', '无空地')}</span>`;
+
+  return `<div class="ct-spotlight-panel" style="--p-col:${col}">
+    <div class="ct-sp-hdr">
+      <div class="ct-sp-title">
+        <span class="ct-marker-disc is-sm" style="--lot-owner:${col}">${init}</span>
+        <strong>${ctx.escapeHtml(player.name)}${isSelf ? ` (${L(ctx, 'คุณ', '你')})` : ''}${player.isBot ? ' 🤖' : ''}</strong>
+        <span class="ct-banknote">$${player.cash}k</span>
+        <span class="ct-sp-inc">+${player.annualIncome ? `$${player.annualIncome}k` : '$0k'}/${L(ctx, 'ปี', '年')}</span>
+      </div>
+      <div class="ct-sp-actions">
+        ${canTradeWith ? `<button type="button" class="btn btn-sm btn-primary" data-ct-quick-trade="${player.id}">🤝 ${L(ctx, `เจรจากับ ${player.name}`, `与 ${player.name} 交易`)}</button>` : ''}
+        <button type="button" class="btn btn-sm btn-outline" data-ct-filter-player="">✕ ${L(ctx, 'ปิด', '关闭')}</button>
+      </div>
+    </div>
+    <div class="ct-sp-grid">
+      <div class="ct-sp-section">
+        <div class="ct-sp-sec-lbl">🏷️ ${L(ctx, `ร้านที่รอเปิด (${player.unplacedShops?.length || 0})`, `待建店铺 (${player.unplacedShops?.length || 0})`)}</div>
+        <div class="ct-sp-items">${unplacedHtml}</div>
+      </div>
+      <div class="ct-sp-section">
+        <div class="ct-sp-sec-lbl">🔗 ${L(ctx, `เชนร้านบนกระดาน (${chains.length})`, `场上连片店铺 (${chains.length})`)}</div>
+        <div class="ct-sp-items">${chainsHtml}</div>
+      </div>
+      <div class="ct-sp-section">
+        <div class="ct-sp-sec-lbl">◻️ ${L(ctx, `ที่ดินเปล่า (${emptyLots.length})`, `持有空地 (${emptyLots.length})`)}</div>
+        <div class="ct-sp-items">${emptyLotsHtml}</div>
+      </div>
+    </div>
+  </div>`;
 }
 
 function getCoachSpotlight(game, self, { isChooseLots, isTradeBuild }, ctx) {
@@ -340,17 +551,66 @@ export function renderChinatownGame(root, snapshot, ctx) {
     ctSelectedShopId = null;
     ctDragShopId = null;
     ctTradeOpen = false;
+    ctTradeError = '';
+    ctLastOutgoingSnapshot = null;
+    ctLastRejectedOffer = null;
   }
 
   const pColor = new Map(game.players.map((p) => [p.id, ctx.colorHex?.(p.color) || '#64748b']));
   const pName = new Map(game.players.map((p) => [p.id, p.name]));
   const pInit = new Map(game.players.map((p) => [p.id, playerInitial(p.name)]));
+  const shopById = buildShopTileLookup(game);
 
   const isChooseLots = !isSpec && game.phase === 'choose_lots' && !self.lotsChosen;
   const isTradeBuild = !isSpec && game.phase === 'trade_build';
   const myIncoming = !isSpec ? game.pendingTrades.filter((tr) => tr.toId === self.id) : [];
   const myOutgoing = !isSpec ? game.pendingTrades.filter((tr) => tr.fromId === self.id) : [];
   const needAct = isChooseLots || myIncoming.length > 0 || (isTradeBuild && !self.yearReady);
+
+  // Detect when our outgoing trade disappears because the partner rejected it
+  if (isTradeBuild) {
+    if (myOutgoing.length > 0) {
+      const tr = myOutgoing[0];
+      ctLastOutgoingSnapshot = {
+        id: tr.id,
+        toId: tr.toId,
+        giveCash: tr.giveCash || 0,
+        wantCash: tr.wantCash || 0,
+        giveLotIds: [...(tr.giveLotIds || [])],
+        wantLotIds: [...(tr.wantLotIds || [])],
+        giveShopIds: [...(tr.giveShopIds || [])],
+        wantShopIds: [...(tr.wantShopIds || [])],
+      };
+      ctLastRejectedOffer = null;
+    } else if (ctLastOutgoingSnapshot) {
+      const prev = ctLastOutgoingSnapshot;
+      ctLastOutgoingSnapshot = null;
+      const partnerName = pName.get(prev.toId) || '';
+      const latestLogText = (game.log || []).slice(0, 4).map((l) => l.text || '').join(' ');
+      if (latestLogText.includes('ปฏิเสธ') || latestLogText.includes(partnerName)) {
+        const wasAccepted = (game.log || []).slice(0, 2).some((l) => l.kind === 'victory' && (l.text || '').includes('ดีลสำเร็จ'));
+        if (!wasAccepted) {
+          ctLastRejectedOffer = prev;
+        }
+      }
+    }
+  }
+
+  // Collect lots involved in active trades or currently selected in the trade desk
+  const tradeGiveLotSet = new Set();
+  const tradeWantLotSet = new Set();
+  for (const tr of myIncoming) {
+    for (const lid of tr.giveLotIds || []) tradeGiveLotSet.add(lid);
+    for (const lid of tr.wantLotIds || []) tradeWantLotSet.add(lid);
+  }
+  for (const tr of myOutgoing) {
+    for (const lid of tr.giveLotIds || []) tradeGiveLotSet.add(lid);
+    for (const lid of tr.wantLotIds || []) tradeWantLotSet.add(lid);
+  }
+  if (ctTradeOpen) {
+    for (const lid of ctGiveLots) tradeGiveLotSet.add(lid);
+    for (const lid of ctWantLots) tradeWantLotSet.add(lid);
+  }
 
   const coach = getCoachSpotlight(game, self, { isChooseLots, isTradeBuild }, ctx);
   const ringCls = (k) => (coach.target === k ? ' ct-coach-ring' : '');
@@ -373,7 +633,7 @@ export function renderChinatownGame(root, snapshot, ctx) {
       const col = pColor.get(p.id);
       const init = pInit.get(p.id);
       const isSpot = ctHighlightPlayerId === p.id;
-      return `<button type="button" class="ct-player-card ${p.yearReady ? 'is-ready' : ''} ${p.id === self?.id ? 'is-me' : ''} ${isSpot ? 'is-spot-player' : ''}" data-player-id="${p.id}" data-ct-filter-player="${p.id}" style="--p-col:${col}" title="${L(ctx, 'แตะเพื่อส่องดูแปลงที่ดินของสีนี้บนกระดาน', '点击筛选该颜色的地皮')}">
+      return `<button type="button" class="ct-player-card ${p.yearReady ? 'is-ready' : ''} ${p.id === self?.id ? 'is-me' : ''} ${isSpot ? 'is-spot-player' : ''}" data-player-id="${p.id}" data-ct-filter-player="${p.id}" style="--p-col:${col}" title="${L(ctx, 'แตะเพื่อดูที่ดินและเชนร้านที่รอเปิดของคนนี้', '点击查看该玩家的地皮与待建店铺')}">
         <span class="ct-marker-disc is-lg" style="--lot-owner:${col}">${init}</span>
         <div class="ct-pcard-body">
           <div class="ct-pcard-top">
@@ -384,13 +644,21 @@ export function renderChinatownGame(root, snapshot, ctx) {
             <span>💰 +$${p.annualIncome}k/${L(ctx, 'ปี', '年')}</span>
             <span>📍 ${p.ownedLots.length}</span>
             <span>🏪 ${p.builtShopsCount ?? 0}</span>
-            <span>🎒 ${p.unplacedShops.length}</span>
+            <span>🏷️ ${p.unplacedShops.length}</span>
             ${p.yearReady ? '<span style="color:#4ade80">✓</span>' : ''}
           </div>
         </div>
       </button>`;
     })
     .join('');
+
+  const spotlightPlayer = ctHighlightPlayerId ? game.players.find((p) => p.id === ctHighlightPlayerId) : null;
+  const spotlightPanelHtml = spotlightPlayer
+    ? renderPlayerSpotlightPanel(spotlightPlayer, game, pColor, pInit, ctx, {
+        canTradeWith: isTradeBuild && spotlightPlayer.id !== self?.id && myOutgoing.length === 0,
+        isSelf: spotlightPlayer.id === self?.id,
+      })
+    : '';
 
   // Ownership Legend Filter Bar above Map
   const legendBarHtml = `<div class="ct-owner-legend">
@@ -432,17 +700,20 @@ export function renderChinatownGame(root, snapshot, ctx) {
             if (ctHighlightPlayerId) {
               cls += ownerId === ctHighlightPlayerId ? ' is-spot' : ' is-dimmed';
             }
+            if (tradeGiveLotSet.has(curId)) cls += ' is-trade-give';
+            if (tradeWantLotSet.has(curId)) cls += ' is-trade-want';
 
             const ownerCol = ownerId ? pColor.get(ownerId) : '';
             const ownerName = ownerId ? pName.get(ownerId) : '';
             const ownerInit = ownerId ? pInit.get(ownerId) : '';
             const style = ownerCol ? `--lot-owner:${ownerCol}` : '';
             const sm = shop ? CT_SHOP_META[shop.type] : null;
+            const distNum = getLotDistrictNum(curId);
             const tipTitle = sm
-              ? `#${curId} ${L(ctx, sm.name, sm.zh)} (${info?.size || 1}/${sm.max}) — ${ownerName}`
+              ? `#${curId} (${L(ctx, `เขต ${distNum}`, `${distNum}区`)}) · ${sm.icon} ${L(ctx, sm.name, sm.zh)} (${info?.size || 1}/${sm.max}${info?.complete ? '★' : ''}) — ${ownerName}`
               : ownerId
-                ? `#${curId} (${ownerName})`
-                : `#${curId}`;
+                ? `#${curId} (${L(ctx, `เขต ${distNum}`, `${distNum}区`)}) · ${L(ctx, 'ที่ดินเปล่า', '空地')} — ${ownerName}`
+                : `#${curId} (${L(ctx, `เขต ${distNum}`, `${distNum}区`)}) · ${L(ctx, 'ไม่มีเจ้าของ', '无主')}`;
 
             return `<button type="button" class="${cls}" style="${style}" data-ct-lot="${curId}" ${canDropHere ? `data-ct-lot-drop="${curId}"` : ''} title="${ctx.escapeHtml(tipTitle)}">
               <span class="ct-lot-num">${curId}</span>
@@ -505,24 +776,47 @@ export function renderChinatownGame(root, snapshot, ctx) {
   } else if (isTradeBuild) {
     const incomingHtml = myIncoming
       .map((tr) => `<div class="ct-trade-card">
-        <div>
-          <strong style="color:${pColor.get(tr.fromId)}">● ${ctx.escapeHtml(pName.get(tr.fromId))}</strong> ${L(ctx, 'เสนอ:', '提议：')}
-          <span class="ct-tr-badge">${L(ctx, 'ให้คุณ', '给你')}: $${tr.giveCash}k${tr.giveLotIds.length ? `, #${tr.giveLotIds.join('/#')}` : ''}${tr.giveShopIds.length ? `, ${tr.giveShopIds.length}🏪` : ''}</span>
-          ⇄ <span class="ct-tr-badge is-want">${L(ctx, 'ขอจากคุณ', '向你索要')}: $${tr.wantCash}k${tr.wantLotIds.length ? `, #${tr.wantLotIds.join('/#')}` : ''}${tr.wantShopIds.length ? `, ${tr.wantShopIds.length}🏪` : ''}</span>
+        <div class="ct-tc-hdr">
+          <span class="ct-tc-who">
+            <span class="ct-marker-disc is-sm" style="--lot-owner:${pColor.get(tr.fromId)}">${pInit.get(tr.fromId)}</span>
+            <strong>${ctx.escapeHtml(pName.get(tr.fromId))}</strong> ${L(ctx, 'ยื่นข้อเสนอเจรจาถึงคุณ', '向你发送了交易报价')}
+          </span>
+          <div class="ct-tc-btns">
+            <button type="button" class="btn btn-sm btn-primary" data-ct-accept="${tr.id}">✅ ${L(ctx, 'ตกลง', '接受')}</button>
+            <button type="button" class="btn btn-sm btn-outline" data-ct-reject="${tr.id}">✖️ ${L(ctx, 'ปฏิเสธ', '拒绝')}</button>
+          </div>
         </div>
-        <div style="display:flex;gap:6px">
-          <button type="button" class="btn btn-sm btn-primary" data-ct-accept="${tr.id}">✅ ${L(ctx, 'ตกลง', '接受')}</button>
-          <button type="button" class="btn btn-sm btn-outline" data-ct-reject="${tr.id}">✖️ ${L(ctx, 'ปฏิเสธ', '拒绝')}</button>
+        <div class="ct-tc-sides">
+          ${renderTradeSideSummary(`📤 ${L(ctx, `${pName.get(tr.fromId)} ให้คุณ`, `${pName.get(tr.fromId)} 给你`)}`, tr.giveCash || 0, tr.giveLotIds || [], tr.giveShopIds || [], game, shopById, ctx, 'give')}
+          <div class="ct-tc-arrow">⇄</div>
+          ${renderTradeSideSummary(`📥 ${L(ctx, 'ขอแลกจากคุณ', '向你索要')}`, tr.wantCash || 0, tr.wantLotIds || [], tr.wantShopIds || [], game, shopById, ctx, 'want')}
         </div>
       </div>`)
       .join('');
 
     const outgoingHtml = myOutgoing
-      .map((tr) => `<div class="ct-trade-card" style="background:rgba(30,41,59,0.55);border-color:#94a3b8">
-        <span>⏳ ${L(ctx, `รอ ${pName.get(tr.toId)} ตอบข้อเสนอของคุณ`, `等待 ${pName.get(tr.toId)} 回复报价`)}</span>
-        <button type="button" class="btn btn-sm btn-outline" data-ct-cancel="${tr.id}">↩️ ${L(ctx, 'ยกเลิก', '撤回')}</button>
+      .map((tr) => `<div class="ct-trade-card is-outgoing">
+        <div class="ct-tc-hdr">
+          <span class="ct-tc-who">⏳ ${L(ctx, `รอ ${pName.get(tr.toId)} ตอบข้อเสนอของคุณ`, `等待 ${pName.get(tr.toId)} 回复你的报价`)}</span>
+          <button type="button" class="btn btn-sm btn-outline" data-ct-cancel="${tr.id}">↩️ ${L(ctx, 'ยกเลิกข้อเสนอ', '撤回报价')}</button>
+        </div>
+        <div class="ct-tc-sides">
+          ${renderTradeSideSummary(`📤 ${L(ctx, 'คุณเสนอให้', '你给出')}`, tr.giveCash || 0, tr.giveLotIds || [], tr.giveShopIds || [], game, shopById, ctx, 'give')}
+          <div class="ct-tc-arrow">⇄</div>
+          ${renderTradeSideSummary(`📥 ${L(ctx, `คุณขอจาก ${pName.get(tr.toId)}`, `向 ${pName.get(tr.toId)} 索要`)}`, tr.wantCash || 0, tr.wantLotIds || [], tr.wantShopIds || [], game, shopById, ctx, 'want')}
+        </div>
       </div>`)
       .join('');
+
+    const rejectedBannerHtml = ctLastRejectedOffer && myOutgoing.length === 0 && !ctTradeOpen
+      ? `<div class="ct-trade-rejected-banner">
+          <span>✖️ ${L(ctx, `${pName.get(ctLastRejectedOffer.toId) || 'คู่เจรจา'} ปฏิเสธข้อเสนอล่าสุดของคุณ`, `${pName.get(ctLastRejectedOffer.toId) || '对方'} 拒绝了你上次的报价`)}</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn-sm btn-primary" id="ct-reopen-rejected">🔁 ${L(ctx, 'ปรับข้อเสนอ & เจรจาต่อ', '修改并继续谈判')}</button>
+            <button type="button" class="btn btn-sm btn-outline" id="ct-dismiss-rejected">✕</button>
+          </div>
+        </div>`
+      : '';
 
     const shopsHtml = self.unplacedShops
       .map((s) => renderShopTileChip(s, ctx, { selected: ctSelectedShopId === s.id, draggable: true }))
@@ -533,10 +827,8 @@ export function renderChinatownGame(root, snapshot, ctx) {
       const others = game.players.filter((p) => p.id !== self.id);
       if (!ctTradeToId || !others.some((o) => o.id === ctTradeToId)) ctTradeToId = others[0]?.id || '';
       const partner = game.players.find((p) => p.id === ctTradeToId);
-      const lotTag = (lid) => {
-        const s = game.lotShops[lid];
-        return s ? `#${lid} ${CT_SHOP_META[s.type]?.icon || '🏪'}` : `#${lid}`;
-      };
+      const liveGiveText = renderTradeSideSummary(`📤 ${L(ctx, 'คุณให้', '你给出')}`, ctGiveCash, ctGiveLots, ctGiveShops, game, shopById, ctx, 'give');
+      const liveWantText = renderTradeSideSummary(`📥 ${L(ctx, `ขอจาก ${partner?.name || ''}`, `向 ${partner?.name || ''} 索要`)}`, ctWantCash, ctWantLots, ctWantShops, game, shopById, ctx, 'want');
       tradeBuilderHtml = `<div class="ct-trade-desk">
         <div class="ct-td-partners">
           <strong>🤝 ${L(ctx, 'เจรจากับ:', '交易对象：')}</strong>
@@ -545,11 +837,12 @@ export function renderChinatownGame(root, snapshot, ctx) {
               const col = pColor.get(o.id);
               return `<button type="button" class="ct-partner-btn ${o.id === ctTradeToId ? 'active' : ''}" data-ct-partner="${o.id}" style="--p-col:${col}">
                 <span class="ct-marker-disc is-sm" style="--lot-owner:${col}">${pInit.get(o.id)}</span>
-                <span>${ctx.escapeHtml(o.name)} ($${o.cash}k)</span>
+                <span>${ctx.escapeHtml(o.name)} ($${o.cash}k · 🏷️${o.unplacedShops.length})</span>
               </button>`;
             })
             .join('')}
         </div>
+        ${ctTradeError ? `<div class="ct-trade-error">⚠️ ${ctx.escapeHtml(ctTradeError)}</div>` : ''}
         <div class="ct-td-cols">
           <div class="ct-td-col">
             <strong>📤 ${L(ctx, 'ฝั่งคุณให้:', '你给出：')}</strong>
@@ -560,8 +853,9 @@ export function renderChinatownGame(root, snapshot, ctx) {
               <button type="button" class="ct-qcash-btn" data-ct-gcash="10">+10k</button>
               <button type="button" class="ct-qcash-btn" data-ct-gcash="50">+50k</button>
             </div>
-            <div class="ct-td-chips">${self.ownedLots.map((lid) => `<button type="button" class="btn btn-sm ${ctGiveLots.includes(lid) ? 'btn-primary' : 'btn-outline'}" data-ct-gl="${lid}">${lotTag(lid)}</button>`).join('')}</div>
-            ${self.unplacedShops.length ? `<div class="ct-td-chips">${self.unplacedShops.map((s) => renderShopTileChip(s, ctx, { selected: ctGiveShops.includes(s.id), tradeBtnAttr: `data-ct-gs="${s.id}"` })).join('')}</div>` : ''}
+            <div class="ct-td-sub-lbl">📍 ${L(ctx, 'ที่ดินของคุณ (ชี้เพื่อดูตำแหน่งบนแผนที่):', '你的地块（悬停高亮地图）：')}</div>
+            <div class="ct-td-chips">${self.ownedLots.length ? self.ownedLots.map((lid) => renderLotItemChip(lid, game, ctx, { selected: ctGiveLots.includes(lid), btnAttr: `data-ct-gl="${lid}"` })).join('') : `<span class="ct-sp-muted">${L(ctx, 'ไม่มีที่ดิน', '无地块')}</span>`}</div>
+            ${self.unplacedShops.length ? `<div class="ct-td-sub-lbl">🏷️ ${L(ctx, 'ไทล์ร้านค้าที่รอเปิดของคุณ:', '你的待建店铺：')}</div><div class="ct-td-chips">${self.unplacedShops.map((s) => renderShopTileChip(s, ctx, { selected: ctGiveShops.includes(s.id), tradeBtnAttr: `data-ct-gs="${s.id}"` })).join('')}</div>` : ''}
           </div>
           <div class="ct-td-col">
             <strong>📥 ${L(ctx, `ขอจาก ${partner?.name || ''}:`, `向 ${partner?.name || ''} 索要：`)}</strong>
@@ -572,11 +866,16 @@ export function renderChinatownGame(root, snapshot, ctx) {
               <button type="button" class="ct-qcash-btn" data-ct-wcash="10">+10k</button>
               <button type="button" class="ct-qcash-btn" data-ct-wcash="50">+50k</button>
             </div>
-            <div class="ct-td-chips">${(partner?.ownedLots || []).map((lid) => `<button type="button" class="btn btn-sm ${ctWantLots.includes(lid) ? 'btn-primary' : 'btn-outline'}" data-ct-wl="${lid}">${lotTag(lid)}</button>`).join('')}</div>
-            ${(partner?.unplacedShops || []).length ? `<div class="ct-td-chips">${partner.unplacedShops.map((s) => renderShopTileChip(s, ctx, { selected: ctWantShops.includes(s.id), tradeBtnAttr: `data-ct-ws="${s.id}"` })).join('')}</div>` : ''}
+            <div class="ct-td-sub-lbl">📍 ${L(ctx, `ที่ดินของ ${partner?.name || ''} (ชี้เพื่อดูตำแหน่งบนแผนที่):`, `${partner?.name || ''} 的地块：`)}</div>
+            <div class="ct-td-chips">${(partner?.ownedLots || []).length ? partner.ownedLots.map((lid) => renderLotItemChip(lid, game, ctx, { selected: ctWantLots.includes(lid), btnAttr: `data-ct-wl="${lid}"` })).join('') : `<span class="ct-sp-muted">${L(ctx, 'ไม่มีที่ดิน', '无地块')}</span>`}</div>
+            ${(partner?.unplacedShops || []).length ? `<div class="ct-td-sub-lbl">🏷️ ${L(ctx, `ไทล์ร้านค้าที่รอเปิดของ ${partner?.name || ''}:`, `${partner?.name || ''} 的待建店铺：`)}</div><div class="ct-td-chips">${partner.unplacedShops.map((s) => renderShopTileChip(s, ctx, { selected: ctWantShops.includes(s.id), tradeBtnAttr: `data-ct-ws="${s.id}"` })).join('')}</div>` : ''}
           </div>
         </div>
-        <div style="display:flex;gap:8px;justify-content:flex-end">
+        <div class="ct-td-preview">
+          <div class="ct-td-preview-hdr">🔎 ${L(ctx, 'สรุปข้อเสนอก่อนส่ง:', '报价预览：')}</div>
+          <div class="ct-tc-sides">${liveGiveText}<div class="ct-tc-arrow">⇄</div>${liveWantText}</div>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
           <button type="button" class="btn btn-sm btn-outline" id="ct-close-trade">✕ ${L(ctx, 'ปิด', '关闭')}</button>
           <button type="button" class="btn btn-sm btn-primary" id="ct-send-trade">📤 ${L(ctx, 'ส่งข้อเสนอ', '发送报价')}</button>
         </div>
@@ -586,8 +885,9 @@ export function renderChinatownGame(root, snapshot, ctx) {
     actionHtml = `<div class="ct-action-box${ringCls('action-box')}">
       ${incomingHtml}
       ${outgoingHtml}
+      ${rejectedBannerHtml}
       <div class="ct-action-hdr">
-        <span>🏪 ${L(ctx, 'ไทล์ร้านค้าของคุณ (ลากลงช่องสีของคุณ หรือแตะเลือกร้าน → แตะแปลงว่าง)', '你的待建店铺（直接拖到己方空地，或点击后再点空地）')}</span>
+        <span>🏷️ ${L(ctx, 'ไทล์ร้านค้าที่รอเปิดของคุณ (ลากลงช่องสีของคุณ หรือแตะเลือกร้าน → แตะแปลงว่าง)', '你的待建店铺（直接拖到己方空地，或点击后再点空地）')}</span>
         <div style="display:flex;flex-wrap:wrap;gap:6px">
           <button type="button" class="btn btn-sm btn-outline" id="ct-toggle-trade" ${myOutgoing.length > 0 ? 'disabled' : ''}>🤝 ${L(ctx, 'โต๊ะเจรจา', '发起交易')}</button>
           <button type="button" class="btn btn-sm btn-primary" id="ct-end-year">${self.yearReady ? L(ctx, '✓ รอคนอื่นกดพร้อม...', '✓ 等待他人就绪...') : L(ctx, '💰 พร้อมรับรายได้สิ้นปี', '💰 准备收租结算')}</button>
@@ -637,6 +937,7 @@ export function renderChinatownGame(root, snapshot, ctx) {
       </div>
     </header>
     <section class="ct-players-strip">${playerCardsHtml}</section>
+    ${spotlightPanelHtml}
     ${renderPhaseStepper(game.phase, ctx)}
 
     <nav class="ct-mob-tabs">
@@ -698,6 +999,33 @@ export function renderChinatownGame(root, snapshot, ctx) {
     btn.onclick = () => {
       const pid = btn.getAttribute('data-ct-filter-player') || null;
       ctHighlightPlayerId = pid === ctHighlightPlayerId ? null : pid;
+      ctx.SFX?.click?.();
+      renderChinatownGame(root, snapshot, ctx);
+    };
+  });
+
+  // Hover any lot chip / chain pill to highlight that lot on the board instantly
+  root.querySelectorAll('[data-ct-hover-lot]').forEach((el) => {
+    const lid = el.getAttribute('data-ct-hover-lot');
+    el.addEventListener('pointerenter', () => {
+      root.querySelectorAll(`.ct-lot[data-ct-lot="${lid}"]`).forEach((l) => l.classList.add('is-lot-hover'));
+    });
+    el.addEventListener('pointerleave', () => {
+      root.querySelectorAll(`.ct-lot[data-ct-lot="${lid}"]`).forEach((l) => l.classList.remove('is-lot-hover'));
+    });
+  });
+
+  // Quick-trade button from player spotlight panel
+  root.querySelectorAll('[data-ct-quick-trade]').forEach((btn) => {
+    btn.onclick = () => {
+      const pid = btn.getAttribute('data-ct-quick-trade');
+      ctTradeToId = pid;
+      ctWantLots = [];
+      ctWantShops = [];
+      ctWantCash = 0;
+      ctTradeError = '';
+      ctTradeOpen = true;
+      ctMobTab = 'action';
       ctx.SFX?.click?.();
       renderChinatownGame(root, snapshot, ctx);
     };
@@ -797,10 +1125,33 @@ export function renderChinatownGame(root, snapshot, ctx) {
     });
     root.querySelector('#ct-toggle-trade')?.addEventListener('click', () => {
       ctTradeOpen = !ctTradeOpen;
+      ctTradeError = '';
       renderChinatownGame(root, snapshot, ctx);
     });
     root.querySelector('#ct-close-trade')?.addEventListener('click', () => {
       ctTradeOpen = false;
+      ctTradeError = '';
+      renderChinatownGame(root, snapshot, ctx);
+    });
+    root.querySelector('#ct-reopen-rejected')?.addEventListener('click', () => {
+      if (ctLastRejectedOffer) {
+        const prev = ctLastRejectedOffer;
+        const partner = game.players.find((p) => p.id === prev.toId);
+        ctTradeToId = prev.toId;
+        ctGiveCash = Math.min(self.cash, prev.giveCash || 0);
+        ctWantCash = Math.min(partner?.cash || 0, prev.wantCash || 0);
+        ctGiveLots = (prev.giveLotIds || []).filter((lid) => self.ownedLots.includes(lid));
+        ctWantLots = (prev.wantLotIds || []).filter((lid) => partner?.ownedLots?.includes(lid));
+        ctGiveShops = (prev.giveShopIds || []).filter((sid) => self.unplacedShops.some((s) => s.id === sid));
+        ctWantShops = (prev.wantShopIds || []).filter((sid) => partner?.unplacedShops?.some((s) => s.id === sid));
+        ctLastRejectedOffer = null;
+      }
+      ctTradeError = '';
+      ctTradeOpen = true;
+      renderChinatownGame(root, snapshot, ctx);
+    });
+    root.querySelector('#ct-dismiss-rejected')?.addEventListener('click', () => {
+      ctLastRejectedOffer = null;
       renderChinatownGame(root, snapshot, ctx);
     });
     root.querySelectorAll('[data-ct-partner]').forEach((b) => {
@@ -809,6 +1160,7 @@ export function renderChinatownGame(root, snapshot, ctx) {
         ctWantLots = [];
         ctWantShops = [];
         ctWantCash = 0;
+        ctTradeError = '';
         renderChinatownGame(root, snapshot, ctx);
       };
     });
@@ -816,6 +1168,7 @@ export function renderChinatownGame(root, snapshot, ctx) {
       b.onclick = () => {
         const d = Number(b.getAttribute('data-ct-gcash'));
         ctGiveCash = Math.max(0, Math.min(self.cash, ctGiveCash + d));
+        ctTradeError = '';
         renderChinatownGame(root, snapshot, ctx);
       };
     });
@@ -824,15 +1177,33 @@ export function renderChinatownGame(root, snapshot, ctx) {
         const partner = game.players.find((p) => p.id === ctTradeToId);
         const d = Number(b.getAttribute('data-ct-wcash'));
         ctWantCash = Math.max(0, Math.min(partner?.cash || 0, ctWantCash + d));
+        ctTradeError = '';
         renderChinatownGame(root, snapshot, ctx);
       };
     });
-    root.querySelector('#ct-give-cash')?.addEventListener('change', (ev) => { ctGiveCash = Math.max(0, Math.min(self.cash, Math.floor(Number(ev.target.value) || 0))); });
-    root.querySelector('#ct-want-cash')?.addEventListener('change', (ev) => { ctWantCash = Math.max(0, Math.floor(Number(ev.target.value) || 0)); });
+    root.querySelector('#ct-give-cash')?.addEventListener('input', (ev) => {
+      ctGiveCash = Math.max(0, Math.min(self.cash, Math.floor(Number(ev.target.value) || 0)));
+      ctTradeError = '';
+    });
+    root.querySelector('#ct-give-cash')?.addEventListener('change', (ev) => {
+      ctGiveCash = Math.max(0, Math.min(self.cash, Math.floor(Number(ev.target.value) || 0)));
+      renderChinatownGame(root, snapshot, ctx);
+    });
+    root.querySelector('#ct-want-cash')?.addEventListener('input', (ev) => {
+      const partner = game.players.find((p) => p.id === ctTradeToId);
+      ctWantCash = Math.max(0, Math.min(partner?.cash || 0, Math.floor(Number(ev.target.value) || 0)));
+      ctTradeError = '';
+    });
+    root.querySelector('#ct-want-cash')?.addEventListener('change', (ev) => {
+      const partner = game.players.find((p) => p.id === ctTradeToId);
+      ctWantCash = Math.max(0, Math.min(partner?.cash || 0, Math.floor(Number(ev.target.value) || 0)));
+      renderChinatownGame(root, snapshot, ctx);
+    });
     root.querySelectorAll('[data-ct-gl]').forEach((b) => {
       b.onclick = () => {
         const lid = Number(b.getAttribute('data-ct-gl'));
         ctGiveLots = ctGiveLots.includes(lid) ? ctGiveLots.filter((x) => x !== lid) : [...ctGiveLots, lid];
+        ctTradeError = '';
         renderChinatownGame(root, snapshot, ctx);
       };
     });
@@ -840,6 +1211,7 @@ export function renderChinatownGame(root, snapshot, ctx) {
       b.onclick = () => {
         const lid = Number(b.getAttribute('data-ct-wl'));
         ctWantLots = ctWantLots.includes(lid) ? ctWantLots.filter((x) => x !== lid) : [...ctWantLots, lid];
+        ctTradeError = '';
         renderChinatownGame(root, snapshot, ctx);
       };
     });
@@ -847,6 +1219,7 @@ export function renderChinatownGame(root, snapshot, ctx) {
       b.onclick = () => {
         const sid = b.getAttribute('data-ct-gs');
         ctGiveShops = ctGiveShops.includes(sid) ? ctGiveShops.filter((x) => x !== sid) : [...ctGiveShops, sid];
+        ctTradeError = '';
         renderChinatownGame(root, snapshot, ctx);
       };
     });
@@ -854,12 +1227,28 @@ export function renderChinatownGame(root, snapshot, ctx) {
       b.onclick = () => {
         const sid = b.getAttribute('data-ct-ws');
         ctWantShops = ctWantShops.includes(sid) ? ctWantShops.filter((x) => x !== sid) : [...ctWantShops, sid];
+        ctTradeError = '';
         renderChinatownGame(root, snapshot, ctx);
       };
     });
     root.querySelector('#ct-send-trade')?.addEventListener('click', async (ev) => {
-      ev.target.disabled = true;
-      await ctx.sendAction({
+      const btn = ev.currentTarget;
+      const gInput = root.querySelector('#ct-give-cash');
+      const wInput = root.querySelector('#ct-want-cash');
+      const partner = game.players.find((p) => p.id === ctTradeToId);
+      if (gInput) ctGiveCash = Math.max(0, Math.min(self.cash, Math.floor(Number(gInput.value) || 0)));
+      if (wInput) ctWantCash = Math.max(0, Math.min(partner?.cash || 0, Math.floor(Number(wInput.value) || 0)));
+
+      const totalItems = ctGiveCash + ctWantCash + ctGiveLots.length + ctWantLots.length + ctGiveShops.length + ctWantShops.length;
+      if (totalItems <= 0) {
+        ctTradeError = L(ctx, 'กรุณาเลือกเงินสด ที่ดิน หรือไทล์ร้านค้าอย่างน้อย 1 รายการ', '请至少选择一项现金、地块或店铺');
+        renderChinatownGame(root, snapshot, ctx);
+        return;
+      }
+
+      btn.disabled = true;
+      ctTradeError = '';
+      const ok = await ctx.sendAction({
         type: 'propose_trade',
         toId: ctTradeToId,
         giveCash: ctGiveCash,
@@ -869,13 +1258,22 @@ export function renderChinatownGame(root, snapshot, ctx) {
         wantLotIds: [...ctWantLots],
         wantShopIds: [...ctWantShops],
       });
-      ctTradeOpen = false;
-      ctGiveCash = 0;
-      ctWantCash = 0;
-      ctGiveLots = [];
-      ctWantLots = [];
-      ctGiveShops = [];
-      ctWantShops = [];
+      if (ok) {
+        ctTradeOpen = false;
+        ctGiveCash = 0;
+        ctWantCash = 0;
+        ctGiveLots = [];
+        ctWantLots = [];
+        ctGiveShops = [];
+        ctWantShops = [];
+        ctTradeError = '';
+      } else {
+        // Keep trade desk open with all chosen items intact so user can fix & retry immediately!
+        ctTradeOpen = true;
+        ctTradeError = L(ctx, 'ส่งข้อเสนอไม่สำเร็จ กรุณาตรวจสอบรายการแล้วกดส่งใหม่อีกครั้ง', '报价发送失败，请检查内容后重试');
+        if (btn) btn.disabled = false;
+        renderChinatownGame(root, snapshot, ctx);
+      }
     });
     root.querySelector('#ct-end-year')?.addEventListener('click', async (ev) => {
       ev.target.disabled = true;
