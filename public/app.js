@@ -2720,7 +2720,7 @@ function renderAccountUi() {
         loadBtn.className = 'btn btn-sm btn-primary';
         loadBtn.textContent = '▶️ โหลดเล่นต่อ';
         loadBtn.onclick = async () => {
-          SFX.playForAction(SNAPSHOT?.gameType, action, SNAPSHOT);
+          SFX.coin();
           try {
             const res = await api(`/api/saves/${encodeURIComponent(s.id)}/load`, {});
             saveSession({ code: res.code, playerId: res.playerId, token: res.token });
@@ -3871,7 +3871,7 @@ function startGameIntro(game, { startAtTree = false } = {}) {
       SFX.cardSwoosh();
       introSubTimer = setTimeout(() => {
         SFX.cardSwoosh();
-        SFX.playForAction(SNAPSHOT?.gameType, action, SNAPSHOT);
+        SFX.coin();
       }, 220);
 
       overlay.innerHTML = `
@@ -3999,7 +3999,7 @@ function startGameIntro(game, { startAtTree = false } = {}) {
       renderIntroStep();
     };
     overlay.querySelector('#intro-btn-enter').onclick = () => {
-      SFX.playForAction(SNAPSHOT?.gameType, action, SNAPSHOT);
+      SFX.coin();
       closeIntroOverlay(true);
     };
   };
@@ -5717,7 +5717,7 @@ function openPlantModal(
             showToast(`แปลงที่ ${f.id + 1} ความจุไม่พอ`, true);
             return;
           }
-          SFX.playForAction(SNAPSHOT?.gameType, action, SNAPSHOT);
+          SFX.plantPop();
           placements.push({ cardId: cid, fieldId: f.id });
           pickedCardId = null;
           renderForm();
@@ -7340,7 +7340,7 @@ async function init() {
   };
 
   $('btn-start-game').onclick = () => {
-    SFX.playForAction(SNAPSHOT?.gameType, action, SNAPSHOT);
+    SFX.fanfare();
     api(`/api/rooms/${SNAPSHOT.code}/start`, {}).then(applyApiSnapshot).catch((e) => showToast(e.message, true));
   };
 
