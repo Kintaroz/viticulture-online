@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <linearGradient id="tbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="46%" cy="38%" r="62%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.28"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="156" height="156" rx="14" fill="url(#tbg)" stroke="#082f49" stroke-width="3.5"/>
+  <rect x="8" y="8" width="144" height="144" rx="10" fill="url(#spot)" stroke="#fef3c7" stroke-width="1" stroke-opacity="0.45"/>
+  <!-- Subtle Chinese Brush Seal Watermark Silhouette -->
+  <circle cx="120" cy="40" r="24" fill="#bae6fd" opacity="0.18"/>
+  <rect x="18" y="22" width="44" height="44" rx="6" fill="none" stroke="#fef3c7" stroke-width="1.5" opacity="0.16"/>
+  
+    <!-- Orchid Petals -->
+    <ellipse cx="80" cy="44" rx="22" ry="28" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <ellipse cx="44" cy="76" rx="28" ry="20" transform="rotate(-14 44 76)" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <ellipse cx="116" cy="76" rx="28" ry="20" transform="rotate(14 116 76)" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <ellipse cx="56" cy="112" rx="20" ry="24" transform="rotate(24 56 112)" fill="#f1f5f9"/>
+    <ellipse cx="104" cy="112" rx="20" ry="24" transform="rotate(-24 104 112)" fill="#f1f5f9"/>
+    <!-- Magenta Labellum Center -->
+    <path d="M64 76 Q80 62 96 76 Q100 108 80 114 Q60 108 64 76 Z" fill="#db2777" stroke="#831843" stroke-width="2"/>
+    <circle cx="80" cy="80" r="8" fill="#fde047"/>
+  
+</svg>

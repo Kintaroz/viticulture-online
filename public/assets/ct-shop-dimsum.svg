@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <linearGradient id="tbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="#991b1b"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="46%" cy="38%" r="62%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.28"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="156" height="156" rx="14" fill="url(#tbg)" stroke="#450a0a" stroke-width="3.5"/>
+  <rect x="8" y="8" width="144" height="144" rx="10" fill="url(#spot)" stroke="#fef3c7" stroke-width="1" stroke-opacity="0.45"/>
+  <!-- Subtle Chinese Brush Seal Watermark Silhouette -->
+  <circle cx="120" cy="40" r="24" fill="#fee2e2" opacity="0.18"/>
+  <rect x="18" y="22" width="44" height="44" rx="6" fill="none" stroke="#fef3c7" stroke-width="1.5" opacity="0.16"/>
+  
+    <!-- Steam -->
+    <path d="M60 36 Q52 24 62 16 M82 32 Q74 22 84 14 M102 36 Q94 24 104 16" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0.72"/>
+    <!-- Lower Steamer Tier -->
+    <ellipse cx="80" cy="110" rx="46" ry="18" fill="#b45309" stroke="#451a03" stroke-width="2.5"/>
+    <rect x="34" y="88" width="92" height="22" fill="#d97706" stroke="#451a03" stroke-width="2.5"/>
+    <!-- Open Steamer Rim & 3 Dumplings -->
+    <ellipse cx="80" cy="86" rx="46" ry="20" fill="#fde68a" stroke="#78350f" stroke-width="3"/>
+    <ellipse cx="80" cy="86" rx="38" ry="15" fill="#78350f"/>
+    <ellipse cx="64" cy="84" rx="14" ry="10" fill="#fffdf6" stroke="#d97706" stroke-width="1.5"/>
+    <ellipse cx="96" cy="84" rx="14" ry="10" fill="#fffdf6" stroke="#d97706" stroke-width="1.5"/>
+    <ellipse cx="80" cy="92" rx="15" ry="10" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+  
+</svg>

@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 320" width="240" height="320">
+  <defs>
+    <linearGradient id="cbg" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#15803d"/>
+    </linearGradient>
+    <radialGradient id="cpap" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#fffdf8"/>
+      <stop offset="72%" stop-color="#dcfce7"/>
+      <stop offset="100%" stop-color="#16a34a" stop-opacity="0.32"/>
+    </radialGradient>
+    <radialGradient id="medGlow" cx="50%" cy="45%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#dcfce7" stop-opacity="0.98"/>
+    </radialGradient>
+    <clipPath id="medClip">
+      <circle cx="120" cy="176" r="76"/>
+    </clipPath>
+  </defs>
+  <!-- Outer Card Shell -->
+  <rect x="2" y="2" width="236" height="316" rx="16" fill="url(#cbg)" stroke="#14532d" stroke-width="3"/>
+  <!-- Fine Guilloche Border Frame -->
+  <rect x="11" y="11" width="218" height="298" rx="11" fill="url(#cpap)" stroke="#14532d" stroke-width="2"/>
+  <rect x="16" y="16" width="208" height="288" rx="8" fill="none" stroke="#16a34a" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <!-- Corner Rosettes -->
+  <g fill="#16a34a" stroke="#14532d" stroke-width="1.2">
+    <circle cx="24" cy="24" r="7"/><circle cx="216" cy="24" r="7"/>
+    <circle cx="24" cy="296" r="7"/><circle cx="216" cy="296" r="7"/>
+  </g>
+  <g fill="#fffdf6">
+    <circle cx="24" cy="24" r="2.6"/><circle cx="216" cy="24" r="2.6"/>
+    <circle cx="24" cy="296" r="2.6"/><circle cx="216" cy="296" r="2.6"/>
+  </g>
+  <!-- Ornate Security Side Curves -->
+  <path d="M22 86 Q14 176 22 262" fill="none" stroke="#16a34a" stroke-width="2" opacity="0.55"/>
+  <path d="M218 86 Q226 176 218 262" fill="none" stroke="#16a34a" stroke-width="2" opacity="0.55"/>
+  <!-- Top Emblem Medallion Socket (under card UI title bar area) -->
+  <circle cx="120" cy="70" r="16" fill="#16a34a" stroke="#14532d" stroke-width="2"/>
+  <circle cx="120" cy="70" r="10" fill="#4ade80" stroke="#fff" stroke-width="1.5"/>
+  <!-- Central Medallion Backdrop -->
+  <circle cx="120" cy="176" r="82" fill="#16a34a" stroke="#14532d" stroke-width="2.5"/>
+  <circle cx="120" cy="176" r="78" fill="none" stroke="#fff7e2" stroke-width="1.8" stroke-dasharray="3 3"/>
+  <circle cx="120" cy="176" r="76" fill="url(#medGlow)"/>
+  <g clip-path="url(#medClip)">
+    
+    <rect x="40" y="96" width="160" height="160" fill="#bae6fd"/>
+    <path d="M40 194 Q95 160 145 186 T200 176 L200 256 L40 256 Z" fill="#86efac"/>
+    <!-- Steam Plumes -->
+    <g fill="#ffffff" opacity="0.92">
+      <circle cx="96" cy="134" r="11"/><circle cx="114" cy="126" r="14"/><circle cx="136" cy="122" r="16"/>
+    </g>
+    <!-- Locomotive -->
+    <rect x="84" y="150" width="76" height="30" rx="5" fill="#14532d" stroke="#052e16" stroke-width="2"/>
+    <rect x="136" y="140" width="24" height="40" rx="2" fill="#16a34a" stroke="#052e16" stroke-width="2"/>
+    <rect x="92" y="138" width="10" height="14" fill="#1e293b"/>
+    <circle cx="84" cy="165" r="11" fill="#facc15" stroke="#052e16" stroke-width="2"/>
+    <polygon points="72,180 86,168 86,180" fill="#ca8a04" stroke="#052e16" stroke-width="1.5"/>
+    <!-- Wheels -->
+    <g fill="#fbbf24" stroke="#052e16" stroke-width="2">
+      <circle cx="96" cy="182" r="7"/><circle cx="116" cy="182" r="7"/><circle cx="142" cy="182" r="8"/>
+    </g>
+    <!-- Stone Viaduct -->
+    <rect x="40" y="190" width="160" height="66" fill="#d6d3d1" stroke="#57534e" stroke-width="2"/>
+    <path d="M56 256 L56 218 A18 18 0 0 1 92 218 L92 256 Z" fill="#14532d"/>
+    <path d="M108 256 L108 218 A18 18 0 0 1 144 218 L144 256 Z" fill="#14532d"/>
+    <path d="M158 256 L158 218 A18 18 0 0 1 194 218 L194 256 Z" fill="#14532d"/>
+  
+  </g>
+  <circle cx="120" cy="176" r="76" fill="none" stroke="#14532d" stroke-width="2.5"/>
+  <!-- Bottom Ribbon Scroll -->
+  <path d="M62 272 L178 272 L170 286 L70 286 Z" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+  <rect x="78" y="276" width="84" height="6" rx="3" fill="#fff9ea" opacity="0.65"/>
+</svg>

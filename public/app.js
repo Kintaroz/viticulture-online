@@ -7461,7 +7461,7 @@ async function init() {
 
       sec.append(rosterBtn, copyBtn);
 
-      if (!isAzul && !isLL && !isManila && !isShark && SNAPSHOT?.game?.familyChronicle) {
+      if (SNAPSHOT?.gameType === 'viticulture' && SNAPSHOT?.game?.familyChronicle) {
         const treeBtn = document.createElement('button');
         treeBtn.className = 'choice-card';
         treeBtn.innerHTML = '<strong>🌳 ผังตระกูล &amp; ปมขัดแย้ง</strong><div class="muted-label">ดูลำดับสายเลือด พ่อแม่ของแต่ละคน และเรื่องราวความขัดแย้งประจำเกม</div>';
@@ -7594,6 +7594,30 @@ async function init() {
         dangerZone.appendChild(adminCloseBtn);
       }
 
+      const otherHumans = (SNAPSHOT?.lobby || []).filter((p) => !p.isBot && p.id !== SNAPSHOT?.viewerId);
+      if (isHost && otherHumans.length === 0) {
+        const hostCloseBtn = document.createElement('button');
+        hostCloseBtn.className = 'choice-card';
+        hostCloseBtn.style.borderColor = '#ef4444';
+        hostCloseBtn.style.color = '#991b1b';
+        hostCloseBtn.innerHTML = '<strong>🗑️ ปิดห้องนี้และกลับหน้าแรก</strong><div class="muted-label">ลบห้องเล่นกับบอทนี้ทิ้งแล้วกลับหน้าเลือกเกมทันที</div>';
+        hostCloseBtn.onclick = () =>
+          openConfirmModal(
+            '🗑️ ยืนยันปิดห้องนี้ถาวร?',
+            `ต้องการปิดห้อง ${SNAPSHOT.code} ทิ้งและกลับหน้าแรกใช่หรือไม่?`,
+            'ยืนยันปิดห้อง',
+            async () => {
+              if (SNAPSHOT.started) {
+                await api(`/api/rooms/${encodeURIComponent(SNAPSHOT.code)}/restart`, { mode: 'lobby' });
+              }
+              await api(`/api/rooms/${encodeURIComponent(SNAPSHOT.code)}/leave`, {});
+              await leaveRoom();
+            },
+            true
+          );
+        dangerZone.appendChild(hostCloseBtn);
+      }
+
       const exitBtn = document.createElement('button');
       exitBtn.className = 'choice-card';
       exitBtn.style.borderColor = '#ef9a9a';
@@ -7665,6 +7689,20 @@ async function init() {
   $('rules-close').onclick = () => $('rules-backdrop').classList.add('hidden');
   $('rules-backdrop').addEventListener('click', (e) => {
     if (e.target === $('rules-backdrop')) $('rules-backdrop').classList.add('hidden');
+  });
+  document.addEventListener('click', (e) => {
+    const dismissBtn = e.target.closest?.('[data-coach-dismiss]');
+    if (dismissBtn && !dismissBtn.onclick) {
+      SFX.click();
+      setPracticeCoachEnabled(false);
+      render();
+      return;
+    }
+    const guideBtn = e.target.closest?.('[data-coach-open-guide]');
+    if (guideBtn && !guideBtn.onclick) {
+      SFX.click();
+      openGameGuideModal(SNAPSHOT?.gameType || selectedGameType || 'viticulture', getAzulCtx(), { initialTab: 'guide' });
+    }
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && CONFIG?.realtime === 'poll' && SESSION) pollOnce();

@@ -17,7 +17,7 @@ import {
   getShopClusterIncome,
 } from './chinatown-data.js';
 
-export { CT_BLOCKS, CT_LOTS, CT_LOT_MAP, CT_SHOPS, CT_SHOP_ORDER, CT_YEAR_DEALS } from './chinatown-data.js';
+export { CT_BLOCKS, CT_LOTS, CT_LOT_MAP, CT_SHOPS, CT_SHOP_ORDER, CT_YEAR_DEALS, CT_YEARS } from './chinatown-data.js';
 
 export const CT_BOT_DIFFICULTIES = STANDARD_BOT_DIFFICULTIES;
 export const CT_BOT_DIFFICULTY_ORDER = STANDARD_BOT_DIFFICULTY_ORDER;
@@ -90,24 +90,7 @@ export function computePlayerAnnualIncome(game, playerId, hypothetical = null) {
 }
 
 export function canPlaceShopOnLot(game, playerId, lotId, shopType) {
-  if (!CT_LOT_MAP[lotId]) return false;
-  if (game.lotOwners[lotId] !== playerId) return false;
-  if (game.lotShops[lotId]) return false;
-  const maxSize = CT_SHOPS[shopType]?.maxSize || 3;
-  // BFS size of resulting same-owner same-type cluster
-  const visited = new Set([lotId]);
-  const queue = [lotId];
-  while (queue.length > 0) {
-    const cid = queue.shift();
-    for (const nb of CT_LOT_MAP[cid].neighbors) {
-      if (visited.has(nb)) continue;
-      if (game.lotOwners[nb] === playerId && game.lotShops[nb]?.type === shopType) {
-        visited.add(nb);
-        queue.push(nb);
-      }
-    }
-  }
-  return visited.size <= maxSize;
+  return Boolean(CT_LOT_MAP[lotId] && game.lotOwners[lotId] === playerId && !game.lotShops[lotId] && CT_SHOPS[shopType]);
 }
 
 function getYearDeal(playerCount, year) {
@@ -174,6 +157,7 @@ function resolveYearIncome(game) {
     const income = clusters.reduce((s, c) => s + c.income, 0);
     p.cash += income;
     const ownedLotsCount = CT_LOTS.filter((l) => game.lotOwners[l.id] === p.id).length;
+    const builtShopsCount = CT_LOTS.filter((l) => game.lotOwners[l.id] === p.id && Boolean(game.lotShops[l.id])).length;
     rows.push({
       id: p.id,
       name: p.name,
@@ -181,11 +165,12 @@ function resolveYearIncome(game) {
       income,
       cash: p.cash,
       ownedLotsCount,
+      builtShopsCount,
       completedChains: clusters.filter((c) => c.complete).length,
       clustersCount: clusters.length,
     });
   }
-  rows.sort((a, b) => b.cash - a.cash || b.ownedLotsCount - a.ownedLotsCount);
+  rows.sort((a, b) => b.cash - a.cash || b.builtShopsCount - a.builtShopsCount || b.ownedLotsCount - a.ownedLotsCount);
 
   addLog(
     game,
@@ -195,8 +180,8 @@ function resolveYearIncome(game) {
 
   if (game.year >= CT_TOTAL_YEARS) {
     const topCash = rows[0].cash;
-    const topLots = Math.max(...rows.filter((r) => r.cash === topCash).map((r) => r.ownedLotsCount));
-    game.winnerIds = rows.filter((r) => r.cash === topCash && r.ownedLotsCount === topLots).map((r) => r.id);
+    const topShops = Math.max(...rows.filter((r) => r.cash === topCash).map((r) => r.builtShopsCount));
+    game.winnerIds = rows.filter((r) => r.cash === topCash && r.builtShopsCount === topShops).map((r) => r.id);
     game.finalStandings = rows;
     game.yearSummary = { year: game.year, rows, isFinal: true };
     game.phase = 'gameover';
@@ -321,8 +306,7 @@ export function applyChinatownAction(game, playerId, action) {
       if (game.lotOwners[lotId] !== playerId) throw new Error('คุณไม่ได้เป็นเจ้าของแปลงที่ดินนี้');
       if (game.lotShops[lotId]) throw new Error('แปลงนี้มีร้านค้าเปิดอยู่แล้ว');
       if (!canPlaceShopOnLot(game, playerId, lotId, shop.type)) {
-        const meta = CT_SHOPS[shop.type];
-        throw new Error(`กลุ่ม${meta.nameTh}ติดกันได้สูงสุดไม่เกิน ${meta.maxSize} ช่อง`);
+        throw new Error('ไม่สามารถวางร้านค้าที่แปลงนี้ได้');
       }
       player.unplacedShops.splice(shopIdx, 1);
       game.lotShops[lotId] = shop;
@@ -460,6 +444,7 @@ export function sanitizeChinatownStateForPlayer(game, viewerId) {
     const clusters = computePlayerClusters(game, p.id);
     const annualIncome = clusters.reduce((s, c) => s + c.income, 0);
     const ownedLots = CT_LOTS.filter((l) => game.lotOwners[l.id] === p.id).map((l) => l.id);
+    const builtShopsCount = ownedLots.filter((lid) => Boolean(game.lotShops[lid])).length;
     return {
       id: p.id,
       name: p.name,
@@ -471,6 +456,7 @@ export function sanitizeChinatownStateForPlayer(game, viewerId) {
       lotsChosen: p.lotsChosen,
       unplacedShops: p.unplacedShops.map((s) => ({ ...s })), // shops in hand are public/negotiable in Chinatown
       ownedLots,
+      builtShopsCount,
       annualIncome,
       completedChains: clusters.filter((c) => c.complete).length,
       yearReady: p.yearReady,
@@ -579,15 +565,31 @@ export function computeChinatownBotAction(game, botId) {
       let bestMove = null;
       let bestScore = -1;
       for (const shop of bot.unplacedShops) {
+        const maxSize = CT_SHOPS[shop.type]?.maxSize || 3;
         for (const lid of emptyOwned) {
           if (!canPlaceShopOnLot(game, botId, lid, shop.type)) continue;
+          const seen = new Set([lid]);
+          const q = [lid];
+          while (q.length > 0) {
+            const cur = q.shift();
+            for (const nb of CT_LOT_MAP[cur].neighbors) {
+              if (!seen.has(nb) && game.lotOwners[nb] === botId && game.lotShops[nb]?.type === shop.type) {
+                seen.add(nb);
+                q.push(nb);
+              }
+            }
+          }
+          const resultSize = seen.size;
           const adjSame = CT_LOT_MAP[lid].neighbors.filter(
             (nb) => game.lotOwners[nb] === botId && game.lotShops[nb]?.type === shop.type
           ).length;
           const adjEmpty = CT_LOT_MAP[lid].neighbors.filter(
             (nb) => game.lotOwners[nb] === botId && !game.lotShops[nb]
           ).length;
-          const sc = adjSame * 30 + adjEmpty * 6 + CT_SHOPS[shop.type].maxSize;
+          const sc =
+            resultSize > maxSize
+              ? -100 + resultSize
+              : (resultSize === maxSize ? 55 : 0) + adjSame * 30 + adjEmpty * 6 + maxSize;
           if (sc > bestScore) {
             bestScore = sc;
             bestMove = { lotId: lid, shopId: shop.id };

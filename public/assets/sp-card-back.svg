@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 320" width="240" height="320">
+  <defs>
+    <radialGradient id="cbPap" cx="50%" cy="50%" r="60%">
+      <stop offset="0%" stop-color="#fffdf8"/>
+      <stop offset="70%" stop-color="#f3ead5"/>
+      <stop offset="100%" stop-color="#d6c5a3"/>
+    </radialGradient>
+    <radialGradient id="globeG" cx="38%" cy="34%" r="65%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="236" height="316" rx="16" fill="url(#cbPap)" stroke="#78350f" stroke-width="3"/>
+  <rect x="12" y="12" width="216" height="296" rx="10" fill="none" stroke="#92400e" stroke-width="2"/>
+  <rect x="18" y="18" width="204" height="284" rx="7" fill="none" stroke="#b45309" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <!-- Corner Filigree -->
+  <g fill="#92400e" opacity="0.45">
+    <circle cx="26" cy="26" r="6"/><circle cx="214" cy="26" r="6"/>
+    <circle cx="26" cy="294" r="6"/><circle cx="214" cy="294" r="6"/>
+  </g>
+  <!-- 6 Company Gem Medallions -->
+  <circle cx="88" cy="108" r="11" fill="#d97706" stroke="#fff" stroke-width="2"/>
+  <circle cx="152" cy="108" r="11" fill="#2563eb" stroke="#fff" stroke-width="2"/>
+  <circle cx="66" cy="176" r="11" fill="#dc2626" stroke="#fff" stroke-width="2"/>
+  <circle cx="174" cy="176" r="11" fill="#16a34a" stroke="#fff" stroke-width="2"/>
+  <circle cx="88" cy="244" r="11" fill="#9333ea" stroke="#fff" stroke-width="2"/>
+  <circle cx="152" cy="244" r="11" fill="#0891b2" stroke="#fff" stroke-width="2"/>
+  <!-- Central Globe -->
+  <circle cx="120" cy="176" r="42" fill="url(#globeG)" stroke="#334155" stroke-width="2.2"/>
+  <ellipse cx="120" cy="176" rx="18" ry="42" fill="none" stroke="#64748b" stroke-width="1.5" opacity="0.5"/>
+  <!-- Green Up & Red Down Market Arrows Inside Globe -->
+  <polyline points="98,194 114,174 128,184 146,154" fill="none" stroke="#16a34a" stroke-width="5" stroke-linecap="round"/>
+  <polygon points="150,148 136,154 148,166" fill="#16a34a"/>
+  <!-- Sleek Orbital Ticker Band -->
+  <ellipse cx="120" cy="176" rx="64" ry="18" transform="rotate(-14 120 176)" fill="none" stroke="#1e3a8a" stroke-width="10"/>
+  <ellipse cx="120" cy="176" rx="64" ry="18" transform="rotate(-14 120 176)" fill="none" stroke="#f59e0b" stroke-width="2.5"/>
+</svg>

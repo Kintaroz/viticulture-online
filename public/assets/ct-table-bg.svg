@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <linearGradient id="lacq" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#450a0a"/>
+      <stop offset="50%" stop-color="#2a0909"/>
+      <stop offset="100%" stop-color="#140404"/>
+    </linearGradient>
+    <radialGradient id="lanternGlow" cx="50%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#b91c1c" stop-opacity="0.34"/>
+      <stop offset="60%" stop-color="#450a0a" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#080202" stop-opacity="0.72"/>
+    </radialGradient>
+    <pattern id="silkLattice" width="80" height="80" patternUnits="userSpaceOnUse">
+      <rect width="80" height="80" fill="none"/>
+      <rect x="10" y="10" width="60" height="60" fill="none" stroke="#f59e0b" stroke-width="0.7" opacity="0.08"/>
+      <path d="M0 40 L40 0 L80 40 L40 80 Z" fill="none" stroke="#fef08a" stroke-width="0.6" opacity="0.06"/>
+    </pattern>
+  </defs>
+  <rect width="1600" height="900" fill="url(#lacq)"/>
+  <rect width="1600" height="900" fill="url(#silkLattice)"/>
+  <rect width="1600" height="900" fill="url(#lanternGlow)"/>
+  <!-- Traditional Gold Corner Fretwork -->
+  <g stroke="#d97706" stroke-width="2" fill="none" opacity="0.35">
+    <path d="M24 92 L24 24 L92 24 M36 74 L36 36 L74 36"/>
+    <path d="M1508 24 L1576 24 L1576 92 M1526 36 L1564 36 L1564 74"/>
+    <path d="M24 808 L24 876 L92 876 M36 826 L36 864 L74 864"/>
+    <path d="M1508 876 L1576 876 L1576 808 M1526 864 L1564 864 L1564 826"/>
+  </g>
+</svg>

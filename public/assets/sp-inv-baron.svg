@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <radialGradient id="pbg" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#fffdf8"/>
+      <stop offset="72%" stop-color="#f5ecd8"/>
+      <stop offset="100%" stop-color="#d6c5a3"/>
+    </radialGradient>
+  </defs>
+  <rect width="240" height="240" fill="url(#pbg)"/>
+  <circle cx="120" cy="120" r="110" fill="none" stroke="#b45309" stroke-width="2" opacity="0.25"/>
+  <!-- Suit / Shoulders -->
+  <path d="M28 240 C34 180 68 164 120 164 C172 164 206 180 212 240 Z" fill="#334155" stroke="#1e293b" stroke-width="3"/>
+  <!-- Shirt & Tie -->
+  <polygon points="94,164 146,164 120,218" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <polygon points="114,174 126,174 130,224 120,236 110,224" fill="#b91c1c"/>
+  <!-- Lapels -->
+  <polygon points="94,164 76,184 108,218" fill="#1e293b" stroke="#1e293b" stroke-width="2"/>
+  <polygon points="146,164 164,184 132,218" fill="#1e293b" stroke="#1e293b" stroke-width="2"/>
+  <!-- Neck & Face -->
+  <rect x="104" y="138" width="32" height="34" rx="10" fill="#f7c5a8" stroke="#78350f" stroke-width="2"/>
+  <path d="M78 86 C78 52 162 52 162 86 L160 120 C160 148 140 160 120 160 C100 160 80 148 80 120 Z" fill="#f7c5a8" stroke="#78350f" stroke-width="2.5"/>
+  <!-- Hair -->
+  <g fill="#cbd5e1" stroke="#1e293b" stroke-width="2"><path d="M76 92 C72 58 102 44 120 46 C138 44 168 58 164 92 Q152 64 120 66 Q88 64 76 92 Z"/></g>
+  <!-- Eyes & Expression -->
+  <circle cx="102" cy="106" r="4.2" fill="#0f172a"/>
+  <circle cx="138" cy="106" r="4.2" fill="#0f172a"/>
+  <circle cx="103" cy="104.5" r="1.4" fill="#fff"/>
+  <circle cx="139" cy="104.5" r="1.4" fill="#fff"/>
+  <path d="M118 110 L114 126 L124 126" fill="none" stroke="#9a3412" stroke-width="2" stroke-linecap="round"/>
+  <path d="M94 130 Q108 122 120 130 Q132 122 146 130 Q134 142 120 134 Q106 142 94 130 Z" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/>
+              <path d="M110 144 Q120 150 130 144" fill="none" stroke="#7c2d12" stroke-width="2.4"/>
+  
+    <!-- Golden Monocle & Chain -->
+    <circle cx="138" cy="106" r="14" fill="#bae6fd" fill-opacity="0.28" stroke="#eab308" stroke-width="3"/>
+    <path d="M152 108 Q164 150 148 206" fill="none" stroke="#eab308" stroke-width="2.2" stroke-dasharray="3 2"/>
+    <circle cx="148" cy="214" r="14" fill="#fbbf24" stroke="#78350f" stroke-width="2"/>
+  
+</svg>

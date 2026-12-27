@@ -1,15 +1,16 @@
-/* Chinatown — Lantern Red, Jade & Gold Street Map UI */
+/* Chinatown — Authentic 1960s NYC Lantern, Mahogany Tabletop & 6-District Street Map Theme */
 
 .ct-shell {
   min-height: 100vh;
   max-width: 100vw;
   overflow-x: hidden;
-  padding: 10px 14px 20px;
-  background: radial-gradient(circle at top center, #450a0a 0%, #1f0a0a 58%, #0c0404 100%);
+  padding: 10px 14px 24px;
+  background: url('/assets/ct-table-bg.svg') center/cover fixed no-repeat,
+    radial-gradient(circle at top center, #450a0a 0%, #1f0a0a 58%, #0c0404 100%);
   color: #fef3c7;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
 }
 
 .ct-topbar {
@@ -20,8 +21,9 @@
   gap: 8px;
   padding: 8px 12px;
   border-radius: 14px;
-  background: rgba(30, 8, 8, 0.95);
-  border: 1px solid rgba(250, 204, 21, 0.42);
+  background: rgba(24, 6, 6, 0.94);
+  border: 1.5px solid rgba(250, 204, 21, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 
 .ct-topbar-left,
@@ -32,14 +34,14 @@
   gap: 7px;
 }
 
-.ct-brand { font-weight: 800; font-size: 1rem; color: #fde68a; }
+.ct-brand { font-weight: 900; font-size: 1.02rem; color: #fde68a; }
 
 .ct-pill {
   padding: 3px 9px;
   border-radius: 999px;
   font-size: 0.76rem;
   font-weight: 700;
-  background: rgba(220, 38, 38, 0.25);
+  background: rgba(185, 28, 28, 0.28);
   border: 1px solid rgba(250, 204, 21, 0.45);
   color: #fef3c7;
 }
@@ -48,9 +50,9 @@
   padding: 4px 10px;
   border-radius: 10px;
   font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: 800;
   background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   color: #fef9c3;
 }
 
@@ -58,40 +60,164 @@
   background: linear-gradient(135deg, #b91c1c, #d97706);
   color: #fff;
   border-color: #fde68a;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.35);
 }
 
+/* Player Strip with Unmistakable 3D Colored Ownership Markers & Banknotes */
 .ct-players-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
   gap: 8px;
 }
 
 .ct-player-card {
-  padding: 8px 10px;
+  padding: 7px 10px;
   border-radius: 12px;
-  background: rgba(36, 12, 12, 0.94);
-  border: 2px solid rgba(250, 204, 21, 0.25);
+  background: rgba(32, 10, 10, 0.94);
+  border: 2px solid var(--p-col, rgba(250, 204, 21, 0.3));
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  color: #fef3c7;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.ct-player-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.ct-player-card.is-ready { box-shadow: inset 0 0 0 1.5px #4ade80; }
+.ct-player-card.is-me { background: rgba(54, 15, 15, 0.96); }
+.ct-player-card.is-spot-player {
+  box-shadow: 0 0 0 3px #fde047, 0 4px 14px rgba(250, 204, 21, 0.4);
+}
+
+.ct-pcard-body {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.ct-player-card.is-ready { border-color: #4ade80; }
-.ct-player-card.is-me { background: rgba(58, 16, 16, 0.96); }
+.ct-pcard-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
 
-.ct-cash-pill {
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.78rem;
+.ct-pcard-name {
   font-weight: 800;
-  background: rgba(22, 163, 74, 0.28);
-  border: 1px solid #4ade80;
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ct-banknote {
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 0.75rem;
+  font-weight: 900;
+  background: linear-gradient(135deg, #dcfce7 0%, #86efac 60%, #4ade80 100%);
+  color: #052e16;
+  border: 1.5px dashed #15803d;
+  white-space: nowrap;
+}
+
+.ct-pcard-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 0.71rem;
+  color: #fde68a;
+}
+
+/* 3D Glossy Colored Ownership Disc Marker */
+.ct-marker-disc {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.55), transparent 46%),
+    var(--lot-owner, #f59e0b);
+  border: 2.5px solid #fffdf7;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.65), inset 0 -2px 3px rgba(0, 0, 0, 0.35);
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  font-size: 0.72rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ct-marker-disc.is-lg {
+  width: 34px;
+  height: 34px;
+  font-size: 0.92rem;
+  border-width: 3px;
+}
+
+.ct-marker-disc.is-sm {
+  width: 17px;
+  height: 17px;
+  font-size: 0.6rem;
+  border-width: 1.5px;
+}
+
+.ct-marker-disc.is-corner {
+  position: absolute;
+  bottom: 2px;
+  left: 2px;
+  z-index: 4;
+  width: 20px;
+  height: 20px;
+  font-size: 0.64rem;
+  border-width: 2px;
+}
+
+/* 4-Step Phase Stepper */
+.ct-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(24, 6, 6, 0.9);
+  border: 1px solid rgba(250, 204, 21, 0.28);
+}
+
+.ct-step-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #cbd5e1;
+  background: rgba(30, 41, 59, 0.75);
+}
+
+.ct-step-pill.active {
+  background: linear-gradient(135deg, #b91c1c, #d97706);
+  color: #fff;
+  box-shadow: 0 0 0 1.5px #fde047;
+}
+
+.ct-step-pill.done {
+  background: rgba(22, 163, 74, 0.34);
   color: #bbf7d0;
 }
 
+.ct-step-sep { color: #94a3b8; font-weight: 900; }
+
 .ct-main-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) 330px;
   gap: 12px;
   align-items: start;
 }
@@ -101,8 +227,9 @@
 .ct-panel {
   padding: 11px;
   border-radius: 14px;
-  background: rgba(28, 9, 9, 0.94);
-  border: 1px solid rgba(250, 204, 21, 0.3);
+  background: rgba(24, 7, 7, 0.92);
+  border: 1.5px solid rgba(250, 204, 21, 0.32);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 
 .ct-panel-title {
@@ -111,137 +238,452 @@
   color: #fde68a;
   margin-bottom: 8px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
 }
 
-/* 6-Block Chinatown Street Map */
-.ct-map-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  padding: 12px;
+.ct-payout-ref {
+  font-size: 0.71rem;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  color: #fde68a;
+}
+
+/* Territory Color Legend Bar */
+.ct-owner-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ct-ol-label {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #fef3c7;
+}
+
+.ct-ol-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1.5px solid var(--p-col, #94a3b8);
+  background: rgba(15, 23, 42, 0.75);
+  color: #f8fafc;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ct-ol-btn.active {
+  background: #f59e0b;
+  color: #0f172a;
+  border-color: #fef08a;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35);
+}
+
+/* Authentic 1960s NYC Street Board (Asphalt Roads, 6 Districts, Columbus Park & Zodiac Wheel) */
+.ct-city-board {
   border-radius: 12px;
-  background: #1c1917;
-  border: 2px solid rgba(250, 204, 21, 0.35);
+  background: #2b2927;
+  border: 3px solid #78350f;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.65);
+}
+
+.ct-avenue-bar {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #1c1917 0%, #292524 100%);
+  border-top: 1px dashed rgba(250, 204, 21, 0.55);
+  border-bottom: 1px dashed rgba(250, 204, 21, 0.55);
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  color: rgba(254, 240, 138, 0.75);
+}
+
+.ct-city-row.is-upper {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.85fr) minmax(0, 1.05fr) minmax(0, 1.05fr);
+  gap: 8px;
+  align-items: stretch;
+}
+
+.ct-city-row.is-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1.1fr) minmax(0, 0.95fr);
+  gap: 8px;
+  align-items: stretch;
 }
 
 .ct-block {
-  padding: 7px;
-  border-radius: 10px;
-  background: #292524;
-  border: 1px solid rgba(254, 243, 199, 0.22);
+  padding: 6px;
+  border-radius: 8px;
+  background: #44403c;
+  border: 2px solid #78716c;
+  display: flex;
+  flex-direction: column;
 }
 
 .ct-block-hdr {
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.68rem;
+  font-weight: 900;
   color: #fde68a;
-  margin-bottom: 5px;
-  display: flex;
-  justify-content: space-between;
+  margin-bottom: 4px;
+  text-align: center;
 }
 
 .ct-block-rows {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
+  flex: 1;
 }
 
 .ct-block-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
+  gap: 3px;
+}
+
+.ct-lot-void {
+  min-height: 39px;
+  border-radius: 4px;
+  background: rgba(28, 25, 23, 0.35);
 }
 
 .ct-lot {
-  min-height: 44px;
-  border-radius: 6px;
+  position: relative;
+  min-height: 39px;
+  border-radius: 5px;
   border: 1.5px solid #57534e;
-  background: #44403c;
+  background: linear-gradient(135deg, #524d47, #3f3b37);
   color: #f5f5f4;
   font-size: 0.68rem;
   font-weight: 800;
-  padding: 2px;
+  padding: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  position: relative;
+  overflow: hidden;
   cursor: default;
+  transition: transform 0.1s ease, opacity 0.15s ease, box-shadow 0.15s ease;
 }
 
 .ct-lot.is-dealt {
   border: 2px dashed #facc15;
-  background: rgba(217, 119, 6, 0.38);
+  background: rgba(217, 119, 6, 0.45);
   color: #fef08a;
   cursor: pointer;
 }
 
 .ct-lot.is-dealt-picked {
-  border: 2px solid #4ade80;
-  background: rgba(22, 163, 74, 0.55);
+  border: 2.5px solid #4ade80;
+  background: rgba(22, 163, 74, 0.62);
   color: #fff;
   cursor: pointer;
 }
 
 .ct-lot.is-owned {
   border: 2.5px solid var(--lot-owner, #f8fafc);
-  background: rgba(15, 23, 42, 0.78);
+  background: color-mix(in srgb, var(--lot-owner, #64748b) 28%, #1e293b);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
 }
 
-.ct-lot.is-target {
-  box-shadow: 0 0 0 2px #facc15;
+.ct-lot.is-target,
+.ct-lot.is-drag-over {
+  box-shadow: 0 0 0 3px #facc15, 0 0 14px rgba(250, 204, 21, 0.7);
   cursor: pointer;
+  transform: scale(1.04);
+  z-index: 3;
 }
 
 .ct-lot.is-complete {
-  box-shadow: inset 0 0 0 2px #facc15;
+  box-shadow: inset 0 0 0 2px #fde047, 0 0 8px rgba(250, 204, 21, 0.45);
+}
+
+.ct-lot.is-dimmed {
+  opacity: 0.34;
+}
+
+.ct-lot.is-spot {
+  box-shadow: 0 0 0 3px #fde047, 0 0 14px rgba(250, 204, 21, 0.75);
+  z-index: 4;
+}
+
+.ct-lot-shop-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .ct-lot-num {
   position: absolute;
   top: 1px;
-  left: 3px;
+  left: 2px;
+  z-index: 4;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #f8fafc;
   font-size: 0.56rem;
-  opacity: 0.82;
+  font-weight: 900;
+  line-height: 1.25;
 }
 
-.ct-lot-shop { font-size: 1rem; line-height: 1; }
-.ct-lot-badge { font-size: 0.55rem; color: #fde68a; }
+.ct-lot-badge {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  z-index: 4;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #fef3c7;
+  font-size: 0.56rem;
+  font-weight: 900;
+}
 
-/* Action & Trade Panels */
+.ct-lot-badge.is-star {
+  background: #fde047;
+  color: #78350f;
+}
+
+.ct-lot-pick {
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+/* Columbus Park & Zodiac Calendar Wheel */
+.ct-park-box {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid #78716c;
+  background: #1e4620;
+  display: flex;
+  flex-direction: column;
+}
+
+.ct-park-art {
+  width: 100%;
+  height: 100%;
+  min-height: 110px;
+  object-fit: cover;
+  display: block;
+}
+
+.ct-park-label {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.84);
+  color: #dcfce7;
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.ct-zodiac-card {
+  padding: 8px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #365314 0%, #1a2e05 100%);
+  border: 2px solid #ca8a04;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ct-zodiac-hdr {
+  font-size: 0.7rem;
+  font-weight: 900;
+  color: #fef08a;
+  text-align: center;
+}
+
+.ct-zodiac-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.ct-zod-cell {
+  padding: 5px 2px;
+  border-radius: 7px;
+  background: rgba(254, 243, 199, 0.14);
+  border: 1.5px solid rgba(250, 204, 21, 0.3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.ct-zod-cell.is-past {
+  opacity: 0.5;
+}
+
+.ct-zod-cell.is-now {
+  background: #fef08a;
+  color: #78350f;
+  border-color: #fff;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.75);
+}
+
+.ct-zod-yr {
+  font-size: 0.64rem;
+  font-weight: 900;
+}
+
+.ct-zod-ico {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.ct-zodiac-now {
+  font-size: 0.69rem;
+  font-weight: 800;
+  color: #fef3c7;
+  text-align: center;
+}
+
+/* Action Desk, Building Cards, Draggable Shop Tiles & Negotiation Table */
 .ct-action-box {
-  padding: 12px;
+  padding: 11px 12px;
   border-radius: 14px;
-  background: rgba(127, 29, 29, 0.45);
+  background: rgba(92, 18, 18, 0.92);
   border: 2px solid #facc15;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.ct-shop-chip {
-  padding: 5px 9px;
-  border-radius: 8px;
-  border: 1.5px solid #cbd5e1;
-  background: #f8fafc;
-  color: #0f172a;
-  font-size: 0.76rem;
-  font-weight: 800;
-  cursor: pointer;
-  display: inline-flex;
+.ct-action-hdr {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
+  font-weight: 800;
+  color: #fde68a;
+  font-size: 0.86rem;
 }
 
-.ct-shop-chip.is-selected {
-  background: #fef08a;
-  border-color: #ca8a04;
-  outline: 2px solid #facc15;
+.ct-bldg-rack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
 }
 
+.ct-bldg-card {
+  width: 58px;
+  padding: 5px 4px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #991b1b 0%, #450a0a 100%);
+  border: 2px solid #f59e0b;
+  color: #fef3c7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.ct-bldg-card.is-picked {
+  background: linear-gradient(180deg, #15803d 0%, #052e16 100%);
+  border-color: #86efac;
+  box-shadow: 0 0 0 2px #4ade80;
+}
+
+.ct-bc-dist { font-size: 0.58rem; opacity: 0.85; font-weight: 800; }
+.ct-bc-num { font-size: 1rem; font-weight: 900; }
+.ct-bc-tick { font-size: 0.68rem; font-weight: 900; }
+
+.ct-shop-rack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.ct-shop-tile-card {
+  position: relative;
+  width: 64px;
+  padding: 3px;
+  border-radius: 9px;
+  background: #fffdf7;
+  border: 2.5px solid var(--shop-col, #334155);
+  color: #0f172a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: grab;
+  box-shadow: 0 3px 7px rgba(0, 0, 0, 0.4);
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.ct-shop-tile-card:active { cursor: grabbing; }
+.ct-shop-tile-card.is-dragging { opacity: 0.55; }
+
+.ct-shop-tile-card.is-selected {
+  outline: 3px solid #facc15;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.75);
+  transform: translateY(-3px);
+}
+
+.ct-shop-tile-card img {
+  width: 100%;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+  display: block;
+}
+
+.ct-stc-name {
+  font-size: 0.64rem;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.ct-stc-max {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.85);
+  color: #fde047;
+  font-size: 0.62rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Visual Negotiation Desk */
 .ct-trade-card {
   padding: 9px 11px;
   border-radius: 10px;
@@ -255,12 +697,112 @@
   font-size: 0.82rem;
 }
 
+.ct-tr-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(22, 163, 74, 0.28);
+  color: #bbf7d0;
+  font-weight: 800;
+}
+
+.ct-tr-badge.is-want {
+  background: rgba(220, 38, 38, 0.28);
+  color: #fecaca;
+}
+
+.ct-trade-desk {
+  padding: 10px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1.5px solid #facc15;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.ct-td-partners {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ct-partner-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1.5px solid var(--p-col, #64748b);
+  background: #1e293b;
+  color: #f8fafc;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ct-partner-btn.active {
+  background: #f59e0b;
+  color: #0f172a;
+  border-color: #fef08a;
+}
+
+.ct-td-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 9px;
+}
+
+.ct-td-col {
+  padding: 8px;
+  border-radius: 9px;
+  background: rgba(30, 41, 59, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ct-td-cash-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.ct-td-cash-row input {
+  width: 58px;
+  background: #0f172a;
+  color: #fef3c7;
+  border: 1px solid #64748b;
+  border-radius: 5px;
+  padding: 2px 5px;
+  font-weight: 800;
+}
+
+.ct-qcash-btn {
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid #64748b;
+  background: #334155;
+  color: #f8fafc;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ct-td-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 /* Sidebar Feed / Log — HIGH CONTRAST */
 .ct-feed-panel {
   padding: 10px;
   border-radius: 14px;
   background: rgba(20, 6, 6, 0.96);
-  border: 1px solid rgba(250, 204, 21, 0.32);
+  border: 1.5px solid rgba(250, 204, 21, 0.32);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -290,7 +832,7 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  max-height: 500px;
+  max-height: 540px;
   overflow-y: auto;
 }
 
@@ -319,16 +861,65 @@
   font-size: 0.68rem;
 }
 
+/* Interactive Spotlight Coach Ring + Floating Mentor Guide */
+.ct-coach-ring {
+  position: relative;
+  outline: 3px solid #38bdf8 !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.35), 0 0 24px rgba(56, 189, 248, 0.55) !important;
+}
+
+.ct-guide-widget {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 60;
+  max-width: min(370px, calc(100vw - 84px));
+  padding: 9px 11px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fffdf7 0%, #fef3c7 100%);
+  color: #0f172a;
+  border: 2.5px solid #0284c7;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.58), 0 0 0 3px rgba(56, 189, 248, 0.35);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ct-guide-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 2px solid #0284c7;
+  flex-shrink: 0;
+}
+
+.ct-guide-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ct-guide-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 0.8rem; color: #0369a1; }
+.ct-guide-btns { display: inline-flex; align-items: center; gap: 4px; }
+.ct-guide-mini,
+.ct-guide-close { border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 6px; padding: 2px 6px; font-size: 0.7rem; font-weight: 800; cursor: pointer; }
+.ct-guide-close { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+.ct-guide-text { font-size: 0.78rem; line-height: 1.38; color: #1e293b; font-weight: 600; }
+
 .ct-mob-tabs { display: none; }
 
-@media (max-width: 1020px) {
+@media (max-width: 1040px) {
   .ct-main-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 820px) {
-  .ct-shell { padding: 8px 8px 18px; }
-  .ct-map-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px; }
-  .ct-lot { min-height: 36px; font-size: 0.6rem; }
+  .ct-shell { padding: 8px 8px 86px; gap: 8px; }
+  .ct-players-strip { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+  .ct-city-row.is-upper { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .ct-city-row.is-lower { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .ct-lot, .ct-lot-void { min-height: 36px; }
+  .ct-park-art { min-height: 105px; }
+  .ct-stepper { padding: 4px 6px; gap: 3px; }
+  .ct-step-pill { padding: 2px 5px; font-size: 0.62rem; }
+  .ct-guide-widget { left: 8px; bottom: 8px; max-width: calc(100vw - 76px); padding: 7px 9px; }
+  .ct-guide-avatar { width: 38px; height: 38px; }
   .ct-mob-tabs {
     display: grid;
     grid-template-columns: repeat(3, 1fr);

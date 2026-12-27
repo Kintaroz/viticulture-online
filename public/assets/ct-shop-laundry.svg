@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <linearGradient id="tbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#be123c"/>
+      <stop offset="100%" stop-color="#4c0519"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="46%" cy="38%" r="62%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.28"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="156" height="156" rx="14" fill="url(#tbg)" stroke="#2e0210" stroke-width="3.5"/>
+  <rect x="8" y="8" width="144" height="144" rx="10" fill="url(#spot)" stroke="#fef3c7" stroke-width="1" stroke-opacity="0.45"/>
+  <!-- Subtle Chinese Brush Seal Watermark Silhouette -->
+  <circle cx="120" cy="40" r="24" fill="#ffe4e6" opacity="0.18"/>
+  <rect x="18" y="22" width="44" height="44" rx="6" fill="none" stroke="#fef3c7" stroke-width="1.5" opacity="0.16"/>
+  
+    <!-- Washer Body -->
+    <rect x="34" y="28" width="92" height="106" rx="8" fill="#f8fafc" stroke="#1e293b" stroke-width="3"/>
+    <rect x="34" y="28" width="92" height="22" rx="6" fill="#cbd5e1" stroke="#1e293b" stroke-width="2"/>
+    <circle cx="110" cy="39" r="5" fill="#dc2626"/><circle cx="94" cy="39" r="4" fill="#2563eb"/>
+    <rect x="44" y="34" width="24" height="10" rx="2" fill="#475569"/>
+    <!-- Circular Door & Swirling Suds -->
+    <circle cx="80" cy="90" r="32" fill="#94a3b8" stroke="#1e293b" stroke-width="3"/>
+    <circle cx="80" cy="90" r="24" fill="#0ea5e9"/>
+    <path d="M58 92 Q70 80 80 90 T102 88 L102 114 L58 114 Z" fill="#e0f2fe" opacity="0.85"/>
+    <circle cx="72" cy="84" r="5" fill="#fff" opacity="0.8"/><circle cx="88" cy="78" r="4" fill="#fff" opacity="0.8"/>
+  
+</svg>

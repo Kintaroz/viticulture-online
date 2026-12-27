@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <linearGradient id="tbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#78350f"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="46%" cy="38%" r="62%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.28"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="156" height="156" rx="14" fill="url(#tbg)" stroke="#451a03" stroke-width="3.5"/>
+  <rect x="8" y="8" width="144" height="144" rx="10" fill="url(#spot)" stroke="#fef3c7" stroke-width="1" stroke-opacity="0.45"/>
+  <!-- Subtle Chinese Brush Seal Watermark Silhouette -->
+  <circle cx="120" cy="40" r="24" fill="#fef3c7" opacity="0.18"/>
+  <rect x="18" y="22" width="44" height="44" rx="6" fill="none" stroke="#fef3c7" stroke-width="1.5" opacity="0.16"/>
+  
+    <!-- Sewing Machine Base -->
+    <rect x="26" y="106" width="108" height="20" rx="5" fill="#1e293b" stroke="#0f172a" stroke-width="2.5"/>
+    <!-- Body Arm -->
+    <path d="M116 106 L116 54 C116 42 104 38 92 38 L44 38 L44 64 L88 64 L88 106 Z" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+    <!-- Golden Flywheel & Thread Spool -->
+    <circle cx="118" cy="54" r="14" fill="#fbbf24" stroke="#78350f" stroke-width="2.5"/>
+    <circle cx="118" cy="54" r="5" fill="#0f172a"/>
+    <rect x="76" y="24" width="12" height="14" rx="2" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5"/>
+    <!-- Needle -->
+    <line x1="50" y1="64" x2="50" y2="96" stroke="#e2e8f0" stroke-width="3"/>
+    <line x1="50" y1="96" x2="50" y2="106" stroke="#cbd5e1" stroke-width="1.5"/>
+  
+</svg>

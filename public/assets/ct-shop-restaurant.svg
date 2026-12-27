@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <linearGradient id="tbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="46%" cy="38%" r="62%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.28"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="156" height="156" rx="14" fill="url(#tbg)" stroke="#451a03" stroke-width="3.5"/>
+  <rect x="8" y="8" width="144" height="144" rx="10" fill="url(#spot)" stroke="#fef3c7" stroke-width="1" stroke-opacity="0.45"/>
+  <!-- Subtle Chinese Brush Seal Watermark Silhouette -->
+  <circle cx="120" cy="40" r="24" fill="#fef3c7" opacity="0.18"/>
+  <rect x="18" y="22" width="44" height="44" rx="6" fill="none" stroke="#fef3c7" stroke-width="1.5" opacity="0.16"/>
+  
+    <!-- Chopsticks on Top -->
+    <line x1="92" y1="30" x2="138" y2="48" stroke="#451a03" stroke-width="5" stroke-linecap="round"/>
+    <line x1="96" y1="22" x2="142" y2="38" stroke="#78350f" stroke-width="5" stroke-linecap="round"/>
+    <!-- Noodles & Toppings -->
+    <ellipse cx="80" cy="72" rx="46" ry="20" fill="#fef08a" stroke="#b45309" stroke-width="2"/>
+    <path d="M52 72 Q68 62 84 72 T110 70" fill="none" stroke="#eab308" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="66" cy="68" r="8" fill="#ea580c"/><circle cx="96" cy="66" r="7" fill="#16a34a"/>
+    <!-- Porcelain Dragon Bowl -->
+    <path d="M34 72 L126 72 C122 108 104 124 80 124 C56 124 38 108 34 72 Z" fill="#ffffff" stroke="#b91c1c" stroke-width="2.8"/>
+    <path d="M44 92 Q80 104 116 92" fill="none" stroke="#dc2626" stroke-width="4"/>
+    <rect x="64" y="122" width="32" height="8" rx="3" fill="#e2e8f0" stroke="#78350f" stroke-width="1.5"/>
+  
+</svg>

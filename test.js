@@ -5055,28 +5055,43 @@ function testChinatownGeometryIncomeTradesAndBots3to5P() {
       assert.equal(CT_LOT_MAP[nid].block, lot.block, `Lot ${lot.id} must not border across street to lot ${nid}`);
     }
   }
-  // Exact income payouts
+  // Exact official PDF shop sizes & copies (90 tiles) & payouts
+  assert.equal(CT_SHOPS.photo.maxSize, 3);
+  assert.equal(CT_SHOPS.tea.maxSize, 3);
+  assert.equal(CT_SHOPS.seafood.maxSize, 3);
+  assert.equal(CT_SHOPS.jewelry.maxSize, 4);
+  assert.equal(CT_SHOPS.takeout.maxSize, 5);
+  assert.equal(CT_SHOPS.dimsum.maxSize, 5);
+  assert.equal(CT_SHOPS.antique.maxSize, 6);
   assert.equal(getShopClusterIncome('photo', 1), 10);
   assert.equal(getShopClusterIncome('photo', 2), 20);
   assert.equal(getShopClusterIncome('photo', 3), 50);
-  assert.equal(getShopClusterIncome('tea', 3), 40);
-  assert.equal(getShopClusterIncome('tea', 4), 80);
-  assert.equal(getShopClusterIncome('factory', 5), 110);
+  assert.equal(getShopClusterIncome('photo', 5), 70, '5 adjacent photos (max 3) split cleanly into 3★ ($50k) + 2 ($20k)');
+  assert.equal(getShopClusterIncome('jewelry', 3), 40);
+  assert.equal(getShopClusterIncome('jewelry', 4), 80);
+  assert.equal(getShopClusterIncome('takeout', 5), 110);
   assert.equal(getShopClusterIncome('restaurant', 6), 140);
 
-  // Enforce no cross-street clustering & maxSize cap & atomic trade swap
+  // Enforce no cross-district clustering (Lot 15 District 1 vs Lot 16 District 2), oversized split, and atomic trade swap
   const g = createChinatownGame(makeLobby(3), { botDifficulty: 'hard' });
+  assert.equal(g.players[0].dealtLots.length, 7, 'Official Table 1: 3P Year 1 deals 7 lots');
+  assert.equal(g.currentKeepCount, 5, 'Official Table 1: 3P Year 1 keeps 5 lots');
   g.phase = 'trade_build';
-  g.lotOwners = { 1: 'p1', 2: 'p1', 3: 'p1', 4: 'p1', 16: 'p1', 17: 'p1' };
+  g.lotOwners = { 1: 'p1', 2: 'p1', 4: 'p1', 5: 'p1', 15: 'p1', 16: 'p1' };
   g.lotShops = {
     1: { id: 'x1', type: 'photo' },
     2: { id: 'x2', type: 'photo' },
-    3: { id: 'x3', type: 'photo' },
-    16: { id: 'x4', type: 'dimsum' },
-    17: { id: 'x5', type: 'dimsum' },
+    5: { id: 'x3', type: 'photo' },
+    15: { id: 'x4', type: 'dimsum' },
+    16: { id: 'x5', type: 'dimsum' },
   };
-  assert.equal(canPlaceShopOnLot(g, 'p1', 4, 'photo'), false, 'Cannot exceed maxSize=3 for photo');
-  // Income = 50 (photo 3/3) + 10 (dimsum Block A) + 10 (dimsum Block B) = 70
+  assert.equal(canPlaceShopOnLot(g, 'p1', 4, 'photo'), true, 'Official rule allows placing adjacent to complete shop (splits)');
+  // Income = 50 (photo 3/3 on 1,2,5? Wait 2 borders 5? Let's verify: 1(0,1)-2(0,2) and 5(1,3), 4(1,2) bridges them! On setup x1=1,x2=2,x3=4 -> 3★ ($50k)!)
+  // Wait: let's put x1=1, x2=2, x3=4 (all 3 adjacent!) -> 50k, plus dimsum 15 (District 1) + 16 (District 2) = 10 + 10 = 70
+  g.lotShops[5] = undefined;
+  delete g.lotShops[5];
+  g.lotShops[4] = { id: 'x3', type: 'photo' };
+  g.lotOwners[3] = 'p1';
   assert.equal(computePlayerAnnualIncome(g, 'p1'), 70);
 
   // Atomic trade test

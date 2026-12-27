@@ -1,26 +1,113 @@
-// Chinatown — 85 Lots across 6 City Blocks (Strict Non-Cross-Street Adjacency) & 12 Shop Types (90 Tiles)
+// Chinatown — Official Z-Man Games 6-District City Map (85 Lots), 12 Shop Types (90 Tiles) & Zodiac Years (1965-1970)
+
+export const CT_YEARS = [
+  { year: 1, label: '1965', zodiacTh: 'ปีมะเส็ง (งู)', zodiacZh: '1965 蛇年', icon: '🐍' },
+  { year: 2, label: '1966', zodiacTh: 'ปีมะเมีย (ม้า)', zodiacZh: '1966 马年', icon: '🐴' },
+  { year: 3, label: '1967', zodiacTh: 'ปีมะแม (แพะ)', zodiacZh: '1967 羊年', icon: '🐐' },
+  { year: 4, label: '1968', zodiacTh: 'ปีวอก (ลิง)', zodiacZh: '1968 猴年', icon: '🐒' },
+  { year: 5, label: '1969', zodiacTh: 'ปีระกา (ไก่)', zodiacZh: '1969 鸡年', icon: '🐓' },
+  { year: 6, label: '1970', zodiacTh: 'ปีจอ (สุนัข)', zodiacZh: '1970 狗年', icon: '🐕' },
+];
 
 export const CT_BLOCKS = [
-  { id: 'A', name: 'Block A', nameTh: 'บล็อก A (ตะวันตกเฉียงเหนือ)', rows: [4, 4, 4, 4], startId: 1 },
-  { id: 'B', name: 'Block B', nameTh: 'บล็อก B (เหนือกลาง)', rows: [4, 4, 3, 3], startId: 17 },
-  { id: 'C', name: 'Block C', nameTh: 'บล็อก C (ตะวันออกเฉียงเหนือ)', rows: [4, 4, 3, 3], startId: 31 },
-  { id: 'D', name: 'Block D', nameTh: 'บล็อก D (ตะวันตกเฉียงใต้)', rows: [4, 4, 3, 3], startId: 45 },
-  { id: 'E', name: 'Block E', nameTh: 'บล็อก E (ใต้กลาง)', rows: [4, 4, 3, 3], startId: 59 },
-  { id: 'F', name: 'Block F', nameTh: 'บล็อก F (ตะวันออกเฉียงใต้)', rows: [4, 3, 3, 3], startId: 73 },
+  {
+    id: 'A',
+    name: 'District 1',
+    nameTh: 'เขต 1 (ตะวันตกเฉียงเหนือ)',
+    startId: 1,
+    endId: 15,
+    matrix: [
+      [null, 1, 2, null],
+      [null, 3, 4, 5],
+      [6, 7, 8, 9],
+      [10, 11, 12, null],
+      [13, 14, 15, null],
+    ],
+  },
+  {
+    id: 'B',
+    name: 'District 2',
+    nameTh: 'เขต 2 (กลางเหนือ)',
+    startId: 16,
+    endId: 27,
+    matrix: [
+      [16, 17, 18],
+      [19, 20, 21],
+      [22, 23, null],
+      [24, 25, null],
+      [26, 27, null],
+    ],
+  },
+  {
+    id: 'C',
+    name: 'District 3',
+    nameTh: 'เขต 3 (กลางบน)',
+    startId: 28,
+    endId: 42,
+    matrix: [
+      [28, 29, 30, null],
+      [31, 32, 33, null],
+      [34, 35, 36, null],
+      [null, 37, 38, 39],
+      [null, 40, 41, 42],
+    ],
+  },
+  {
+    id: 'D',
+    name: 'District 4',
+    nameTh: 'เขต 4 (ตะวันออกเฉียงเหนือ)',
+    startId: 43,
+    endId: 58,
+    matrix: [
+      [43, 44, 45, 46],
+      [47, 48, 49, 50],
+      [51, 52, 53, 54],
+      [null, null, 55, 56],
+      [null, null, 57, 58],
+    ],
+  },
+  {
+    id: 'E',
+    name: 'District 5',
+    nameTh: 'เขต 5 (สวนโคลัมบัส)',
+    startId: 59,
+    endId: 70,
+    matrix: [
+      [59, 60, null],
+      [61, 62, null],
+      [63, 64, 65],
+      [66, 67, 68],
+      [null, 69, 70],
+    ],
+  },
+  {
+    id: 'F',
+    name: 'District 6',
+    nameTh: 'เขต 6 (ตะวันออกเฉียงใต้)',
+    startId: 71,
+    endId: 85,
+    matrix: [
+      [71, 72, 73, 74],
+      [75, 76, 77, 78],
+      [79, 80, 81, 82],
+      [83, 84, 85, null],
+    ],
+  },
 ];
 
 function buildLots() {
   const lots = [];
   const byId = {};
   for (const blk of CT_BLOCKS) {
-    let nextId = blk.startId;
     const coordMap = new Map();
     const blkLots = [];
-    for (let r = 0; r < blk.rows.length; r += 1) {
-      const cols = blk.rows[r];
-      for (let c = 0; c < cols; c += 1) {
+    for (let r = 0; r < blk.matrix.length; r += 1) {
+      const row = blk.matrix[r];
+      for (let c = 0; c < row.length; c += 1) {
+        const lid = row[c];
+        if (lid === null || lid === undefined) continue;
         const lot = {
-          id: nextId++,
+          id: lid,
           block: blk.id,
           r,
           c,
@@ -28,11 +115,11 @@ function buildLots() {
         };
         lots.push(lot);
         blkLots.push(lot);
-        byId[lot.id] = lot;
-        coordMap.set(`${r},${c}`, lot.id);
+        byId[lid] = lot;
+        coordMap.set(`${r},${c}`, lid);
       }
     }
-    // Orthogonal neighbors strictly within the same block!
+    // Orthogonal neighbors strictly within the same district!
     for (const lot of blkLots) {
       const dirs = [
         [-1, 0],
@@ -46,6 +133,7 @@ function buildLots() {
       }
     }
   }
+  lots.sort((a, b) => a.id - b.id);
   return { lots, byId };
 }
 
@@ -55,60 +143,64 @@ export const CT_LOT_MAP = built.byId;
 
 export const CT_SHOP_ORDER = [
   'photo',
+  'tea',
+  'seafood',
   'jewelry',
   'tropical_fish',
   'florist',
-  'tea',
   'takeout',
-  'factory',
   'laundry',
-  'antique',
-  'seafood',
   'dimsum',
+  'antique',
+  'factory',
   'restaurant',
 ];
 
+// Official Z-Man Games PDF Page 3 Shop Tiles (maxSize + 3 copies = 90 total)
 export const CT_SHOPS = {
-  photo: { id: 'photo', name: 'Photo', nameTh: 'ร้านถ่ายรูป', nameZh: '照相馆', icon: '📷', maxSize: 3, copies: 6, color: '#0284c7' },
-  jewelry: { id: 'jewelry', name: 'Jewelry', nameTh: 'ร้านเพชร', nameZh: '珠宝行', icon: '💍', maxSize: 3, copies: 6, color: '#9333ea' },
-  tropical_fish: { id: 'tropical_fish', name: 'Fish', nameTh: 'ปลาสวยงาม', nameZh: '热带鱼店', icon: '🐠', maxSize: 3, copies: 6, color: '#0891b2' },
-  florist: { id: 'florist', name: 'Florist', nameTh: 'ร้านดอกไม้', nameZh: '花店', icon: '💐', maxSize: 4, copies: 7, color: '#db2777' },
-  tea: { id: 'tea', name: 'Tea', nameTh: 'โรงน้ำชา', nameZh: '茶庄', icon: '🍵', maxSize: 4, copies: 7, color: '#16a34a' },
-  takeout: { id: 'takeout', name: 'Takeout', nameTh: 'อาหารกล่อง', nameZh: '外卖店', icon: '🥡', maxSize: 4, copies: 7, color: '#ea580c' },
-  factory: { id: 'factory', name: 'Factory', nameTh: 'โรงงาน', nameZh: '制衣厂', icon: '🧵', maxSize: 5, copies: 8, color: '#475569' },
-  laundry: { id: 'laundry', name: 'Laundry', nameTh: 'ซักรีด', nameZh: '洗衣店', icon: '🧺', maxSize: 5, copies: 8, color: '#2563eb' },
-  antique: { id: 'antique', name: 'Antique', nameTh: 'ของเก่า', nameZh: '古董店', icon: '🏺', maxSize: 5, copies: 8, color: '#b45309' },
-  seafood: { id: 'seafood', name: 'Seafood', nameTh: 'ซีฟู้ด', nameZh: '海鲜楼', icon: '🦞', maxSize: 6, copies: 9, color: '#dc2626' },
-  dimsum: { id: 'dimsum', name: 'Dim Sum', nameTh: 'ติ่มซำ', nameZh: '点心轩', icon: '🥟', maxSize: 6, copies: 9, color: '#ca8a04' },
-  restaurant: { id: 'restaurant', name: 'Restaurant', nameTh: 'ภัตตาคาร', nameZh: '大酒楼', icon: '🏮', maxSize: 6, copies: 9, color: '#991b1b' },
+  photo: { id: 'photo', name: 'Photo', nameTh: 'ร้านถ่ายรูป', nameZh: '照相馆', icon: '📷', maxSize: 3, copies: 6, color: '#65a30d', img: '/assets/ct-shop-photo.svg' },
+  tea: { id: 'tea', name: 'Tea House', nameTh: 'โรงน้ำชา', nameZh: '茶庄', icon: '🍵', maxSize: 3, copies: 6, color: '#0f766e', img: '/assets/ct-shop-tea.svg' },
+  seafood: { id: 'seafood', name: 'Sea Food', nameTh: 'ซีฟู้ด', nameZh: '海鲜楼', icon: '🦐', maxSize: 3, copies: 6, color: '#4d7c0f', img: '/assets/ct-shop-seafood.svg' },
+  jewelry: { id: 'jewelry', name: 'Jewellery', nameTh: 'ร้านเพชร', nameZh: '珠宝行', icon: '💍', maxSize: 4, copies: 7, color: '#0284c7', img: '/assets/ct-shop-jewelry.svg' },
+  tropical_fish: { id: 'tropical_fish', name: 'Tropical Fish', nameTh: 'ปลาสวยงาม', nameZh: '热带鱼店', icon: '🐠', maxSize: 4, copies: 7, color: '#1d4ed8', img: '/assets/ct-shop-tropical_fish.svg' },
+  florist: { id: 'florist', name: 'Florist', nameTh: 'ร้านดอกไม้', nameZh: '花店', icon: '🌺', maxSize: 4, copies: 7, color: '#0369a1', img: '/assets/ct-shop-florist.svg' },
+  takeout: { id: 'takeout', name: 'Take Out', nameTh: 'อาหารกล่อง', nameZh: '外卖店', icon: '🥡', maxSize: 5, copies: 8, color: '#ea580c', img: '/assets/ct-shop-takeout.svg' },
+  laundry: { id: 'laundry', name: 'Laundry', nameTh: 'ซักรีด', nameZh: '洗衣店', icon: '🧺', maxSize: 5, copies: 8, color: '#7c2d12', img: '/assets/ct-shop-laundry.svg' },
+  dimsum: { id: 'dimsum', name: 'Dim Sum', nameTh: 'ติ่มซำ', nameZh: '点心轩', icon: '🥟', maxSize: 5, copies: 8, color: '#b91c1c', img: '/assets/ct-shop-dimsum.svg' },
+  antique: { id: 'antique', name: 'Antiques', nameTh: 'ของเก่า', nameZh: '古董店', icon: '🏺', maxSize: 6, copies: 9, color: '#a16207', img: '/assets/ct-shop-antique.svg' },
+  factory: { id: 'factory', name: 'Factory', nameTh: 'โรงงาน', nameZh: '制衣厂', icon: '🧵', maxSize: 6, copies: 9, color: '#92400e', img: '/assets/ct-shop-factory.svg' },
+  restaurant: { id: 'restaurant', name: 'Restaurant', nameTh: 'ภัตตาคาร', nameZh: '大酒楼', icon: '🍜', maxSize: 6, copies: 9, color: '#ca8a04', img: '/assets/ct-shop-restaurant.svg' },
 };
 
-// Annual income in $k
+// Annual income in $k (PDF Page 7 Table 2)
 export const CT_INCOMPLETE_PAYOUT = { 1: 10, 2: 20, 3: 40, 4: 60, 5: 80 };
 export const CT_COMPLETE_PAYOUT = { 3: 50, 4: 80, 5: 110, 6: 140 };
 
 export function getShopClusterIncome(shopType, size) {
   const meta = CT_SHOPS[shopType];
   if (!meta || size <= 0) return 0;
+  // Official Page 6 rule: clusters larger than maxSize split into complete business(es) + remainder
   if (size >= meta.maxSize) {
-    return CT_COMPLETE_PAYOUT[meta.maxSize] || 0;
+    const completeCount = Math.floor(size / meta.maxSize);
+    const rem = size % meta.maxSize;
+    return completeCount * (CT_COMPLETE_PAYOUT[meta.maxSize] || 0) + (CT_INCOMPLETE_PAYOUT[rem] || 0);
   }
   return CT_INCOMPLETE_PAYOUT[size] || 0;
 }
 
-// Yearly deal table by player count: [ [lotsDeal, lotsKeep], ... ] & shopsDrawn per year (1..6)
+// Official Table 1 (PDF Page 4): [lotsReceived, lotsKept] and shop tiles drawn per round (1965-1970)
 export const CT_YEAR_DEALS = {
   3: {
-    lots: [[6, 4], [5, 3], [5, 3], [5, 3], [5, 3], [5, 3]],
-    shops: [4, 4, 5, 5, 6, 6],
+    lots: [[7, 5], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4]],
+    shops: [7, 4, 4, 4, 4, 4],
   },
   4: {
-    lots: [[6, 4], [5, 3], [5, 3], [4, 2], [4, 2], [4, 2]],
-    shops: [4, 3, 4, 4, 4, 3],
+    lots: [[6, 4], [5, 3], [5, 3], [5, 3], [5, 3], [5, 3]],
+    shops: [6, 3, 3, 3, 3, 3],
   },
   5: {
-    lots: [[5, 3], [4, 2], [4, 2], [4, 2], [3, 1], [3, 1]],
-    shops: [3, 3, 3, 3, 3, 3],
+    lots: [[5, 3], [5, 3], [5, 3], [4, 2], [4, 2], [4, 2]],
+    shops: [5, 3, 3, 2, 2, 2],
   },
 };
 

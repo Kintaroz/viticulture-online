@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <linearGradient id="tbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#c2410c"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="46%" cy="38%" r="62%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.28"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="156" height="156" rx="14" fill="url(#tbg)" stroke="#7c2d12" stroke-width="3.5"/>
+  <rect x="8" y="8" width="144" height="144" rx="10" fill="url(#spot)" stroke="#fef3c7" stroke-width="1" stroke-opacity="0.45"/>
+  <!-- Subtle Chinese Brush Seal Watermark Silhouette -->
+  <circle cx="120" cy="40" r="24" fill="#ffedd5" opacity="0.18"/>
+  <rect x="18" y="22" width="44" height="44" rx="6" fill="none" stroke="#fef3c7" stroke-width="1.5" opacity="0.16"/>
+  
+    <!-- Chopsticks -->
+    <line x1="86" y1="30" x2="136" y2="62" stroke="#78350f" stroke-width="5" stroke-linecap="round"/>
+    <line x1="92" y1="24" x2="142" y2="54" stroke="#92400e" stroke-width="5" stroke-linecap="round"/>
+    <!-- Iconic White Pagoda Carton -->
+    <polygon points="44,58 106,58 98,122 52,122" fill="#ffffff" stroke="#7c2d12" stroke-width="2.5"/>
+    <polygon points="36,58 75,38 114,58" fill="#f8fafc" stroke="#7c2d12" stroke-width="2.5"/>
+    <!-- Red Pagoda Emblem on Side -->
+    <polygon points="60,82 90,82 86,74 64,74" fill="#dc2626"/>
+    <rect x="66" y="84" width="18" height="18" fill="#dc2626"/>
+    <!-- Fortune Cookie -->
+    <path d="M100 120 Q116 98 134 114 Q124 134 100 120 Z" fill="#fbbf24" stroke="#92400e" stroke-width="2"/>
+  
+</svg>

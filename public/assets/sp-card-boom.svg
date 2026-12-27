@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 320" width="240" height="320">
+  <defs>
+    <linearGradient id="cbg" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#15803d"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+    <radialGradient id="cpap" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#fffdf8"/>
+      <stop offset="72%" stop-color="#d1fae5"/>
+      <stop offset="100%" stop-color="#22c55e" stop-opacity="0.32"/>
+    </radialGradient>
+    <radialGradient id="medGlow" cx="50%" cy="45%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#d1fae5" stop-opacity="0.98"/>
+    </radialGradient>
+    <clipPath id="medClip">
+      <circle cx="120" cy="176" r="76"/>
+    </clipPath>
+  </defs>
+  <!-- Outer Card Shell -->
+  <rect x="2" y="2" width="236" height="316" rx="16" fill="url(#cbg)" stroke="#052e16" stroke-width="3"/>
+  <!-- Fine Guilloche Border Frame -->
+  <rect x="11" y="11" width="218" height="298" rx="11" fill="url(#cpap)" stroke="#052e16" stroke-width="2"/>
+  <rect x="16" y="16" width="208" height="288" rx="8" fill="none" stroke="#22c55e" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <!-- Corner Rosettes -->
+  <g fill="#22c55e" stroke="#052e16" stroke-width="1.2">
+    <circle cx="24" cy="24" r="7"/><circle cx="216" cy="24" r="7"/>
+    <circle cx="24" cy="296" r="7"/><circle cx="216" cy="296" r="7"/>
+  </g>
+  <g fill="#fffdf6">
+    <circle cx="24" cy="24" r="2.6"/><circle cx="216" cy="24" r="2.6"/>
+    <circle cx="24" cy="296" r="2.6"/><circle cx="216" cy="296" r="2.6"/>
+  </g>
+  <!-- Ornate Security Side Curves -->
+  <path d="M22 86 Q14 176 22 262" fill="none" stroke="#22c55e" stroke-width="2" opacity="0.55"/>
+  <path d="M218 86 Q226 176 218 262" fill="none" stroke="#22c55e" stroke-width="2" opacity="0.55"/>
+  <!-- Top Emblem Medallion Socket (under card UI title bar area) -->
+  <circle cx="120" cy="70" r="16" fill="#22c55e" stroke="#052e16" stroke-width="2"/>
+  <circle cx="120" cy="70" r="10" fill="#4ade80" stroke="#fff" stroke-width="1.5"/>
+  <!-- Central Medallion Backdrop -->
+  <circle cx="120" cy="176" r="82" fill="#22c55e" stroke="#052e16" stroke-width="2.5"/>
+  <circle cx="120" cy="176" r="78" fill="none" stroke="#fff7e2" stroke-width="1.8" stroke-dasharray="3 3"/>
+  <circle cx="120" cy="176" r="76" fill="url(#medGlow)"/>
+  <g clip-path="url(#medClip)">
+    
+    <rect x="40" y="96" width="160" height="160" fill="#052e16"/>
+    <!-- Graph Grid -->
+    <g stroke="#16a34a" stroke-width="1.2" opacity="0.45">
+      <line x1="60" y1="126" x2="180" y2="126"/><line x1="60" y1="152" x2="180" y2="152"/>
+      <line x1="60" y1="178" x2="180" y2="178"/><line x1="60" y1="204" x2="180" y2="204"/>
+      <line x1="84" y1="108" x2="84" y2="232"/><line x1="120" y1="108" x2="120" y2="232"/>
+      <line x1="156" y1="108" x2="156" y2="232"/>
+    </g>
+    <polygon points="60,214 96,184 114,196 158,136 174,136 174,232 60,232" fill="#22c55e" opacity="0.22"/>
+    <polyline points="62,212 96,182 114,196 164,130" fill="none" stroke="#4ade80" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="172,120 144,128 164,150" fill="#86efac"/>
+  
+  </g>
+  <circle cx="120" cy="176" r="76" fill="none" stroke="#052e16" stroke-width="2.5"/>
+  <!-- Bottom Ribbon Scroll -->
+  <path d="M62 272 L178 272 L170 286 L70 286 Z" fill="#22c55e" stroke="#052e16" stroke-width="1.5"/>
+  <rect x="78" y="276" width="84" height="6" rx="3" fill="#fff9ea" opacity="0.65"/>
+</svg>

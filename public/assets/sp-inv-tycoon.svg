@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <radialGradient id="pbg" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#fffdf8"/>
+      <stop offset="72%" stop-color="#f5ecd8"/>
+      <stop offset="100%" stop-color="#d6c5a3"/>
+    </radialGradient>
+  </defs>
+  <rect width="240" height="240" fill="url(#pbg)"/>
+  <circle cx="120" cy="120" r="110" fill="none" stroke="#b45309" stroke-width="2" opacity="0.25"/>
+  <!-- Suit / Shoulders -->
+  <path d="M28 240 C34 180 68 164 120 164 C172 164 206 180 212 240 Z" fill="#0f172a" stroke="#1e293b" stroke-width="3"/>
+  <!-- Shirt & Tie -->
+  <polygon points="94,164 146,164 120,218" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <polygon points="114,174 126,174 130,224 120,236 110,224" fill="#eab308"/>
+  <!-- Lapels -->
+  <polygon points="94,164 76,184 108,218" fill="#1e293b" stroke="#1e293b" stroke-width="2"/>
+  <polygon points="146,164 164,184 132,218" fill="#1e293b" stroke="#1e293b" stroke-width="2"/>
+  <!-- Neck & Face -->
+  <rect x="104" y="138" width="32" height="34" rx="10" fill="#f6d0b1" stroke="#78350f" stroke-width="2"/>
+  <path d="M78 86 C78 52 162 52 162 86 L160 120 C160 148 140 160 120 160 C100 160 80 148 80 120 Z" fill="#f6d0b1" stroke="#78350f" stroke-width="2.5"/>
+  <!-- Hair -->
+  <g fill="#e2e8f0" stroke="#1e293b" stroke-width="2"><path d="M76 92 C72 80 80 72 90 76 M150 76 C160 72 168 80 164 92" fill="none" stroke="#e2e8f0" stroke-width="8" stroke-linecap="round"/></g>
+  <!-- Eyes & Expression -->
+  <circle cx="102" cy="106" r="4.2" fill="#0f172a"/>
+  <circle cx="138" cy="106" r="4.2" fill="#0f172a"/>
+  <circle cx="103" cy="104.5" r="1.4" fill="#fff"/>
+  <circle cx="139" cy="104.5" r="1.4" fill="#fff"/>
+  <path d="M118 110 L114 126 L124 126" fill="none" stroke="#9a3412" stroke-width="2" stroke-linecap="round"/>
+  <path d="M106 140 Q120 150 134 140" fill="none" stroke="#7c2d12" stroke-width="2.5"/>
+  
+    <!-- Silk Top Hat -->
+    <ellipse cx="120" cy="76" rx="64" ry="11" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+    <rect x="84" y="16" width="72" height="60" rx="4" fill="#1e293b" stroke="#0f172a" stroke-width="2.5"/>
+    <rect x="84" y="62" width="72" height="10" fill="#d97706"/>
+    <!-- Fan of Green Banknotes -->
+    <g stroke="#14532d" stroke-width="1.8">
+      <rect x="134" y="172" width="54" height="32" rx="4" transform="rotate(-18 160 188)" fill="#22c55e"/>
+      <rect x="142" y="178" width="54" height="32" rx="4" transform="rotate(-4 168 194)" fill="#4ade80"/>
+      <rect x="148" y="186" width="54" height="32" rx="4" transform="rotate(10 174 202)" fill="#16a34a"/>
+    </g>
+  
+</svg>

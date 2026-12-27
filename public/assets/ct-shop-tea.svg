@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <linearGradient id="tbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2dd4bf"/>
+      <stop offset="100%" stop-color="#115e59"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="46%" cy="38%" r="62%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.28"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="156" height="156" rx="14" fill="url(#tbg)" stroke="#042f2e" stroke-width="3.5"/>
+  <rect x="8" y="8" width="144" height="144" rx="10" fill="url(#spot)" stroke="#fef3c7" stroke-width="1" stroke-opacity="0.45"/>
+  <!-- Subtle Chinese Brush Seal Watermark Silhouette -->
+  <circle cx="120" cy="40" r="24" fill="#ccfbf1" opacity="0.18"/>
+  <rect x="18" y="22" width="44" height="44" rx="6" fill="none" stroke="#fef3c7" stroke-width="1.5" opacity="0.16"/>
+  
+    <!-- Steam -->
+    <path d="M54 34 Q46 24 56 16 M68 32 Q76 22 66 14" stroke="#ffffff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0.75"/>
+    <!-- Porcelain Teapot -->
+    <path d="M98 62 C122 58 124 88 100 94" fill="none" stroke="#f8fafc" stroke-width="6" stroke-linecap="round"/>
+    <path d="M36 74 L22 58 L30 54 L46 66 Z" fill="#f8fafc" stroke="#1e3a8a" stroke-width="2"/>
+    <ellipse cx="70" cy="84" rx="34" ry="27" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.5"/>
+    <path d="M40 84 Q70 98 100 84" fill="none" stroke="#2563eb" stroke-width="3.5"/>
+    <ellipse cx="70" cy="57" rx="18" ry="6" fill="#e2e8f0" stroke="#1e3a8a" stroke-width="2"/>
+    <circle cx="70" cy="50" r="5" fill="#1d4ed8"/>
+    <!-- Teacup -->
+    <path d="M94 98 L128 98 L122 124 Q111 130 100 124 Z" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.2"/>
+    <ellipse cx="111" cy="100" rx="14" ry="4" fill="#84cc16"/>
+  
+</svg>

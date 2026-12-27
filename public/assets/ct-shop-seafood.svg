@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <linearGradient id="tbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#84cc16"/>
+      <stop offset="100%" stop-color="#365314"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="46%" cy="38%" r="62%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.28"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="156" height="156" rx="14" fill="url(#tbg)" stroke="#1a2e05" stroke-width="3.5"/>
+  <rect x="8" y="8" width="144" height="144" rx="10" fill="url(#spot)" stroke="#fef3c7" stroke-width="1" stroke-opacity="0.45"/>
+  <!-- Subtle Chinese Brush Seal Watermark Silhouette -->
+  <circle cx="120" cy="40" r="24" fill="#f7fee7" opacity="0.18"/>
+  <rect x="18" y="22" width="44" height="44" rx="6" fill="none" stroke="#fef3c7" stroke-width="1.5" opacity="0.16"/>
+  
+    <!-- Antennae -->
+    <path d="M42 54 Q18 28 52 22 M44 60 Q14 54 22 92" stroke="#fed7aa" stroke-width="2.2" fill="none"/>
+    <!-- Curved Prawn Segments -->
+    <path d="M42 56 C70 28 126 38 126 84 C126 112 96 128 74 116 C64 110 68 96 80 94 C94 92 98 76 86 68 C72 60 56 68 42 56 Z" fill="#ea580c" stroke="#7c2d12" stroke-width="3"/>
+    <g stroke="#fed7aa" stroke-width="2.2" opacity="0.75" fill="none">
+      <path d="M68 44 Q74 56 68 64"/><path d="M92 44 Q94 60 86 68"/><path d="M114 58 Q106 74 96 78"/><path d="M122 86 Q108 92 98 90"/>
+    </g>
+    <!-- Tail Fan & Eye -->
+    <polygon points="74,116 54,132 66,106" fill="#dc2626" stroke="#7c2d12" stroke-width="2"/>
+    <circle cx="52" cy="52" r="4.5" fill="#0f172a"/>
+    <circle cx="51" cy="51" r="1.5" fill="#fff"/>
+  
+</svg>

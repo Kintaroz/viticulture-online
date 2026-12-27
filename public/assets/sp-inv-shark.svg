@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <radialGradient id="pbg" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#fffdf8"/>
+      <stop offset="72%" stop-color="#f5ecd8"/>
+      <stop offset="100%" stop-color="#d6c5a3"/>
+    </radialGradient>
+  </defs>
+  <rect width="240" height="240" fill="url(#pbg)"/>
+  <circle cx="120" cy="120" r="110" fill="none" stroke="#b45309" stroke-width="2" opacity="0.25"/>
+  <!-- Suit / Shoulders -->
+  <path d="M28 240 C34 180 68 164 120 164 C172 164 206 180 212 240 Z" fill="#e2e8f0" stroke="#1e293b" stroke-width="3"/>
+  <!-- Shirt & Tie -->
+  <polygon points="94,164 146,164 120,218" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <polygon points="114,174 126,174 130,224 120,236 110,224" fill="#dc2626"/>
+  <!-- Lapels -->
+  <polygon points="94,164 76,184 108,218" fill="#1e3a8a" stroke="#1e293b" stroke-width="2"/>
+  <polygon points="146,164 164,184 132,218" fill="#1e3a8a" stroke="#1e293b" stroke-width="2"/>
+  <!-- Neck & Face -->
+  <rect x="104" y="138" width="32" height="34" rx="10" fill="#f5ccb0" stroke="#78350f" stroke-width="2"/>
+  <path d="M78 86 C78 52 162 52 162 86 L160 120 C160 148 140 160 120 160 C100 160 80 148 80 120 Z" fill="#f5ccb0" stroke="#78350f" stroke-width="2.5"/>
+  <!-- Hair -->
+  <g fill="#451a03" stroke="#1e293b" stroke-width="2"><path d="M78 88 C74 52 108 42 134 46 C158 50 166 72 162 88 Q144 66 118 68 Q94 70 78 88 Z"/></g>
+  <!-- Eyes & Expression -->
+  <circle cx="102" cy="106" r="4.2" fill="#0f172a"/>
+  <circle cx="138" cy="106" r="4.2" fill="#0f172a"/>
+  <circle cx="103" cy="104.5" r="1.4" fill="#fff"/>
+  <circle cx="139" cy="104.5" r="1.4" fill="#fff"/>
+  <path d="M118 110 L114 126 L124 126" fill="none" stroke="#9a3412" stroke-width="2" stroke-linecap="round"/>
+  <path d="M92 94 L112 96 M128 94 L148 92" stroke="#451a03" stroke-width="3" stroke-linecap="round"/>
+              <path d="M106 138 Q124 148 136 134" fill="none" stroke="#7c2d12" stroke-width="2.8" stroke-linecap="round"/>
+  
+    <!-- Navy Suspenders -->
+    <line x1="88" y1="168" x2="94" y2="240" stroke="#1e3a8a" stroke-width="8"/>
+    <line x1="152" y1="168" x2="146" y2="240" stroke="#1e3a8a" stroke-width="8"/>
+    <!-- Classic Telephone Handset -->
+    <path d="M56 102 C48 122 52 152 68 164 L82 152 C74 142 72 126 76 114 Z" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+    <circle cx="62" cy="100" r="11" fill="#1e293b"/>
+    <circle cx="76" cy="160" r="11" fill="#1e293b"/>
+  
+</svg>

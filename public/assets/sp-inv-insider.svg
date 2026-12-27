@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <radialGradient id="pbg" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#fffdf8"/>
+      <stop offset="72%" stop-color="#f5ecd8"/>
+      <stop offset="100%" stop-color="#d6c5a3"/>
+    </radialGradient>
+  </defs>
+  <rect width="240" height="240" fill="url(#pbg)"/>
+  <circle cx="120" cy="120" r="110" fill="none" stroke="#b45309" stroke-width="2" opacity="0.25"/>
+  <!-- Suit / Shoulders -->
+  <path d="M28 240 C34 180 68 164 120 164 C172 164 206 180 212 240 Z" fill="#a88454" stroke="#1e293b" stroke-width="3"/>
+  <!-- Shirt & Tie -->
+  <polygon points="94,164 146,164 120,218" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <polygon points="114,174 126,174 130,224 120,236 110,224" fill="#1e293b"/>
+  <!-- Lapels -->
+  <polygon points="94,164 76,184 108,218" fill="#8c6b3f" stroke="#1e293b" stroke-width="2"/>
+  <polygon points="146,164 164,184 132,218" fill="#8c6b3f" stroke="#1e293b" stroke-width="2"/>
+  <!-- Neck & Face -->
+  <rect x="104" y="138" width="32" height="34" rx="10" fill="#f6d0b1" stroke="#78350f" stroke-width="2"/>
+  <path d="M78 86 C78 52 162 52 162 86 L160 120 C160 148 140 160 120 160 C100 160 80 148 80 120 Z" fill="#f6d0b1" stroke="#78350f" stroke-width="2.5"/>
+  <!-- Hair -->
+  <g fill="#334155" stroke="#1e293b" stroke-width="2"><path d="M78 90 Q120 68 162 90 L164 78 Q120 52 76 78 Z"/></g>
+  <!-- Eyes & Expression -->
+  <circle cx="102" cy="106" r="4.2" fill="#0f172a"/>
+  <circle cx="138" cy="106" r="4.2" fill="#0f172a"/>
+  <circle cx="103" cy="104.5" r="1.4" fill="#fff"/>
+  <circle cx="139" cy="104.5" r="1.4" fill="#fff"/>
+  <path d="M118 110 L114 126 L124 126" fill="none" stroke="#9a3412" stroke-width="2" stroke-linecap="round"/>
+  <path d="M92 96 L112 99 M128 99 L148 96" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+              <path d="M108 140 Q120 136 132 140" fill="none" stroke="#7c2d12" stroke-width="2.5"/>
+  
+    <!-- Fedora -->
+    <ellipse cx="120" cy="74" rx="68" ry="13" fill="#334155" stroke="#0f172a" stroke-width="2.5"/>
+    <path d="M80 74 L92 34 Q120 26 148 34 L160 74 Z" fill="#475569" stroke="#0f172a" stroke-width="2.5"/>
+    <path d="M83 62 L157 62 L159 71 L81 71 Z" fill="#b45309"/>
+    <!-- Confidential Manila Folder held up -->
+    <rect x="64" y="166" width="112" height="72" rx="4" fill="#fde68a" stroke="#92400e" stroke-width="2.5"/>
+    <rect x="94" y="188" width="52" height="22" rx="3" fill="#dc2626" opacity="0.88"/>
+  
+</svg>

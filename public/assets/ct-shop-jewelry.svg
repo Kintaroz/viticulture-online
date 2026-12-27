@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <linearGradient id="tbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0369a1"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="46%" cy="38%" r="62%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.28"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="156" height="156" rx="14" fill="url(#tbg)" stroke="#082f49" stroke-width="3.5"/>
+  <rect x="8" y="8" width="144" height="144" rx="10" fill="url(#spot)" stroke="#fef3c7" stroke-width="1" stroke-opacity="0.45"/>
+  <!-- Subtle Chinese Brush Seal Watermark Silhouette -->
+  <circle cx="120" cy="40" r="24" fill="#e0f2fe" opacity="0.18"/>
+  <rect x="18" y="22" width="44" height="44" rx="6" fill="none" stroke="#fef3c7" stroke-width="1.5" opacity="0.16"/>
+  
+    <!-- Display Bust -->
+    <path d="M52 132 L44 74 C44 60 66 56 68 38 L92 38 C94 56 116 60 116 74 L108 132 Z" fill="#1e293b" stroke="#0f172a" stroke-width="2.5"/>
+    <!-- Gold Necklace -->
+    <path d="M62 56 Q80 92 98 56" fill="none" stroke="#fbbf24" stroke-width="5" stroke-linecap="round"/>
+    <polygon points="80,74 90,88 80,102 70,88" fill="#ef4444" stroke="#fef08a" stroke-width="2"/>
+    <circle cx="80" cy="86" r="3" fill="#fff" opacity="0.85"/>
+    <!-- Ring Box Right -->
+    <rect x="104" y="102" width="34" height="28" rx="4" fill="#991b1b" stroke="#fef08a" stroke-width="2"/>
+    <circle cx="121" cy="112" r="7" fill="none" stroke="#fbbf24" stroke-width="3"/>
+    <polygon points="121,100 126,106 121,110 116,106" fill="#7dd3fc"/>
+  
+</svg>

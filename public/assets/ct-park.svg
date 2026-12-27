@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 280" width="320" height="280">
+  <defs>
+    <radialGradient id="lawn" cx="50%" cy="50%" r="65%">
+      <stop offset="0%" stop-color="#4d7c0f"/>
+      <stop offset="100%" stop-color="#1e4620"/>
+    </radialGradient>
+  </defs>
+  <!-- Lawn & Outer Curb -->
+  <rect width="320" height="280" rx="14" fill="#3f6212" stroke="#1c1917" stroke-width="4"/>
+  <rect x="8" y="8" width="304" height="264" rx="10" fill="url(#lawn)" stroke="#a3e635" stroke-width="1" stroke-opacity="0.25"/>
+  <!-- Cross Stone Brick Paths -->
+  <polygon points="10,16 34,10 160,126 286,10 310,16 176,140 310,264 286,270 160,154 34,270 10,264 144,140" fill="#d6c5a3" stroke="#78716c" stroke-width="1.8"/>
+  <rect x="150" y="10" width="20" height="260" fill="#d6c5a3"/>
+  <rect x="10" y="130" width="300" height="20" fill="#d6c5a3"/>
+  <!-- Central Octagonal Pagoda Plaza -->
+  <circle cx="160" cy="140" r="46" fill="#e7dcc4" stroke="#78350f" stroke-width="2.5"/>
+  <circle cx="160" cy="140" r="34" fill="#38bdf8" stroke="#0e7490" stroke-width="2" opacity="0.72"/>
+  <circle cx="160" cy="140" r="18" fill="#b91c1c" stroke="#fbbf24" stroke-width="2.5"/>
+  <circle cx="160" cy="140" r="6" fill="#fde047"/>
+  <!-- Park Benches -->
+  <g fill="#78350f" stroke="#451a03" stroke-width="1">
+    <rect x="116" y="84" width="22" height="7" rx="2"/><rect x="182" y="84" width="22" height="7" rx="2"/>
+    <rect x="116" y="188" width="22" height="7" rx="2"/><rect x="182" y="188" width="22" height="7" rx="2"/>
+  </g>
+  <!-- Lush Overhead Tree Canopies -->
+  <g stroke="#14532d" stroke-width="2">
+    <circle cx="52" cy="54" r="24" fill="#15803d"/><circle cx="72" cy="44" r="18" fill="#22c55e"/>
+    <circle cx="268" cy="54" r="24" fill="#166534"/><circle cx="246" cy="46" r="17" fill="#4ade80" opacity="0.85"/>
+    <circle cx="50" cy="224" r="25" fill="#166534"/><circle cx="76" cy="232" r="18" fill="#22c55e"/>
+    <circle cx="266" cy="224" r="25" fill="#15803d"/><circle cx="242" cy="234" r="17" fill="#16a34a"/>
+    <circle cx="110" cy="52" r="16" fill="#16a34a"/><circle cx="212" cy="228" r="17" fill="#16a34a"/>
+    <circle cx="44" cy="138" r="18" fill="#15803d"/><circle cx="276" cy="140" r="19" fill="#15803d"/>
+  </g>
+</svg>
